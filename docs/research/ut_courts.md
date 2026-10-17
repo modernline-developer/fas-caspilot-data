@@ -9,7 +9,7 @@ ENDPOINT / FILE: https://www.utcourts.gov/content/dam/stats/Yearly%20Filing%20Co
 AUTH: none        RATE LIMITS: none published
 LATEST VINTAGE: FY2026 (Jul 2025–Jun 2026)   CADENCE: annual after FY close (ESTIMATE)
 GEOGRAPHY: county, district, court location
-LICENSE / TERMS: no license posted; UCJA 4-202.02 classifies statistics as public records   PERMITTED FOR FAS GRANT USE: unclear (FLAG: AOC confirmation requested 2026-10-12 8:39 AM MT; do not use in any grant packet until confirmed)
+LICENSE / TERMS: no license posted; UCJA 4-202.02 classifies statistics as public records   PERMITTED FOR FAS GRANT USE: yes (AOC confirmed in writing 2026-10-15: "There are no restrictions on this public data file." D-038)
 REQUIRED NOTICES: None stated by the source (no license or notice posted); attribute Utah State Courts.
 FIELDS WE USE: Fiscal Year, District, County, Court Type, Location, Category, Case Type, Filing Count
 KNOWN LIMITS: Excel only; 105 blank counts; "Statewide" pseudo-county for appellate
@@ -33,3 +33,4 @@ SAMPLE CALL: curl -sO -A 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/129.0
 6. **Changed vs doc:** none in substance. The doc's "*verify* bulk reuse terms" remains **open**: no terms exist, so the reuse risk for FAS grant use stands.
 7. **Re-check 2026-10-12 ~11:08 PM MT, data VERIFIED-direct:** with a browser User-Agent the workbook returns **HTTP 200** (xlsx, 1,590,269 B, `Last-Modified: Wed, 22 Jul 2026 19:25:18 GMT`). The default curl User-Agent gets **406**. That's an access limit on the box's requests, not a source failure. Sheet `All` has columns Fiscal Year, District, County, Court Type, Location, Category, Case Type, Filing Count, starting FY2010. The Wayback Machine has no snapshot of this file, only earlier workbooks (e.g. `Yearly Count Filings FY2014-2025.xlsx`, 2025-09).
 8. **Terms: still a gap.** The workbook has no license, copyright or reuse text, and I found no terms page (guessed legal/policy URLs return 404). **Permitted for FAS grant use stays unclear.** Written confirmation was already requested from courtdatarequest@utcourts.gov on 2026-10-12 at 8:39 AM MT; no reply yet. **Do not use in any grant packet until confirmed.**
+9. **Terms resolved 2026-10-15 (D-038):** the AOC replied to the 2026-10-12 request: *"There are no restrictions on this public data file."* **Permitted for FAS grant use: yes**, crediting Utah State Courts. Items 3, 6 and 8 above are the earlier state, kept as history. The email stays in George's inbox as the record.
