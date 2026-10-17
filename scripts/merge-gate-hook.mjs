@@ -1,0 +1,81 @@
+#!/usr/bin/env node
+// Claude Code PreToolUse hook (D-013): blocks a PR merge unless QA posted PASS at the PR's current head sha and CI is green there.
+// Matches mcp__github__merge_pull_request and `gh api ... pulls/<n>/merge`. Fails closed: if GitHub can't be read, the merge is blocked.
+// Input: hook JSON on stdin ({tool_name, tool_input}). Exit 2 = block (stderr goes back to the model).
+import { spawnSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
+
+export const REPO = 'aimogga/fas-caspilot-data';
+export const REQUIRED_CHECKS = ['ci', 'secret-scan'];
+const OK = new Set(['success', 'neutral', 'skipped']);
+const VERDICT = /^##\s*QA (PASS|FAIL)\s*@\s*([0-9a-f]{7,40})\b/im;
+
+// Returns the PR number the tool call would merge, or null when the call is not a merge.
+export function mergeTarget(input) {
+  const { tool_name: tool, tool_input: args = {} } = input;
+  if (tool === 'mcp__github__merge_pull_request') {
+    return `${args.owner}/${args.repo}` === REPO ? Number(args.pullNumber) : null;
+  }
+  if (tool === 'Bash') {
+    const m = /\bgh\s+api\b.*\brepos\/aimogga\/fas-caspilot-data\/pulls\/(\d+)\/merge\b/.exec(args.command ?? '');
+    return m ? Number(m[1]) : null;
+  }
+  return null;
+}
+
+// Pure verdict: the newest QA comment must be PASS at the head sha, and every required check must have passed at the head.
+export function evaluate({ headSha, comments, checkRuns }) {
+  const problems = [];
+  const verdicts = comments.map((c) => VERDICT.exec(c.body ?? '')).filter(Boolean);
+  const last = verdicts.at(-1);
+  if (!last) problems.push('no "## QA PASS @ <sha>" comment on the PR');
+  else if (last[1].toUpperCase() !== 'PASS') problems.push(`latest QA verdict is ${last[1]} @ ${last[2]}`);
+  else if (!headSha.startsWith(last[2].toLowerCase())) problems.push(`QA PASS is @ ${last[2]}, but the head is ${headSha.slice(0, 7)}; QA must re-check the new head`);
+  for (const name of REQUIRED_CHECKS) {
+    const runs = checkRuns.filter((r) => r.name === name);
+    if (!runs.length) problems.push(`required check "${name}" has not run on ${headSha.slice(0, 7)}`);
+    else if (!runs.every((r) => r.status === 'completed' && OK.has(r.conclusion))) problems.push(`required check "${name}" is not green on ${headSha.slice(0, 7)}`);
+  }
+  for (const r of checkRuns) {
+    if (r.status === 'completed' && !OK.has(r.conclusion) && !REQUIRED_CHECKS.includes(r.name)) problems.push(`check "${r.name}" concluded ${r.conclusion}`);
+  }
+  return problems;
+}
+
+function gh(path) {
+  const r = spawnSync('gh', ['api', '--paginate', '--slurp', path], { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error(`gh api ${path} failed: ${(r.stderr || r.stdout).trim()}`);
+  return JSON.parse(r.stdout);
+}
+
+export function check(pr, api = gh) {
+  const [head] = api(`repos/${REPO}/pulls/${pr}`);
+  const headSha = head.head.sha;
+  const comments = api(`repos/${REPO}/issues/${pr}/comments?per_page=100`).flat();
+  const checkRuns = api(`repos/${REPO}/commits/${headSha}/check-runs?per_page=100`).flatMap((p) => p.check_runs);
+  return evaluate({ headSha, comments, checkRuns });
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  let raw = '';
+  process.stdin.setEncoding('utf8');
+  process.stdin.on('data', (chunk) => { raw += chunk; });
+  process.stdin.on('end', () => {
+    let pr;
+    try {
+      pr = mergeTarget(JSON.parse(raw));
+    } catch {
+      process.exit(0);
+    }
+    if (!pr) process.exit(0);
+    let problems;
+    try {
+      problems = check(pr);
+    } catch (e) {
+      problems = [`could not verify the gate (${e.message})`];
+    }
+    if (!problems.length) process.exit(0);
+    process.stderr.write(`merge-gate blocked the merge of PR #${pr}:\n${problems.map((p) => `- ${p}`).join('\n')}\n`);
+    process.exit(2);
+  });
+}

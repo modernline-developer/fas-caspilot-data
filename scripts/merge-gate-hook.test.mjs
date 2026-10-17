@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest';
+import { check, evaluate, mergeTarget } from './merge-gate-hook.mjs';
+
+const HEAD = '5ee908582411372628b7b9e2c42fdfd23b1a1955';
+const green = [
+  { name: 'ci', status: 'completed', conclusion: 'success' },
+  { name: 'secret-scan', status: 'completed', conclusion: 'success' },
+];
+const pass = (sha = '5ee9085') => ({ body: `## QA PASS @ ${sha} (engineer self-QA)\n\n| # | Criterion |` });
+
+describe('mergeTarget', () => {
+  it('matches the MCP merge tool and gh api merge calls on this repo only', () => {
+    expect(mergeTarget({ tool_name: 'mcp__github__merge_pull_request', tool_input: { owner: 'aimogga', repo: 'fas-caspilot-data', pullNumber: 333 } })).toBe(333);
+    expect(mergeTarget({ tool_name: 'mcp__github__merge_pull_request', tool_input: { owner: 'x', repo: 'y', pullNumber: 1 } })).toBeNull();
+    expect(mergeTarget({ tool_name: 'Bash', tool_input: { command: 'gh api -X PUT repos/aimogga/fas-caspilot-data/pulls/12/merge -f merge_method=squash' } })).toBe(12);
+    expect(mergeTarget({ tool_name: 'Bash', tool_input: { command: 'gh api repos/aimogga/fas-caspilot-data/pulls/12' } })).toBeNull();
+    expect(mergeTarget({ tool_name: 'Bash', tool_input: { command: 'git push' } })).toBeNull();
+  });
+});
+
+describe('evaluate (D-013)', () => {
+  it('passes with QA PASS at head and green required checks', () => {
+    expect(evaluate({ headSha: HEAD, comments: [pass()], checkRuns: green })).toEqual([]);
+  });
+
+  it('blocks without a QA verdict, with a stale PASS, or when FAIL is newest', () => {
+    expect(evaluate({ headSha: HEAD, comments: [], checkRuns: green })).toEqual(['no "## QA PASS @ <sha>" comment on the PR']);
+    expect(evaluate({ headSha: HEAD, comments: [pass('abc1234')], checkRuns: green })[0]).toContain('QA must re-check the new head');
+    expect(evaluate({ headSha: HEAD, comments: [pass(), { body: '## QA FAIL @ 5ee9085' }], checkRuns: green })[0]).toContain('latest QA verdict is FAIL');
+  });
+
+  it('blocks when a required check is missing, pending or red, or any other check failed', () => {
+    expect(evaluate({ headSha: HEAD, comments: [pass()], checkRuns: green.slice(0, 1) })).toEqual(['required check "secret-scan" has not run on 5ee9085']);
+    expect(evaluate({ headSha: HEAD, comments: [pass()], checkRuns: [green[0], { name: 'secret-scan', status: 'in_progress', conclusion: null }] })).toHaveLength(1);
+    expect(evaluate({ headSha: HEAD, comments: [pass()], checkRuns: [...green, { name: 'Vercel', status: 'completed', conclusion: 'failure' }] })).toEqual(['check "Vercel" concluded failure']);
+  });
+});
+
+describe('check', () => {
+  it('reads the PR head, comments and check runs through the api', () => {
+    const api = (path) => {
+      if (path.endsWith('/pulls/333')) return [{ head: { sha: HEAD } }];
+      if (path.includes('/comments')) return [[pass()]];
+      return [{ check_runs: green }];
+    };
+    expect(check(333, api)).toEqual([]);
+  });
+});

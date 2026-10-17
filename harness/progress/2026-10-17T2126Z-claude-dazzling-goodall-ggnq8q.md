@@ -1,0 +1,5 @@
+## 2026-10-17 21:26 (UTC) — Claude Code (cloud, Engineer) — merge gate hook (D-013 enforced in the agent harness)
+Did: `scripts/merge-gate-hook.mjs` is a Claude Code PreToolUse hook on `mcp__github__merge_pull_request` and `gh api ... pulls/<n>/merge`. It blocks the merge unless the newest `## QA PASS|FAIL @ <sha>` comment is PASS at the PR's current head sha, the required checks `ci` and `secret-scan` are completed green on that head, and no other check run failed. It fails closed when GitHub can't be read. Wired in `.claude/settings.json` next to the push gate. Unit tests in `scripts/merge-gate-hook.test.mjs`; live check against open PRs: #341 and #335 blocked (latest verdict FAIL), #337 blocked (no QA PASS), #342 and #334 allowed.
+State: lint, typecheck and unit tests green.
+Left: George adds the merge `permissions.allow` / `autoMode` block to settings himself (the agent harness refuses to let an agent widen its own permissions). The gate trusts the comment text, so anyone who can comment as `aimogga` can post a PASS; it checks timing and CI, not who did QA.
+Decisions: none new (enforces D-013).

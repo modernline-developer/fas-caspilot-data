@@ -2,6 +2,16 @@
   "hooks": {
     "PreToolUse": [
       {
+        "matcher": "mcp__github__merge_pull_request|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node scripts/merge-gate-hook.mjs",
+            "timeout": 60
+          }
+        ]
+      },
+      {
         "matcher": "Bash",
         "hooks": [
           {
