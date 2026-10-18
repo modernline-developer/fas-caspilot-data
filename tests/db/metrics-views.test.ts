@@ -10,8 +10,9 @@ import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { assertLocalSupabase, localPgEnv } from '../../lib/db/local-pg';
 import { Metrics, percentile, r4 } from '../../lib/metrics/compute';
-import { toInput, type EpRow } from '../../lib/dashboard/metrics-query';
-import { suppressTable, THRESHOLD } from '../../lib/metrics/suppress';
+import { compute, lastQuarters, quarterOf, toInput, type EpRow } from '../../lib/dashboard/metrics-query';
+import { M4_QUARTERS } from '../../lib/dashboard/filters';
+import { pairShown, suppressTable, THRESHOLD } from '../../lib/metrics/suppress';
 import { generate, SYNTH_ORG, toSql } from '../../lib/synthetic/generate';
 
 function need(name: string): string {
@@ -135,11 +136,13 @@ describe('F-306 shared views (generate(103, 200))', () => {
     expect((data as Rec[]).some((r) => r.org_id === SYNTH_ORG && r.n != null)).toBe(true);
   });
 
-  it('m4_completion_by_income_band_shared: counts NULL or ≥ 11; rate NULL when a side is hidden', async () => {
+  it('m4_completion_by_income_band_shared: counts NULL or ≥ 11; a shown pair has 0 or ≥ 11 not completed; rate NULL when a side is hidden', async () => {
     const { data, error } = await svc.from('m4_completion_by_income_band_shared').select('*');
     expect(error).toBeNull();
     for (const r of data as Rec[]) {
       expect(ok(r.completed) && ok(r.closed)).toBe(true);
+      expect(r.period).toMatch(/^\d{4}-Q[1-4]$/);
+      if (r.completed != null && r.closed != null) expect(pairShown(Number(r.completed), Number(r.closed))).toBe(true);
       if (r.completed == null || r.closed == null) expect(r.rate).toBeNull();
       else expect(Number(r.rate)).toBe(r4(Number(r.completed) / Number(r.closed)));
     }
@@ -158,12 +161,14 @@ describe('F-306 shared views (generate(103, 200))', () => {
 });
 
 // F-306 fix: the band-table shared views apply suppressTable's complementary rule in SQL, so a reader of a view can't
-// recover a hidden band or group from the published column total. Fixture org F306: bands a=30, b=25, c=5 closed and
-// completed episodes (c hidden, b the next-smallest, so hidden as complementary); 8 affiliated + 52 other episodes (M6).
+// recover a hidden band or group from the published column total. Fixture org F306: bands a=30, b=25, c=5 completed
+// episodes in 2026-Q3 (c hidden, b the next-smallest, so hidden as complementary), plus 5 band-a episodes that did not
+// complete in 2025-Q4 (inside the 12 months to 2026-Q3, outside those to 2026-Q4); 8 affiliated + 57 other episodes (M6).
 describe('F-306 complementary suppression in the shared views', () => {
   const ORG = 'f3060000-0000-4000-8000-000000000306', PROV = 'f3060005-0000-4000-8000-000000000001';
   const id = (k: number, i: number) => `f306000${k}-0000-4000-8000-${String(i).padStart(12, '0')}`;
-  const bands = [...Array(30).fill('a'), ...Array(25).fill('b'), ...Array(5).fill('c')] as string[];
+  const bands = [...Array(30).fill('a'), ...Array(25).fill('b'), ...Array(5).fill('c'), ...Array(5).fill('a')] as string[];
+  const late = (i: number) => i >= 60; // the 5 band-a episodes that did not complete
   const vals = (rows: string[][]) => rows.map((r) => `(${r.join(',')})`).join(',\n');
   const DROP = ['delivery_episode', '"authorization"', 'application', '"case"', 'provider'].map((t) => `DELETE FROM ${t} WHERE org_id = '${ORG}';`).join('\n') + `\nDELETE FROM org WHERE id = '${ORG}';`;
   beforeAll(() => psql(`BEGIN;\n${DROP}
@@ -172,7 +177,7 @@ INSERT INTO provider (id, org_id, name, provider_affiliated) VALUES ('${PROV}', 
 INSERT INTO "case" (id, org_id, court_involved, income_band) VALUES\n${vals(bands.map((b, i) => [`'${id(1, i)}'`, `'${ORG}'`, 'false', `'${b}'`]))};
 INSERT INTO application (id, org_id, case_id) VALUES\n${vals(bands.map((_, i) => [`'${id(2, i)}'`, `'${ORG}'`, `'${id(1, i)}'`]))};
 INSERT INTO "authorization" (id, org_id, application_id, service_type, provider_id, units, rate) VALUES\n${vals(bands.map((_, i) => [`'${id(3, i)}'`, `'${ORG}'`, `'${id(2, i)}'`, "'therapy'", i % 7 === 0 && i < 56 ? `'${PROV}'` : 'NULL', '12', '100']))};
-INSERT INTO delivery_episode (id, org_id, authorization_id, discharge_status, dollars_paid) VALUES\n${vals(bands.map((_, i) => [`'${id(4, i)}'`, `'${ORG}'`, `'${id(3, i)}'`, "'completed'", '1000']))};
+INSERT INTO delivery_episode (id, org_id, authorization_id, discharge_status, last_session_date, dollars_paid) VALUES\n${vals(bands.map((_, i) => [`'${id(4, i)}'`, `'${ORG}'`, `'${id(3, i)}'`, late(i) ? "'dropped'" : "'completed'", late(i) ? "'2025-11-15'" : "'2026-08-15'", '1000']))};
 COMMIT;`));
   afterAll(() => psql(DROP));
 
@@ -190,20 +195,30 @@ COMMIT;`));
     return (data as Rec[]).map((r): Rec => ({ ...r, rate: r.rate == null ? null : Number(r.rate), dollars: r.dollars == null ? null : Number(r.dollars), avg_rate_per_unit: r.avg_rate_per_unit == null ? null : Number(r.avg_rate_per_unit) }))
       .sort((a, b) => String(a[key]).localeCompare(String(b[key])));
   };
-  // The SQL view applies the cell and complementary rules only; the F-306 complement rule (1–10 who did not complete) and the 12-month
-  // window live in compute.m4, which every app output reads. So the view is compared with suppressTable without `pairs`.
-  const m4Ts = (rows: EpRow[]) => { const r = Metrics.m4(toInput.eps(rows)); return suppressTable(r.rows, { countKeys: ['completed', 'closed'], rateKeys: ['rate'], total: r.total }).rows; };
-  const m4Rows = (rows: EpRow[]) => m4Ts(rows).map((r) => ({ income_band: r.band, completed: r.completed, closed: r.closed, rate: r.rate, suppressed: r.suppressed, complementary: r.complementary }));
+  // The SQL view counts the 12 months ending in `period` and applies the complement rule, so it equals compute.m4 (suppressTable with
+  // pairs [['completed','closed']]) over the same window, for every window that has rows.
+  const nextQuarter = (q: string) => { const [y, n] = q.split('-Q').map(Number) as [number, number]; return n === 4 ? `${y + 1}-Q1` : `${y}-Q${n + 1}`; };
+  const m4Periods = (rows: EpRow[]) => [...new Set(rows.flatMap((r) => { const q = quarterOf(r.anchor_date); return q ? [q, nextQuarter(q), nextQuarter(nextQuarter(q)), nextQuarter(nextQuarter(nextQuarter(q)))] : []; }))].sort();
+  const m4Window = (rows: EpRow[], period: string) => rows.filter((r) => lastQuarters(period, M4_QUARTERS).includes(quarterOf(r.anchor_date) as string));
+  const m4Rows = (rows: EpRow[], period: string) => compute.m4(m4Window(rows, period)).rows.map((r) => ({ income_band: r.band, completed: r.completed, closed: r.closed, rate: r.rate, suppressed: r.suppressed, complementary: r.complementary }));
   const m6Ts = (rows: EpRow[]) => {
     const groups = Metrics.m6(toInput.eps(rows)).groups.filter((g) => g.episodes > 0);
     const t = suppressTable(groups, { countKeys: ['episodes'], rateKeys: ['dollars', 'avgRatePerUnit'], total: { episodes: groups.reduce((a, g) => a + g.episodes, 0) } });
     return t.rows.map((g) => ({ provider_group: g.group, dollars: g.dollars, episodes: g.episodes, avg_rate_per_unit: g.avgRatePerUnit, suppressed: g.suppressed, complementary: g.complementary }));
   };
-  const pick = (xs: Rec[], org: string, cols: string[]) => xs.filter((r) => r.org_id === org).map((r) => Object.fromEntries(cols.map((c) => [c, r[c]])));
+  const pick = (xs: Rec[], org: string, cols: string[], period?: string) => xs.filter((r) => r.org_id === org && (period == null || r.period === period)).map((r) => Object.fromEntries(cols.map((c) => [c, r[c]])));
+  const M4_COLS = ['income_band', 'completed', 'closed', 'rate', 'suppressed', 'complementary'];
 
-  it('fixture: band c (5) hidden, band b (25) hidden as complementary, band a shown; M6 both groups hidden', async () => {
-    const m4 = pick(await shared('m4_completion_by_income_band_shared', 'income_band'), ORG, ['income_band', 'completed', 'closed', 'rate', 'suppressed', 'complementary']);
-    expect(m4).toEqual([
+  it('fixture: 12 months to 2026-Q3, band a 30 of 35 hidden by the complement rule; to 2026-Q4, band c hidden and b complementary; M6 both groups hidden', async () => {
+    const all = await shared('m4_completion_by_income_band_shared', 'income_band');
+    expect([...new Set(pick(all, ORG, ['period']).map((r) => r.period))].sort()).toEqual(['2025-Q4', '2026-Q1', '2026-Q2', '2026-Q3', '2026-Q4', '2027-Q1', '2027-Q2']);
+    expect(pick(all, ORG, M4_COLS, '2025-Q4')).toEqual([{ income_band: 'a', completed: null, closed: null, rate: null, suppressed: true, complementary: false }]);
+    expect(pick(all, ORG, M4_COLS, '2026-Q3')).toEqual([
+      { income_band: 'a', completed: null, closed: null, rate: null, suppressed: true, complementary: false },
+      { income_band: 'b', completed: 25, closed: 25, rate: 1, suppressed: false, complementary: false },
+      { income_band: 'c', completed: null, closed: null, rate: null, suppressed: true, complementary: false },
+    ]);
+    expect(pick(all, ORG, M4_COLS, '2026-Q4')).toEqual([
       { income_band: 'a', completed: 30, closed: 30, rate: 1, suppressed: false, complementary: false },
       { income_band: 'b', completed: null, closed: null, rate: null, suppressed: true, complementary: true },
       { income_band: 'c', completed: null, closed: null, rate: null, suppressed: true, complementary: false },
@@ -219,10 +234,13 @@ COMMIT;`));
     const [orgs, m4, m6] = [await byOrg(), await shared('m4_completion_by_income_band_shared', 'income_band'), await shared('m6_dollars_by_provider_group_shared', 'provider_group')];
     expect(orgs.has(ORG) && orgs.has(SYNTH_ORG)).toBe(true);
     for (const [org, rows] of orgs) {
-      expect([org, pick(m4, org, ['income_band', 'completed', 'closed', 'rate', 'suppressed', 'complementary'])]).toEqual([org, m4Rows(rows)]);
+      expect([org, [...new Set(pick(m4, org, ['period']).map((r) => r.period))].sort()]).toEqual([org, m4Periods(rows)]);
+      for (const p of m4Periods(rows)) {
+        expect([org, p, pick(m4, org, M4_COLS, p)]).toEqual([org, p, m4Rows(rows, p)]);
+        const t = Metrics.m4(toInput.eps(m4Window(rows, p))).total;
+        for (const k of ['completed', 'closed']) if (pairShown(t.completed, t.closed)) expect([org, p, k, m4.filter((r) => r.org_id === org && r.period === p && r[k] == null).length]).not.toEqual([org, p, k, 1]);
+      }
       expect([org, pick(m6, org, ['provider_group', 'dollars', 'episodes', 'avg_rate_per_unit', 'suppressed', 'complementary'])]).toEqual([org, m6Ts(rows)]);
-      const t = Metrics.m4(toInput.eps(rows)).total, shown = t.completed >= THRESHOLD && t.closed >= THRESHOLD;
-      for (const k of ['completed', 'closed']) if (shown) expect([org, k, m4.filter((r) => r.org_id === org && r[k] == null).length]).not.toEqual([org, k, 1]);
       if (rows.length >= THRESHOLD) expect([org, m6.filter((r) => r.org_id === org && r.episodes == null).length]).not.toEqual([org, 1]);
     }
   });
