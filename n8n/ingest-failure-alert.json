@@ -4,11 +4,7 @@
   "nodes": [
     {
       "parameters": {"httpMethod": "POST", "path": "ingest-failure-alert", "responseMode": "onReceived", "authentication": "headerAuth"},
-      "id": "alert-webhook",
-      "name": "Ingest failure webhook",
-      "type": "n8n-nodes-base.webhook",
-      "typeVersion": 2,
-      "position": [0, 0],
+      "id": "alert-webhook", "name": "Ingest failure webhook", "type": "n8n-nodes-base.webhook", "typeVersion": 2, "position": [0, 0],
       "credentials": {"httpHeaderAuth": {"id": "XYit0wFy8TngKt2F", "name": "FAS ingest alert secret"}}
     },
     {
@@ -30,11 +26,7 @@
         },
         "options": {}
       },
-      "id": "alert-fields",
-      "name": "Alert fields",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [240, 0]
+      "id": "alert-fields", "name": "Alert fields", "type": "n8n-nodes-base.set", "typeVersion": 3.4, "position": [240, 0]
     },
     {
       "parameters": {
@@ -44,12 +36,7 @@
         "nodeCredentialType": "githubApi",
         "options": {"response": {"response": {"fullResponse": true}}}
       },
-      "id": "alert-open-issues",
-      "name": "List open alert issues",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [480, 0],
-      "onError": "continueRegularOutput",
+      "id": "alert-open-issues", "name": "List open alert issues", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [480, 0], "onError": "continueRegularOutput",
       "credentials": {"githubApi": {"id": "gn2OlMUtslG8jTGi", "name": "GitHub account"}}
     },
     {
@@ -57,11 +44,7 @@
         "assignments": {"assignments": [{"id": "alert-find-issueNumber", "name": "issueNumber", "value": "={{ ((Array.isArray($json.body) ? $json.body : []).find(i => !i.pull_request && i.title === $('Alert fields').first().json.issueTitle) || {}).number || 0 }}", "type": "number"}]},
         "options": {}
       },
-      "id": "alert-find",
-      "name": "Find open issue",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [720, 0]
+      "id": "alert-find", "name": "Find open issue", "type": "n8n-nodes-base.set", "typeVersion": 3.4, "position": [720, 0]
     },
     {
       "parameters": {
@@ -75,11 +58,7 @@
         },
         "options": {}
       },
-      "id": "alert-if-new",
-      "name": "New failure streak?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2,
-      "position": [960, 0]
+      "id": "alert-if-new", "name": "New failure streak?", "type": "n8n-nodes-base.if", "typeVersion": 2, "position": [960, 0]
     },
     {
       "parameters": {
@@ -93,11 +72,7 @@
         },
         "options": {}
       },
-      "id": "alert-if-recovered",
-      "name": "Recovered with open issue?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2,
-      "position": [1200, 200]
+      "id": "alert-if-recovered", "name": "Recovered with open issue?", "type": "n8n-nodes-base.if", "typeVersion": 2, "position": [1200, 200]
     },
     {
       "parameters": {
@@ -111,11 +86,7 @@
         "labels": [{"label": "ingest-alert"}],
         "assignees": []
       },
-      "id": "alert-github",
-      "name": "Open GitHub issue",
-      "type": "n8n-nodes-base.github",
-      "typeVersion": 1.1,
-      "position": [1200, 0],
+      "id": "alert-github", "name": "Open GitHub issue", "type": "n8n-nodes-base.github", "typeVersion": 1.1, "position": [1200, 0],
       "credentials": {"githubApi": {"id": "gn2OlMUtslG8jTGi", "name": "GitHub account"}}
     },
     {
@@ -128,21 +99,12 @@
         "issueNumber": "={{ $json.issueNumber }}",
         "editFields": {"state": "closed"}
       },
-      "id": "alert-github-close",
-      "name": "Close GitHub issue",
-      "type": "n8n-nodes-base.github",
-      "typeVersion": 1.1,
-      "position": [1440, 200],
+      "id": "alert-github-close", "name": "Close GitHub issue", "type": "n8n-nodes-base.github", "typeVersion": 1.1, "position": [1440, 200],
       "credentials": {"githubApi": {"id": "gn2OlMUtslG8jTGi", "name": "GitHub account"}}
     },
     {
       "parameters": {"fromEmail": "george@casepilot.io", "toEmail": "={{ $vars.ALERT_EMAIL_TO }}", "subject": "={{ $('Alert fields').first().json.subject }}", "emailFormat": "text", "text": "={{ $('Alert fields').first().json.text + '\\nLink: ' + $json.html_url }}", "options": {}},
-      "id": "alert-email",
-      "name": "Send alert email",
-      "type": "n8n-nodes-base.emailSend",
-      "typeVersion": 2.1,
-      "position": [1680, 0],
-      "onError": "continueRegularOutput",
+      "id": "alert-email", "name": "Send alert email", "type": "n8n-nodes-base.emailSend", "typeVersion": 2.1, "position": [1680, 0], "onError": "continueRegularOutput",
       "credentials": {"smtp": {"id": "Cm0vSkudxS23Diz1", "name": "FAS digest mail"}}
     }
   ],
