@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { fetchAll } from '../db/fetch-all';
 import { COUNTIES } from '../synthetic/generate';
 import { NeedBins } from './bins';
 import { FasCounties, type FasRow } from './fas-counties';
@@ -73,11 +74,18 @@ export class NeedMapQuery {
     return ok[0] ?? null;
   }
 
-  /** Keep each indicator's newest vintage only. */
+  /** Vintage order: the last 4-digit year first (`FY2023` < `2024`; `2019-2023` is 2023), then the text. */
+  static newer(a: string, b: string): boolean {
+    const year = (v: string) => Number(v.match(/\d{4}(?!.*\d{4})/)?.[0] ?? -1);
+    return year(a) !== year(b) ? year(a) > year(b) : a > b;
+  }
+
+  /** Keep each indicator's newest vintage only (by `newer`, never plain text order across formats). */
   static latest<T extends { indicator_code: string; vintage: string }>(rows: T[]): T[] {
     const newest = new Map<string, string>();
     for (const r of rows) {
-      if (r.vintage > (newest.get(r.indicator_code) ?? '')) newest.set(r.indicator_code, r.vintage);
+      const seen = newest.get(r.indicator_code);
+      if (seen === undefined || NeedMapQuery.newer(r.vintage, seen)) newest.set(r.indicator_code, r.vintage);
     }
     return rows.filter((r) => newest.get(r.indicator_code) === r.vintage);
   }
@@ -156,17 +164,17 @@ export class NeedMapQuery {
     const [configs, scores, indicators, sources, fas] = await Promise.all([
       client.from('need_score_config').select('version,created_at,approved_by'),
       client.from('need_score').select('version,geo_fips,score,components'),
-      client.from('public_indicator').select('source_id,indicator_code,geo_fips,value,moe,unit,vintage'),
+      fetchAll<IndicatorRow>((from, to) => client.from('public_indicator').select('source_id,indicator_code,geo_fips,value,moe,unit,vintage').order('id').range(from, to)),
       client.from('source_registry').select('id,name,last_success_at'),
       client.from('fas_service_county').select('fips'),
     ]);
-    for (const r of [configs, scores, indicators, sources, fas]) {
+    for (const r of [configs, scores, sources, fas]) {
       if (r.error) throw new Error(r.error.message);
     }
     return NeedMapQuery.build({
       configs: configs.data ?? [],
       scores: scores.data ?? [],
-      indicators: indicators.data ?? [],
+      indicators,
       sources: sources.data ?? [],
       fas: fas.data ?? [],
     }, opts);

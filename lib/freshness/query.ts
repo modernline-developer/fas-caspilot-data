@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { latestVintages } from '@/lib/db/fetch-all';
 import { aggregate, Freshness, humanCadence, RANK, runDate, staleDays, topBarChip, type FreshnessIndicator, type FreshnessStatus, type TopBarChip } from './status';
 
 export type SourceRow = { id: string; name: string; owner: string | null; cadence: string | null; status: string; last_success_at: string | null };
@@ -30,13 +31,14 @@ export class FreshnessPage {
     return { rows, asOf: latestSuccess ? runDate(latestSuccess) : null, aggregate: aggregate(rows), chip: topBarChip(rows, sources, now), showRun: role === 'admin' };
   }
 
-  static async load(client: SupabaseClient, now: Date, role: string | null | undefined): Promise<FreshnessPageView> {
+  /** `vintages: false` skips the vintage read (the top-bar chip on every page needs only sources and runs). */
+  static async load(client: SupabaseClient, now: Date, role: string | null | undefined, opts: { vintages?: boolean } = {}): Promise<FreshnessPageView> {
     const [sources, runs, indicators] = await Promise.all([
       client.from('source_registry').select('id,name,owner,cadence,status,last_success_at'),
       client.from('ingest_run').select('id,source_id,status,started_at,finished_at,rows_loaded').order('started_at', { ascending: false }).limit(500),
-      client.from('public_indicator').select('source_id,vintage').order('vintage', { ascending: false }).limit(2000),
+      opts.vintages === false ? [] : latestVintages(client),
     ]);
-    for (const r of [sources, runs, indicators]) if (r.error) throw new Error(r.error.message);
-    return FreshnessPage.build((sources.data ?? []) as SourceRow[], (runs.data ?? []) as RunRow[], (indicators.data ?? []) as FreshnessIndicator[], now, role);
+    for (const r of [sources, runs]) if (r.error) throw new Error(r.error.message);
+    return FreshnessPage.build((sources.data ?? []) as SourceRow[], (runs.data ?? []) as RunRow[], indicators as FreshnessIndicator[], now, role);
   }
 }

@@ -114,7 +114,8 @@ describe('NeedMapQuery.build', () => {
 });
 
 describe('NeedMapQuery.load', () => {
-  const fake = (error: { message: string } | null) => ({ from: () => ({ select: async () => ({ data: [], error }) }) }) as never;
+  const result = (error: { message: string } | null) => Object.assign(Promise.resolve({ data: [], error }), { order: () => ({ range: async () => ({ data: [], error }) }) });
+  const fake = (error: { message: string } | null) => ({ from: () => ({ select: () => result(error) }) }) as never;
 
   it('throws on any query error and builds otherwise', async () => {
     await expect(NeedMapQuery.load(fake({ message: 'denied' }))).rejects.toThrow('denied');

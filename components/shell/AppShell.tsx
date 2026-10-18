@@ -22,7 +22,7 @@ export async function AppShell({ children }: { children: ReactNode }) {
   if (!user) redirect("/login");
   const role = typeof user.app_metadata?.role === "string" ? user.app_metadata.role : "unknown";
   // DS-05b top-bar chip: loaded here with the user's session (auth cookies are httpOnly, so the browser cannot); a failure only hides the chip.
-  const freshnessChip = await FreshnessPage.load(supabase, new Date(), role).then((v) => v.chip).catch(() => null);
+  const freshnessChip = await FreshnessPage.load(supabase, new Date(), role, { vintages: false }).then((v) => v.chip).catch(() => null);
   return (
     <ShellFrame role={role} roleLabel={roleLabel(role)} name={user.email ?? "Signed in"} showSynthetic={syntheticBadgeVisible(process.env.NEXT_PUBLIC_ENV)} freshnessChip={freshnessChip}>
       {children}

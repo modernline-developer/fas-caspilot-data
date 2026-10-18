@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { fetchAll } from '../db/fetch-all';
 import { COUNTIES } from '../synthetic/generate';
 import { NeedMapQuery, NOT_PUBLISHED, NOT_YET, type IndicatorRow, type ScoreRow, type SourceRow } from '../need-map/query';
 import { syntheticBadgeVisible } from '../shell/nav';
@@ -71,11 +72,11 @@ export class MethodologyQuery {
     const [configs, scores, indicators, sources] = await Promise.all([
       client.from('need_score_config').select('version,weights,params,created_at,approved_by'),
       client.from('need_score').select('version,geo_fips,score,components'),
-      client.from('public_indicator').select('source_id,indicator_code,geo_fips,value,moe,unit,vintage'),
+      fetchAll<IndicatorRow>((from, to) => client.from('public_indicator').select('source_id,indicator_code,geo_fips,value,moe,unit,vintage').order('id').range(from, to)),
       client.from('source_registry').select('id,name,last_success_at'),
     ]);
-    const bad = [configs, scores, indicators, sources].find((r) => r.error);
+    const bad = [configs, scores, sources].find((r) => r.error);
     if (bad?.error) throw new Error(bad.error.message);
-    return MethodologyQuery.build({ configs: configs.data ?? [], scores: scores.data ?? [], indicators: indicators.data ?? [], sources: sources.data ?? [] }, env);
+    return MethodologyQuery.build({ configs: configs.data ?? [], scores: scores.data ?? [], indicators, sources: sources.data ?? [] }, env);
   }
 }
