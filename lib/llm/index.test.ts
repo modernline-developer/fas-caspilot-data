@@ -54,6 +54,11 @@ describe('generateJson (F-508a)', () => {
     expect(body.generationConfig.responseJsonSchema).toMatchObject({ type: 'object', required: ['summary', 'citations'] });
   });
 
+  it('defaults to models that are still served (gemini-2.5-flash and llama-3.3-70b:free were retired, 2026-10-17)', () => {
+    expect(DEFAULT_GEMINI_MODEL).toBe('gemini-3.8-flash');
+    expect(DEFAULT_OPENROUTER_MODEL).toBe('google/gemma-4-31b-it:free');
+  });
+
   it('honours GEMINI_MODEL', async () => {
     vi.stubEnv('GEMINI_MODEL', 'gemini-2.5-pro');
     fetchMock.mockResolvedValueOnce(gemini(JSON.stringify(good)));

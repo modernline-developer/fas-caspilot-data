@@ -23,8 +23,8 @@ export class ProviderHttpError extends Error {
   }
 }
 
-export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
-export const DEFAULT_OPENROUTER_MODEL = 'meta-llama/llama-3.3-70b-instruct:free';
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
+export const DEFAULT_OPENROUTER_MODEL = 'google/gemma-4-31b-it:free';
 const SITE_URL = 'https://fas-caspilot-data.vercel.app';
 const SITE_TITLE = 'FAS Evidence';
 
