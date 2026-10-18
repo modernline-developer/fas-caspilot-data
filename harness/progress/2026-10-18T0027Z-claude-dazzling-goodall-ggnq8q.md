@@ -1,0 +1,5 @@
+## 2026-10-18 00:27 (UTC) — Claude Code (cloud, Engineer) — F-306: M6 complementary suppression in the dashboard code
+Did: `compute.m6` in `lib/dashboard/metrics-query.ts` hid each provider group on its own, so one hidden group (1–10 episodes) sat next to a shown one. M4 counts the same episodes (both read `m4_m5_m6_episodes`; the seed shows n = 29 on both), so the M4 total minus the shown M6 group gave the hidden group away. Now, as the SQL view in PR #347 does, one hidden group hides both. A group with 0 episodes doesn't trigger this, matching the view (no row for an empty group). `lib/dashboard/shown-n.ts`: with every part hidden, the footer n falls back to the total (nothing is left to subtract; `footerN` still writes `n < 11` under the threshold), not `n = 0`. Tests: `metrics-query.test.ts` (17 + 3 now hides both, where it used to show 17), `shown-n.test.ts` (all hidden → total).
+State: lint, typecheck, unit tests (1117) green; db and e2e in CI.
+Left: none for this change.
+Decisions: none new (docs/PRIVACY_AND_COMPLIANCE.md rule 4; George approved closing the F-306 audit items in chat, 2026-10-18).

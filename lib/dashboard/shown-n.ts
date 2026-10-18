@@ -9,15 +9,17 @@ import type { DashboardMetrics } from './metrics-query';
 export type ShownN = { n: number; hiddenParts: boolean };
 type Ok<K extends 'm1' | 'm2' | 'm3' | 'm4' | 'm5' | 'm6' | 'o1'> = Exclude<DashboardMetrics[K], { error: true }>;
 
+/** Sum of the shown parts; with every part hidden nothing can be subtracted, so the total itself is safe to print (footerN still hides it under 11). */
+const shownOr = (total: number, parts: (number | null)[]): number => (parts.every((p) => p == null) ? total : parts.reduce<number>((a, p) => a + (p ?? 0), 0));
 /** The n that may be printed for a loaded metric: the total, or the sum of the shown parts when an M6 group or O1 measure is hidden. */
 export function shownN<K extends 'm1' | 'm2' | 'm3' | 'm4' | 'm5' | 'm6' | 'o1'>(key: K, m: Ok<K>): ShownN {
   if (key === 'm6') {
     const groups = (m as Ok<'m6'>).groups;
-    return groups.some((g) => g.episodes == null) ? { n: groups.reduce((a, g) => a + (g.episodes ?? 0), 0), hiddenParts: true } : { n: m.n, hiddenParts: false };
+    return groups.some((g) => g.episodes == null) ? { n: shownOr(m.n, groups.map((g) => g.episodes)), hiddenParts: true } : { n: m.n, hiddenParts: false };
   }
   if (key === 'o1') {
     const measures = (m as Ok<'o1'>).measures;
-    return measures.some((x) => x.suppressed && x.n > 0) ? { n: measures.reduce((a, x) => a + (x.suppressed ? 0 : x.n), 0), hiddenParts: true } : { n: m.n, hiddenParts: false };
+    return measures.some((x) => x.suppressed && x.n > 0) ? { n: shownOr(m.n, measures.map((x) => (x.suppressed ? null : x.n))), hiddenParts: true } : { n: m.n, hiddenParts: false };
   }
   return { n: m.n, hiddenParts: false };
 }

@@ -3,7 +3,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { Metrics } from '../metrics/compute';
 import { Outcomes, type OutcomeRow } from '../metrics/outcomes';
-import { suppressCount, suppressRate, suppressTable } from '../metrics/suppress';
+import { suppressCount, suppressRate, suppressTable, THRESHOLD } from '../metrics/suppress';
 import type { ApplicationRow, AuthorizationRow, CaseRow, EpisodeRow, MetricInput } from '../metrics/types';
 import { NeedMapQuery } from '../need-map/query';
 import { ALL, priorQuarter, type Filters } from './filters';
@@ -86,9 +86,11 @@ export const compute = {
     const r = Metrics.m4(toInput.eps(q)), t = suppressTable(r.rows, { countKeys: ['completed', 'closed'], rateKeys: ['rate'], total: r.total });
     return { n: r.total.closed, rows: t.rows as (M4Band & { suppressed: boolean; complementary: boolean })[], total: t.total as M4Band | null, includesHiddenBands: t.includesHiddenBands };
   },
-  /** M6: a group under 11 episodes hides its dollars and rate (as m6_dollars_by_provider_group_shared); the share goes with them. */
+  /** M6: a group under 11 episodes hides its dollars and rate; the share goes with them. Complementary (F-306, as m6_dollars_by_provider_group_shared):
+   * with two groups, one hidden group (1–10 episodes) hides the other too, or the M4 total of the same episodes minus the shown group gives it away. */
   m6(q: EpRow[]) {
-    const r = Metrics.m6(toInput.eps(q)), groups = r.groups.map((g) => ({ ...g, episodes: hide(g.episodes, g.episodes), dollars: hide(g.episodes, g.dollars), avgRatePerUnit: hide(g.episodes, g.avgRatePerUnit) }));
+    const r = Metrics.m6(toInput.eps(q)), small = r.groups.some((g) => g.episodes > 0 && g.episodes < THRESHOLD);
+    const groups = r.groups.map((g) => (small ? { ...g, episodes: null, dollars: null, avgRatePerUnit: null } : { ...g, episodes: hide(g.episodes, g.episodes), dollars: hide(g.episodes, g.dollars), avgRatePerUnit: hide(g.episodes, g.avgRatePerUnit) }));
     const shown = groups.every((g) => g.dollars != null);
     return { n: q.length, affiliatedShare: shown ? r.affiliatedShare : null, groups };
   },

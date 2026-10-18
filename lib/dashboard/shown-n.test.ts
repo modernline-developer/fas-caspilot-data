@@ -18,6 +18,7 @@ describe('shown n (F-306)', () => {
     expect(shownN('o1', o1 as never)).toEqual({ n: 12, hiddenParts: true });
     expect(shownN('m6', m6 as never)).toEqual({ n: 17, hiddenParts: true });
     expect(shownN('o1', w({ measures: [measure('PHQ-9', 12, false), measure('GAD-7', 14, false)] }, 26) as never)).toEqual({ n: 26, hiddenParts: false });
+    expect(shownN('m6', w({ affiliatedShare: null, groups: [group('affiliated', null), group('other', null)] }, 20) as never)).toEqual({ n: 20, hiddenParts: true });
     expect(shownN('m1', w({ median: 20, p25: 10, p75: 30, stillWaitingShare: null }, 12) as never)).toEqual({ n: 12, hiddenParts: false });
   });
   it('the board sources paragraph prints no small count and no total that gives a hidden part away', () => {

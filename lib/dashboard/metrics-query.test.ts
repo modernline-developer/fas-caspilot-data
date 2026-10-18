@@ -77,7 +77,8 @@ describe('MetricsQuery (DS-07b, F-401)', () => {
     expect(compute.m4([])).toEqual({ n: 0, rows: [], total: { band: 'total', completed: null, closed: null, rate: null }, includesHiddenBands: false });
     expect(compute.m6(eps)).toEqual({ n: 29, affiliatedShare: 0.5862, groups: [
       { group: 'affiliated', dollars: 1700, episodes: 17, avgRatePerUnit: 120 }, { group: 'other', dollars: 1200, episodes: 12, avgRatePerUnit: 90 }] });
-    expect(compute.m6([...ep(17, 'a', 12), ...ep(3, 'b', 1, false)])).toMatchObject({ affiliatedShare: null, groups: [{ dollars: 1700, avgRatePerUnit: 120 }, { dollars: null, episodes: null, avgRatePerUnit: null }] });
+    // F-306 complementary: one hidden group (3) hides the shown one (17) too, or M4's total of the same episodes (20) minus 17 gives 3 away.
+    expect(compute.m6([...ep(17, 'a', 12), ...ep(3, 'b', 1, false)])).toMatchObject({ affiliatedShare: null, groups: [{ dollars: null, episodes: null, avgRatePerUnit: null }, { dollars: null, episodes: null, avgRatePerUnit: null }] });
     const o1 = Array.from({ length: 12 }, (_, i): O1Row => ({ measure_code: i < 11 ? 'PHQ-9' : 'GAD-7', baseline_score: 10, followup_score: i % 2 ? 6 : 10, followup_date: '2026-08-15' }));
     expect(MetricsQuery.build({ m1: [], m2: [], m3: [], eps, o1 }, F()).o1).toMatchObject({ rows: 12, viewRows: 12, n: 12, asOf: 'Aug 2026', delta: null, measures: [
       { code: 'PHQ-9', n: 11, meanChange: -1.8182, shareImproved: 0.4545, suppressed: false }, { code: 'GAD-7', n: 1, meanChange: null, shareImproved: null, suppressed: true }] });
