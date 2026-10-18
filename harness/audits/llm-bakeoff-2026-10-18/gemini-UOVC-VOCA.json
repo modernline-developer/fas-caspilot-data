@@ -1,0 +1,240 @@
+{
+ "status": "DRAFT",
+ "output": {
+  "opportunity_id": "9b868d6d-e784-5390-9b3c-b063a47921be",
+  "status": "DRAFT",
+  "criteria_map": [
+   {
+    "criterion": "Who can apply",
+    "fas_position": "FAS is a private nonprofit entity providing direct services to crime victims, structured to ensure equal service access to victims of federal crimes.",
+    "evidence": [
+     {
+      "claim": "Eligible entities include private nonprofit organizations that provide direct services to crime victims and provide identical services to federal crime victims.",
+      "citation_id": "opportunity_criteria:2f6c2f7f-28f9-5eec-acaa-aee6366d128b"
+     }
+    ],
+    "gaps": [
+     "Need documentation demonstrating formal policy of serving victims of federal crimes equally.",
+     "Need nonprofit determination documentation."
+    ],
+    "confidence": "high"
+   },
+   {
+    "criterion": "Program eligibility requirements",
+    "fas_position": "FAS demonstrates cost-efficient and effective direct services with a cost per completed episode of 1520 and an overall completion rate of 0.675, reaching application decisions in a median of 6 days and court-ordered session starts in a median of 19 days, while tracking an approved non-start rate of 0.14.",
+    "evidence": [
+     {
+      "claim": "FAS had a cost per completed episode in USD of 1520 in 2026-Q3.",
+      "citation_id": "metric:m5:2026-Q3"
+     },
+     {
+      "claim": "FAS maintained a completion rate across all income bands of 0.675 in 2026-Q3.",
+      "citation_id": "metric:m4:2026-Q3"
+     },
+     {
+      "claim": "FAS reached decisions from application in a median of 6 days in 2026-Q3.",
+      "citation_id": "metric:m2:2026-Q3"
+     },
+     {
+      "claim": "FAS initiated first sessions from court order in a median of 19 days in 2026-Q3.",
+      "citation_id": "metric:m1:2026-Q3"
+     },
+     {
+      "claim": "FAS had a share of approved families who never started of 0.14 in 2026-Q3.",
+      "citation_id": "metric:m3:2026-Q3"
+     }
+    ],
+    "gaps": [
+     "Need to establish a formal process for assisting clients in applying for crime victim compensation.",
+     "Need documentation of required non-federal matching funds.",
+     "Must confirm direct therapy services are offered at no cost to families."
+    ],
+    "confidence": "medium"
+   },
+   {
+    "criterion": "Community support and collaboration",
+    "fas_position": "FAS coordinates with judicial referral pathways to achieve a median intake of 19 days from court order to first session, though broader inter-agency victim service partnerships must be expanded.",
+    "evidence": [
+     {
+      "claim": "FAS median days from court order to first session was 19 in 2026-Q3.",
+      "citation_id": "metric:m1:2026-Q3"
+     }
+    ],
+    "gaps": [
+     "Lack of formal memoranda of understanding or letters of support from other community-based crime victim service agencies."
+    ],
+    "confidence": "medium"
+   }
+  ],
+  "suggested_ask": {
+   "low": 75000,
+   "high": 250000,
+   "basis_citation_ids": [
+    "award_history_summary:9b868d6d-e784-5390-9b3c-b063a47921be",
+    "award_history:61f8dc23-8307-5f25-8ffb-5929edad1c2c"
+   ]
+  },
+  "risks": [
+   "A 0.14 non-start rate among approved families could indicate drop-off barriers between intake approval and direct therapy delivery.",
+   "Failure to document required non-federal matching funds would disqualify the application under program eligibility rules.",
+   "Lack of established procedures to assist families with state crime victim compensation applications could weaken compliance with VOCA mandates."
+  ],
+  "narrative_outline": [
+   "Organizational Background and Eligibility: Detail FAS's nonprofit mission to pay for therapy for families experiencing domestic violence or child abuse, confirming identical services for victims of federal crimes.",
+   "Demonstrated Need: Highlight community vulnerability using county poverty indicators (11.8 percent and 10.2 percent) and uninsured rates (10.6 percent and 9.4 percent) to illustrate financial barriers to mental health access.",
+   "Direct Service Model: Describe rapid processing from application to decision (median of 6 days) and court order to first session (median of 19 days) to provide therapy at no cost.",
+   "Program Performance and Efficiency: Present programmatic track record including a 0.675 completion rate and a 1520 cost per completed episode.",
+   "Inter-Agency Collaboration & Compensation Support: Detail plans to assist victims with applying for crime victim compensation and formalize referral linkages with local victim advocacy groups.",
+   "Budget Justification & Match: Propose a funding request anchored to historical grant levels (median 250000) alongside documented non-federal matching funds."
+  ],
+  "inferences": [
+   "Inference: County FIPS 49035 and 49057 correspond to primary Utah service jurisdictions where FAS intends to deliver funded therapy services.",
+   "Inference: FAS pays licensed community therapists directly so that crime victims receive mental health services at zero out-of-pocket cost.",
+   "Inference: FAS court-ordered intakes involve families impacted by domestic violence or child abuse and neglect."
+  ]
+ },
+ "citation_report": {
+  "ok": true,
+  "claims": [
+   {
+    "path": "criteria_map[0].fas_position",
+    "text": "FAS is a private nonprofit entity providing direct services to crime victims, structured to ensure equal service access to victims of federal crimes.",
+    "citation_ids": [
+     "opportunity_criteria:2f6c2f7f-28f9-5eec-acaa-aee6366d128b"
+    ],
+    "numbers": [],
+    "problems": []
+   },
+   {
+    "path": "criteria_map[0].evidence[0].claim",
+    "text": "Eligible entities include private nonprofit organizations that provide direct services to crime victims and provide identical services to federal crime victims.",
+    "citation_ids": [
+     "opportunity_criteria:2f6c2f7f-28f9-5eec-acaa-aee6366d128b"
+    ],
+    "numbers": [],
+    "problems": []
+   },
+   {
+    "path": "criteria_map[1].fas_position",
+    "text": "FAS demonstrates cost-efficient and effective direct services with a cost per completed episode of 1520 and an overall completion rate of 0.675, reaching application decisions in a median of 6 days and court-ordered session starts in a median of 19 days, while tracking an approved non-start rate of 0.14.",
+    "citation_ids": [
+     "metric:m5:2026-Q3",
+     "metric:m4:2026-Q3",
+     "metric:m2:2026-Q3",
+     "metric:m1:2026-Q3",
+     "metric:m3:2026-Q3"
+    ],
+    "numbers": [
+     1520,
+     0.675,
+     6,
+     19,
+     0.14
+    ],
+    "problems": []
+   },
+   {
+    "path": "criteria_map[1].evidence[0].claim",
+    "text": "FAS had a cost per completed episode in USD of 1520 in 2026-Q3.",
+    "citation_ids": [
+     "metric:m5:2026-Q3"
+    ],
+    "numbers": [
+     1520
+    ],
+    "problems": []
+   },
+   {
+    "path": "criteria_map[1].evidence[1].claim",
+    "text": "FAS maintained a completion rate across all income bands of 0.675 in 2026-Q3.",
+    "citation_ids": [
+     "metric:m4:2026-Q3"
+    ],
+    "numbers": [
+     0.675
+    ],
+    "problems": []
+   },
+   {
+    "path": "criteria_map[1].evidence[2].claim",
+    "text": "FAS reached decisions from application in a median of 6 days in 2026-Q3.",
+    "citation_ids": [
+     "metric:m2:2026-Q3"
+    ],
+    "numbers": [
+     6
+    ],
+    "problems": []
+   },
+   {
+    "path": "criteria_map[1].evidence[3].claim",
+    "text": "FAS initiated first sessions from court order in a median of 19 days in 2026-Q3.",
+    "citation_ids": [
+     "metric:m1:2026-Q3"
+    ],
+    "numbers": [
+     19
+    ],
+    "problems": []
+   },
+   {
+    "path": "criteria_map[1].evidence[4].claim",
+    "text": "FAS had a share of approved families who never started of 0.14 in 2026-Q3.",
+    "citation_ids": [
+     "metric:m3:2026-Q3"
+    ],
+    "numbers": [
+     0.14
+    ],
+    "problems": []
+   },
+   {
+    "path": "criteria_map[2].fas_position",
+    "text": "FAS coordinates with judicial referral pathways to achieve a median intake of 19 days from court order to first session, though broader inter-agency victim service partnerships must be expanded.",
+    "citation_ids": [
+     "metric:m1:2026-Q3"
+    ],
+    "numbers": [
+     19
+    ],
+    "problems": []
+   },
+   {
+    "path": "criteria_map[2].evidence[0].claim",
+    "text": "FAS median days from court order to first session was 19 in 2026-Q3.",
+    "citation_ids": [
+     "metric:m1:2026-Q3"
+    ],
+    "numbers": [
+     19
+    ],
+    "problems": []
+   },
+   {
+    "path": "suggested_ask",
+    "text": "75000 to 250000",
+    "citation_ids": [
+     "award_history_summary:9b868d6d-e784-5390-9b3c-b063a47921be",
+     "award_history:61f8dc23-8307-5f25-8ffb-5929edad1c2c"
+    ],
+    "numbers": [
+     75000,
+     250000
+    ],
+    "problems": []
+   }
+  ],
+  "copied": [],
+  "rounds": 1
+ },
+ "model_meta": [
+  {
+   "provider": "gemini",
+   "model": "gemini-3.8-flash",
+   "attempts": 1,
+   "input_tokens": 1602,
+   "output_tokens": 1450,
+   "latency_ms": 42923
+  }
+ ]
+}

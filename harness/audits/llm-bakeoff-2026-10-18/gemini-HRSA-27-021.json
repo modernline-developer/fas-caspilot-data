@@ -1,0 +1,183 @@
+{
+ "status": "DRAFT",
+ "output": {
+  "opportunity_id": "0ac929fd-23f7-5277-8162-8c4e43537845",
+  "status": "DRAFT",
+  "criteria_map": [
+   {
+    "criterion": "Program purpose (from the posted synopsis)",
+    "fas_position": "FAS supports child welfare-involved families through timely therapy initiation within a median of 19 days from court order to first session and 6 days from application to decision, achieving a completion rate of 0.675 at a cost per completed episode of 1520 USD.",
+    "evidence": [
+     {
+      "claim": "The median days from court order to first session is 19.",
+      "citation_id": "metric:m1:2026-Q3"
+     },
+     {
+      "claim": "The median days from application to decision is 6.",
+      "citation_id": "metric:m2:2026-Q3"
+     },
+     {
+      "claim": "The completion rate across all income bands is 0.675.",
+      "citation_id": "metric:m4:2026-Q3"
+     },
+     {
+      "claim": "The cost per completed episode in USD is 1520.",
+      "citation_id": "metric:m5:2026-Q3"
+     }
+    ],
+    "gaps": [
+     "FAS needs to formalize statewide Infant-Toddler Court team training modules.",
+     "Statewide court and social services coordination protocols must be documented."
+    ],
+    "confidence": "medium"
+   },
+   {
+    "criterion": "Applicant eligibility",
+    "fas_position": "FAS qualifies as a domestic community-based nonprofit organization delivering family therapy services.",
+    "evidence": [
+     {
+      "claim": "Eligible entities include nonprofits as well as domestic community-based organizations.",
+      "citation_id": "opportunity_criteria:349c4866-1dc1-5531-a4aa-621baa3ecb02"
+     }
+    ],
+    "gaps": [
+     "Official documentation of 501(c)(3) determination must be verified and attached."
+    ],
+    "confidence": "high"
+   }
+  ],
+  "suggested_ask": {
+   "low": 700000,
+   "high": 700000,
+   "basis_citation_ids": [
+    "opportunity:0ac929fd-23f7-5277-8162-8c4e43537845"
+   ]
+  },
+  "risks": [
+   "A drop-off before therapy begins poses a risk to meeting enrollment and completion objectives.",
+   "The required award scale demands substantial coordination across disparate judicial districts.",
+   "Federal program requirements necessitate rigorous tracking of infant-toddler court outcomes beyond standard therapy metrics."
+  ],
+  "narrative_outline": [
+   "Executive Summary: Alignment between FAS therapy delivery and Infant-Toddler Court Program objectives.",
+   "Needs Statement: Socioeconomic indicators and service gaps for child welfare-involved infants and toddlers in Utah.",
+   "Program Model: Accelerating referral-to-treatment timelines and maintaining therapy completion for young children.",
+   "Training and Statewide Scaling: Disseminating lessons learned and training local infant-toddler court teams.",
+   "Evaluation Framework: Tracking participant progress, episode completion, and fiscal efficiency.",
+   "Budget and Justification: Allocation of the award floor and ceiling to support statewide implementation."
+  ],
+  "inferences": [
+   "Inference: FAS possesses active 501(c)(3) tax-exempt status as a Utah nonprofit organization.",
+   "Inference: Elevated poverty and uninsured rates in Utah counties signal strong community demand for grant-funded therapy.",
+   "Inference: FAS intends to partner directly with Utah juvenile courts to implement the Infant-Toddler Court model statewide."
+  ]
+ },
+ "citation_report": {
+  "ok": true,
+  "claims": [
+   {
+    "path": "criteria_map[0].fas_position",
+    "text": "FAS supports child welfare-involved families through timely therapy initiation within a median of 19 days from court order to first session and 6 days from application to decision, achieving a completion rate of 0.675 at a cost per completed episode of 1520 USD.",
+    "citation_ids": [
+     "metric:m1:2026-Q3",
+     "metric:m2:2026-Q3",
+     "metric:m4:2026-Q3",
+     "metric:m5:2026-Q3"
+    ],
+    "numbers": [
+     19,
+     6,
+     0.675,
+     1520
+    ],
+    "problems": []
+   },
+   {
+    "path": "criteria_map[0].evidence[0].claim",
+    "text": "The median days from court order to first session is 19.",
+    "citation_ids": [
+     "metric:m1:2026-Q3"
+    ],
+    "numbers": [
+     19
+    ],
+    "problems": []
+   },
+   {
+    "path": "criteria_map[0].evidence[1].claim",
+    "text": "The median days from application to decision is 6.",
+    "citation_ids": [
+     "metric:m2:2026-Q3"
+    ],
+    "numbers": [
+     6
+    ],
+    "problems": []
+   },
+   {
+    "path": "criteria_map[0].evidence[2].claim",
+    "text": "The completion rate across all income bands is 0.675.",
+    "citation_ids": [
+     "metric:m4:2026-Q3"
+    ],
+    "numbers": [
+     0.675
+    ],
+    "problems": []
+   },
+   {
+    "path": "criteria_map[0].evidence[3].claim",
+    "text": "The cost per completed episode in USD is 1520.",
+    "citation_ids": [
+     "metric:m5:2026-Q3"
+    ],
+    "numbers": [
+     1520
+    ],
+    "problems": []
+   },
+   {
+    "path": "criteria_map[1].fas_position",
+    "text": "FAS qualifies as a domestic community-based nonprofit organization delivering family therapy services.",
+    "citation_ids": [
+     "opportunity_criteria:349c4866-1dc1-5531-a4aa-621baa3ecb02"
+    ],
+    "numbers": [],
+    "problems": []
+   },
+   {
+    "path": "criteria_map[1].evidence[0].claim",
+    "text": "Eligible entities include nonprofits as well as domestic community-based organizations.",
+    "citation_ids": [
+     "opportunity_criteria:349c4866-1dc1-5531-a4aa-621baa3ecb02"
+    ],
+    "numbers": [],
+    "problems": []
+   },
+   {
+    "path": "suggested_ask",
+    "text": "700000 to 700000",
+    "citation_ids": [
+     "opportunity:0ac929fd-23f7-5277-8162-8c4e43537845"
+    ],
+    "numbers": [
+     700000,
+     700000
+    ],
+    "problems": []
+   }
+  ],
+  "copied": [],
+  "rounds": 1
+ },
+ "model_meta": [
+  {
+   "provider": "gemini",
+   "model": "gemini-3.8-flash",
+   "attempts": 1,
+   "input_tokens": 1677,
+   "output_tokens": 728,
+   "latency_ms": 53080
+  }
+ ]
+}

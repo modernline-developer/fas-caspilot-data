@@ -1,0 +1,215 @@
+{
+ "status": "failed",
+ "output": {
+  "opportunity_id": "9b868d6d-e784-5390-9b3c-b063a47921be",
+  "status": "DRAFT",
+  "criteria_map": [
+   {
+    "criterion": "Who can apply",
+    "fas_position": "FAS has not provided evidence of its legal status as a private nonprofit organization or its provision of direct services to victims of crime.",
+    "evidence": [],
+    "gaps": [
+     "Documentation of nonprofit status (e.g., IRS 501(c)(3) determination letter)",
+     "Evidence that services are directed to victims of crime such as domestic/family violence or child abuse/neglect",
+     "Statement that services are offered equally to victims of federal crimes"
+    ],
+    "confidence": "low"
+   },
+   {
+    "criterion": "Program eligibility requirements",
+    "fas_position": "FAS demonstrates timely and cost-efficient service delivery, with a median of 19 days from court order to first session, 6 days from application to decision, a completion rate of 67.5%, and a cost per completed episode of $1,520.",
+    "evidence": [
+     {
+      "claim": "Median days from court order to first session is 19 days.",
+      "citation_id": "metric:m1:2026-Q3"
+     },
+     {
+      "claim": "Median days from application to decision is 6 days.",
+      "citation_id": "metric:m2:2026-Q3"
+     },
+     {
+      "claim": "Share of approved families who never started therapy is 14%.",
+      "citation_id": "metric:m3:2026-Q3"
+     },
+     {
+      "claim": "Completion rate for approved families over 12 months is 67.5%.",
+      "citation_id": "metric:m4:2026-Q3"
+     },
+     {
+      "claim": "Average cost per completed therapy episode is $1,520.",
+      "citation_id": "metric:m5:2026-Q3"
+     }
+    ],
+    "gaps": [
+     "Documentation that services are provided at no cost to clients",
+     "Procedures for assisting clients with crime victim compensation applications",
+     "Evidence of required matching funds from non-federal sources",
+     "Proof of accurate program and financial recordkeeping practices"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "criterion": "Community support and collaboration",
+    "fas_position": "FAS has not submitted evidence of community support or collaboration with other agencies serving crime victims.",
+    "evidence": [],
+    "gaps": [
+     "Letters of support from partner organizations",
+     "Memoranda of understanding or collaboration agreements with agencies serving crime victims",
+     "Examples of joint referral processes or coordinated service delivery"
+    ],
+    "confidence": "low"
+   }
+  ],
+  "suggested_ask": {
+   "low": 75000,
+   "high": 800000,
+   "basis_citation_ids": [
+    "award_history_summary:9b868d6d-e784-5390-9b3c-b063a47921be"
+   ]
+  },
+  "risks": [
+   "Inability to verify nonprofit status may lead to disqualification.",
+   "Lack of demonstrated service to crime victims may fail eligibility criteria.",
+   "Absence of documented matching funds could violate funding requirements.",
+   "Insufficient documentation of free service provision and compensation assistance may weaken application.",
+   "Limited evidence of inter-agency collaboration may reduce scores on community support criterion."
+  ],
+  "narrative_outline": [
+   "Executive Summary",
+   "Organizational Background and Legal Status",
+   "Description of Services and Target Population",
+   "Evidence of Effectiveness and Efficiency",
+   "Budget and Matching Fund Plan",
+   "Community Partnerships and Collaboration",
+   "Evaluation and Outcomes Plan",
+   "Sustainability and Future Funding",
+   "Conclusion and Appendices"
+  ],
+  "inferences": [
+   "Inference: FAS is a Utah nonprofit organization.",
+   "Inference: FAS provides therapy (counseling) services to families.",
+   "Inference: FAS serves families that may include victims of crime such as domestic/family violence or child abuse/neglect.",
+   "Inference: FAS offers its therapy services at no cost to clients.",
+   "Inference: FAS assists clients with applying for crime victim compensation."
+  ]
+ },
+ "citation_report": {
+  "ok": false,
+  "claims": [
+   {
+    "path": "criteria_map[0].fas_position",
+    "text": "FAS has not provided evidence of its legal status as a private nonprofit organization or its provision of direct services to victims of crime.",
+    "citation_ids": [],
+    "numbers": [],
+    "problems": []
+   },
+   {
+    "path": "criteria_map[1].fas_position",
+    "text": "FAS demonstrates timely and cost-efficient service delivery, with a median of 19 days from court order to first session, 6 days from application to decision, a completion rate of 67.5%, and a cost per completed episode of $1,520.",
+    "citation_ids": [
+     "metric:m1:2026-Q3",
+     "metric:m2:2026-Q3",
+     "metric:m3:2026-Q3",
+     "metric:m4:2026-Q3",
+     "metric:m5:2026-Q3"
+    ],
+    "numbers": [
+     19,
+     6,
+     67.5,
+     1520
+    ],
+    "problems": []
+   },
+   {
+    "path": "criteria_map[1].evidence[0].claim",
+    "text": "Median days from court order to first session is 19 days.",
+    "citation_ids": [
+     "metric:m1:2026-Q3"
+    ],
+    "numbers": [
+     19
+    ],
+    "problems": []
+   },
+   {
+    "path": "criteria_map[1].evidence[1].claim",
+    "text": "Median days from application to decision is 6 days.",
+    "citation_ids": [
+     "metric:m2:2026-Q3"
+    ],
+    "numbers": [
+     6
+    ],
+    "problems": []
+   },
+   {
+    "path": "criteria_map[1].evidence[2].claim",
+    "text": "Share of approved families who never started therapy is 14%.",
+    "citation_ids": [
+     "metric:m3:2026-Q3"
+    ],
+    "numbers": [
+     14
+    ],
+    "problems": []
+   },
+   {
+    "path": "criteria_map[1].evidence[3].claim",
+    "text": "Completion rate for approved families over 12 months is 67.5%.",
+    "citation_ids": [
+     "metric:m4:2026-Q3"
+    ],
+    "numbers": [
+     12,
+     67.5
+    ],
+    "problems": [
+     "12 has no matching cited value"
+    ]
+   },
+   {
+    "path": "criteria_map[1].evidence[4].claim",
+    "text": "Average cost per completed therapy episode is $1,520.",
+    "citation_ids": [
+     "metric:m5:2026-Q3"
+    ],
+    "numbers": [
+     1520
+    ],
+    "problems": []
+   },
+   {
+    "path": "criteria_map[2].fas_position",
+    "text": "FAS has not submitted evidence of community support or collaboration with other agencies serving crime victims.",
+    "citation_ids": [],
+    "numbers": [],
+    "problems": []
+   },
+   {
+    "path": "suggested_ask",
+    "text": "75000 to 800000",
+    "citation_ids": [
+     "award_history_summary:9b868d6d-e784-5390-9b3c-b063a47921be"
+    ],
+    "numbers": [
+     75000,
+     800000
+    ],
+    "problems": []
+   }
+  ],
+  "copied": [],
+  "rounds": 2
+ },
+ "model_meta": [
+  {
+   "provider": "openrouter",
+   "model": "nvidia/nemotron-3-super-120b-a12b:free",
+   "attempts": 1,
+   "input_tokens": 1988,
+   "output_tokens": 3992,
+   "latency_ms": 54726
+  }
+ ]
+}

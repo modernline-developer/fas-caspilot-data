@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { DashboardMetrics } from '../dashboard/metrics-query';
 import { LlmError, type generateJson, type LlmMeta } from '../llm';
 import { numbersIn, registerResolver, RESOLVERS, validateDraft } from './citations';
-import { buildPrompt, generateDraft, saveDraft } from './generate';
+import { buildPrompt, generateDraft, saveDraft, STRATEGY_TIMEOUT_MS } from './generate';
 import type { StrategyDraft } from './schema';
 import { assembleSnapshot, assertPrivate, type SnapshotInput } from './snapshot';
 
@@ -62,6 +62,7 @@ describe('strategy draft engine (F-508e)', () => {
     const gen = mockGen(withClaim('Uninsured rate of 99% in the county.'), good);
     const r = await generateDraft(snap, gen);
     expect(r).toMatchObject({ status: 'DRAFT', citation_report: { ok: true, rounds: 2 } });
+    expect(gen.mock.calls.map((c) => c[0].timeoutMs)).toEqual([STRATEGY_TIMEOUT_MS, STRATEGY_TIMEOUT_MS]);
     expect(gen.mock.calls[1][0].prompt).toContain('criteria_map[0].evidence[0].claim: 99 has no matching cited value');
   });
 

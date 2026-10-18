@@ -1,0 +1,26 @@
+{
+ "status": "failed",
+ "output": null,
+ "citation_report": {
+  "ok": false,
+  "claims": [],
+  "copied": [],
+  "rounds": 2,
+  "error": [
+   {
+    "provider": "openrouter",
+    "status": "timeout"
+   }
+  ]
+ },
+ "model_meta": [
+  {
+   "provider": "openrouter",
+   "model": "nvidia/nemotron-3-super-120b-a12b:free",
+   "attempts": 1,
+   "input_tokens": 1934,
+   "output_tokens": 2369,
+   "latency_ms": 37727
+  }
+ ]
+}

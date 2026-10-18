@@ -1,0 +1,199 @@
+{
+ "status": "DRAFT",
+ "output": {
+  "opportunity_id": "2da45c13-471b-5ba0-b991-4c364dfa8e21",
+  "status": "DRAFT",
+  "criteria_map": [
+   {
+    "criterion": "Geographic and mission priorities",
+    "fas_position": "FAS delivers community-based behavioral health care support in Utah with a cost per completed episode of 1520.",
+    "evidence": [
+     {
+      "claim": "The foundation focuses efforts in Utah and supports endeavors in health care and community.",
+      "citation_id": "opportunity:2da45c13-471b-5ba0-b991-4c364dfa8e21"
+     },
+     {
+      "claim": "The cost per completed episode is 1520.",
+      "citation_id": "metric:m5:2026-Q3"
+     }
+    ],
+    "gaps": [
+     "SNAPSHOT does not report education or innovation activities for FAS."
+    ],
+    "confidence": "medium"
+   },
+   {
+    "criterion": "Strengthening the community",
+    "fas_position": "FAS strengthens community families by issuing decisions in a median of 6 days, placing clients into sessions within a median of 19 days from court order, achieving a completion rate of 0.675, and actively addressing the 0.14 share of approved families who never started.",
+    "evidence": [
+     {
+      "claim": "The median days from application to decision is 6.",
+      "citation_id": "metric:m2:2026-Q3"
+     },
+     {
+      "claim": "The median days from court order to first session is 19.",
+      "citation_id": "metric:m1:2026-Q3"
+     },
+     {
+      "claim": "The completion rate across all income bands is 0.675.",
+      "citation_id": "metric:m4:2026-Q3"
+     },
+     {
+      "claim": "The share of approved families who never started therapy is 0.14.",
+      "citation_id": "metric:m3:2026-Q3"
+     }
+    ],
+    "gaps": [
+     "SNAPSHOT does not track longitudinal measures of family stability after episode completion."
+    ],
+    "confidence": "high"
+   }
+  ],
+  "suggested_ask": {
+   "low": 75000,
+   "high": 250000,
+   "basis_citation_ids": [
+    "award_history_summary:2da45c13-471b-5ba0-b991-4c364dfa8e21"
+   ]
+  },
+  "risks": [
+   "A proportion of approved families fail to commence therapy after approval.",
+   "Historical foundation grant data reflects that Utah recipients represent a minority share of funded awards.",
+   "FAS does not have tracked performance metrics aligned with the foundation's education and innovation pillars."
+  ],
+  "narrative_outline": [
+   "Introduction: Aligning FAS family therapy funding with the foundation's health care and community priorities in Utah.",
+   "Community Need: Highlighting local coverage gaps and financial barriers to therapy in Utah communities.",
+   "Operational Impact: Presenting rapid application decisions and court order start timelines alongside completion metrics.",
+   "Engagement Strategies: Interventions to engage the share of approved families who do not begin therapy.",
+   "Budget Justification: Proposed request calibrated against historical award patterns to fund therapy episodes."
+  ],
+  "inferences": [
+   "Inference: County FIPS 49035 and 49057 correspond to Utah counties where uninsured and poverty rates indicate community service need.",
+   "Inference: Family mental health therapy qualifies directly under the foundation's health care and community mission priorities.",
+   "Inference: Shortening the interval between court referral and first session directly supports family stabilization."
+  ]
+ },
+ "citation_report": {
+  "ok": true,
+  "claims": [
+   {
+    "path": "criteria_map[0].fas_position",
+    "text": "FAS delivers community-based behavioral health care support in Utah with a cost per completed episode of 1520.",
+    "citation_ids": [
+     "opportunity:2da45c13-471b-5ba0-b991-4c364dfa8e21",
+     "metric:m5:2026-Q3"
+    ],
+    "numbers": [
+     1520
+    ],
+    "problems": []
+   },
+   {
+    "path": "criteria_map[0].evidence[0].claim",
+    "text": "The foundation focuses efforts in Utah and supports endeavors in health care and community.",
+    "citation_ids": [
+     "opportunity:2da45c13-471b-5ba0-b991-4c364dfa8e21"
+    ],
+    "numbers": [],
+    "problems": []
+   },
+   {
+    "path": "criteria_map[0].evidence[1].claim",
+    "text": "The cost per completed episode is 1520.",
+    "citation_ids": [
+     "metric:m5:2026-Q3"
+    ],
+    "numbers": [
+     1520
+    ],
+    "problems": []
+   },
+   {
+    "path": "criteria_map[1].fas_position",
+    "text": "FAS strengthens community families by issuing decisions in a median of 6 days, placing clients into sessions within a median of 19 days from court order, achieving a completion rate of 0.675, and actively addressing the 0.14 share of approved families who never started.",
+    "citation_ids": [
+     "metric:m2:2026-Q3",
+     "metric:m1:2026-Q3",
+     "metric:m4:2026-Q3",
+     "metric:m3:2026-Q3"
+    ],
+    "numbers": [
+     6,
+     19,
+     0.675,
+     0.14
+    ],
+    "problems": []
+   },
+   {
+    "path": "criteria_map[1].evidence[0].claim",
+    "text": "The median days from application to decision is 6.",
+    "citation_ids": [
+     "metric:m2:2026-Q3"
+    ],
+    "numbers": [
+     6
+    ],
+    "problems": []
+   },
+   {
+    "path": "criteria_map[1].evidence[1].claim",
+    "text": "The median days from court order to first session is 19.",
+    "citation_ids": [
+     "metric:m1:2026-Q3"
+    ],
+    "numbers": [
+     19
+    ],
+    "problems": []
+   },
+   {
+    "path": "criteria_map[1].evidence[2].claim",
+    "text": "The completion rate across all income bands is 0.675.",
+    "citation_ids": [
+     "metric:m4:2026-Q3"
+    ],
+    "numbers": [
+     0.675
+    ],
+    "problems": []
+   },
+   {
+    "path": "criteria_map[1].evidence[3].claim",
+    "text": "The share of approved families who never started therapy is 0.14.",
+    "citation_ids": [
+     "metric:m3:2026-Q3"
+    ],
+    "numbers": [
+     0.14
+    ],
+    "problems": []
+   },
+   {
+    "path": "suggested_ask",
+    "text": "75000 to 250000",
+    "citation_ids": [
+     "award_history_summary:2da45c13-471b-5ba0-b991-4c364dfa8e21"
+    ],
+    "numbers": [
+     75000,
+     250000
+    ],
+    "problems": []
+   }
+  ],
+  "copied": [],
+  "rounds": 1
+ },
+ "model_meta": [
+  {
+   "provider": "gemini",
+   "model": "gemini-3.8-flash",
+   "attempts": 1,
+   "input_tokens": 1474,
+   "output_tokens": 731,
+   "latency_ms": 34105
+  }
+ ]
+}

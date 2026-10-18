@@ -1,0 +1,164 @@
+{
+ "status": "failed",
+ "output": {
+  "opportunity_id": "2da45c13-471b-5ba0-b991-4c364dfa8e21",
+  "status": "DRAFT",
+  "criteria_map": [
+   {
+    "criterion": "Geographic and mission priorities",
+    "fas_position": "FAS delivers mental health therapy, a health‑care service, aligning with the foundation’s health‑care priority.",
+    "evidence": [
+     {
+      "claim": "FAS cost per completed episode is $1,520, indicating a health‑care service delivery.",
+      "citation_id": "metric:m5:2026-Q3"
+     }
+    ],
+    "gaps": [
+     "No explicit statement that FAS operates statewide Utah or that its programs address education, innovation, or broader community dimensions beyond health."
+    ],
+    "confidence": "medium"
+   },
+   {
+    "criterion": "Strengthening the community",
+    "fas_position": "FAS strengthens the community by providing timely therapy that improves family functioning, as shown by short wait times and a substantial completion rate.",
+    "evidence": [
+     {
+      "claim": "Median days from court order to first session is 19 days.",
+      "citation_id": "metric:m1:2026-Q3"
+     },
+     {
+      "claim": "Median days from application to decision is 6 days.",
+      "citation_id": "metric:m2:2026-Q3"
+     },
+     {
+      "claim": "Completion rate for approved families is 67.5% over 12 months.",
+      "citation_id": "metric:m4:2026-Q3"
+     }
+    ],
+    "gaps": [
+     "Lack of direct community‑level outcome metrics such as changes in poverty, school attendance, or public‑health indicators."
+    ],
+    "confidence": "medium"
+   }
+  ],
+  "suggested_ask": {
+   "low": 75000,
+   "high": 800000,
+   "basis_citation_ids": [
+    "award_history_summary:2da45c13-471b-5ba0-b991-4c364dfa8e21"
+   ]
+  },
+  "risks": [
+   "Low Utah share of past awards (21%) may indicate limited foundation familiarity with Utah organizations.",
+   "Award floor and ceiling are unspecified, creating uncertainty about the appropriate request amount."
+  ],
+  "narrative_outline": [
+   "Executive Summary",
+   "Organizational Background and Utah Presence",
+   "Alignment with Foundation Priorities",
+   "Program Impact and Outcomes",
+   "Budget and Funding Request",
+   "Evaluation and Sustainability"
+  ],
+  "inferences": [
+   "Inference: The poverty rate in Utah counties 49035 (11.8%) and 49057 (10.2%) suggests a sizable population needing affordable therapy.",
+   "Inference: The uninsured rate in those counties (10.6% and 9.4%) indicates many families may lack coverage for mental health services, increasing reliance on FAS."
+  ]
+ },
+ "citation_report": {
+  "ok": false,
+  "claims": [
+   {
+    "path": "criteria_map[0].fas_position",
+    "text": "FAS delivers mental health therapy, a health‑care service, aligning with the foundation’s health‑care priority.",
+    "citation_ids": [
+     "metric:m5:2026-Q3"
+    ],
+    "numbers": [],
+    "problems": []
+   },
+   {
+    "path": "criteria_map[0].evidence[0].claim",
+    "text": "FAS cost per completed episode is $1,520, indicating a health‑care service delivery.",
+    "citation_ids": [
+     "metric:m5:2026-Q3"
+    ],
+    "numbers": [
+     1520
+    ],
+    "problems": []
+   },
+   {
+    "path": "criteria_map[1].fas_position",
+    "text": "FAS strengthens the community by providing timely therapy that improves family functioning, as shown by short wait times and a substantial completion rate.",
+    "citation_ids": [
+     "metric:m1:2026-Q3",
+     "metric:m2:2026-Q3",
+     "metric:m4:2026-Q3"
+    ],
+    "numbers": [],
+    "problems": []
+   },
+   {
+    "path": "criteria_map[1].evidence[0].claim",
+    "text": "Median days from court order to first session is 19 days.",
+    "citation_ids": [
+     "metric:m1:2026-Q3"
+    ],
+    "numbers": [
+     19
+    ],
+    "problems": []
+   },
+   {
+    "path": "criteria_map[1].evidence[1].claim",
+    "text": "Median days from application to decision is 6 days.",
+    "citation_ids": [
+     "metric:m2:2026-Q3"
+    ],
+    "numbers": [
+     6
+    ],
+    "problems": []
+   },
+   {
+    "path": "criteria_map[1].evidence[2].claim",
+    "text": "Completion rate for approved families is 67.5% over 12 months.",
+    "citation_ids": [
+     "metric:m4:2026-Q3"
+    ],
+    "numbers": [
+     67.5,
+     12
+    ],
+    "problems": [
+     "12 has no matching cited value"
+    ]
+   },
+   {
+    "path": "suggested_ask",
+    "text": "75000 to 800000",
+    "citation_ids": [
+     "award_history_summary:2da45c13-471b-5ba0-b991-4c364dfa8e21"
+    ],
+    "numbers": [
+     75000,
+     800000
+    ],
+    "problems": []
+   }
+  ],
+  "copied": [],
+  "rounds": 2
+ },
+ "model_meta": [
+  {
+   "provider": "openrouter",
+   "model": "nvidia/nemotron-3-super-120b-a12b:free",
+   "attempts": 1,
+   "input_tokens": 1857,
+   "output_tokens": 2138,
+   "latency_ms": 44392
+  }
+ ]
+}

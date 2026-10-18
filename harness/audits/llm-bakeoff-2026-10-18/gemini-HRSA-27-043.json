@@ -1,0 +1,180 @@
+{
+ "status": "DRAFT",
+ "output": {
+  "opportunity_id": "29496b50-a6c9-5895-a01b-71c9c6094a3c",
+  "status": "DRAFT",
+  "criteria_map": [
+   {
+    "criterion": "Program purpose: establish and expand behavioral health care services, including mental health and substance use disorder for rural children and adolescents",
+    "fas_position": "FAS delivers behavioral health support with a median of 6 days from application to decision, 19 days from court order to first session, a 0.675 completion rate, and a 1520 dollar cost per completed episode.",
+    "evidence": [
+     {
+      "claim": "FAS achieves a median of 6 days from application to decision.",
+      "citation_id": "metric:m2:2026-Q3"
+     },
+     {
+      "claim": "FAS achieves a median of 19 days from court order to first session.",
+      "citation_id": "metric:m1:2026-Q3"
+     },
+     {
+      "claim": "FAS reports a completion rate of 0.675 across all income bands.",
+      "citation_id": "metric:m4:2026-Q3"
+     },
+     {
+      "claim": "FAS reports a cost per completed episode of 1520 USD.",
+      "citation_id": "metric:m5:2026-Q3"
+     }
+    ],
+    "gaps": [
+     "Evidence does not confirm whether current operations specifically target rural communities or substance use disorder."
+    ],
+    "confidence": "medium"
+   },
+   {
+    "criterion": "Applicant eligibility: domestic public or private non-profit entities",
+    "fas_position": "FAS is an established domestic nonprofit entity providing therapy payment assistance in Utah.",
+    "evidence": [
+     {
+      "claim": "Domestic private non-profit entities are listed as eligible applicants.",
+      "citation_id": "opportunity_criteria:f90761c2-ebae-54f5-a843-c0b0ba6408b9"
+     }
+    ],
+    "gaps": [
+     "Documentation confirming formal 501(c)(3) tax-exempt status must be provided."
+    ],
+    "confidence": "high"
+   }
+  ],
+  "suggested_ask": {
+   "low": 75000,
+   "high": 800000,
+   "basis_citation_ids": [
+    "award_history_summary:29496b50-a6c9-5895-a01b-71c9c6094a3c"
+   ]
+  },
+  "risks": [
+   "FAS must demonstrate operations or partnerships directly serving designated rural areas.",
+   "Therapy coverage may need to expand beyond general family therapy to specialized substance use disorder treatments.",
+   "Approved families failing to initiate treatment could impact grant performance outcomes."
+  ],
+  "narrative_outline": [
+   "Executive Summary: Expanding child and adolescent behavioral health in rural communities",
+   "Needs Assessment: Addressing adolescent behavioral health and substance use gaps",
+   "Operational Model: Rapid intake and efficient cost-per-episode therapy funding",
+   "Community Impact: Improving completion rates for vulnerable youth",
+   "Budget and Financial Plan: Cost justification based on past award ranges"
+  ],
+  "inferences": [
+   "Inference: FAS will need to partner with local providers in rural Utah counties to satisfy rural location requirements.",
+   "Inference: Opioid response programming will require specific referral pathways with local adolescent substance use disorder specialists."
+  ]
+ },
+ "citation_report": {
+  "ok": true,
+  "claims": [
+   {
+    "path": "criteria_map[0].fas_position",
+    "text": "FAS delivers behavioral health support with a median of 6 days from application to decision, 19 days from court order to first session, a 0.675 completion rate, and a 1520 dollar cost per completed episode.",
+    "citation_ids": [
+     "metric:m2:2026-Q3",
+     "metric:m1:2026-Q3",
+     "metric:m4:2026-Q3",
+     "metric:m5:2026-Q3"
+    ],
+    "numbers": [
+     6,
+     19,
+     0.675,
+     1520
+    ],
+    "problems": []
+   },
+   {
+    "path": "criteria_map[0].evidence[0].claim",
+    "text": "FAS achieves a median of 6 days from application to decision.",
+    "citation_ids": [
+     "metric:m2:2026-Q3"
+    ],
+    "numbers": [
+     6
+    ],
+    "problems": []
+   },
+   {
+    "path": "criteria_map[0].evidence[1].claim",
+    "text": "FAS achieves a median of 19 days from court order to first session.",
+    "citation_ids": [
+     "metric:m1:2026-Q3"
+    ],
+    "numbers": [
+     19
+    ],
+    "problems": []
+   },
+   {
+    "path": "criteria_map[0].evidence[2].claim",
+    "text": "FAS reports a completion rate of 0.675 across all income bands.",
+    "citation_ids": [
+     "metric:m4:2026-Q3"
+    ],
+    "numbers": [
+     0.675
+    ],
+    "problems": []
+   },
+   {
+    "path": "criteria_map[0].evidence[3].claim",
+    "text": "FAS reports a cost per completed episode of 1520 USD.",
+    "citation_ids": [
+     "metric:m5:2026-Q3"
+    ],
+    "numbers": [
+     1520
+    ],
+    "problems": []
+   },
+   {
+    "path": "criteria_map[1].fas_position",
+    "text": "FAS is an established domestic nonprofit entity providing therapy payment assistance in Utah.",
+    "citation_ids": [
+     "opportunity_criteria:f90761c2-ebae-54f5-a843-c0b0ba6408b9"
+    ],
+    "numbers": [],
+    "problems": []
+   },
+   {
+    "path": "criteria_map[1].evidence[0].claim",
+    "text": "Domestic private non-profit entities are listed as eligible applicants.",
+    "citation_ids": [
+     "opportunity_criteria:f90761c2-ebae-54f5-a843-c0b0ba6408b9"
+    ],
+    "numbers": [],
+    "problems": []
+   },
+   {
+    "path": "suggested_ask",
+    "text": "75000 to 800000",
+    "citation_ids": [
+     "award_history_summary:29496b50-a6c9-5895-a01b-71c9c6094a3c"
+    ],
+    "numbers": [
+     75000,
+     800000
+    ],
+    "problems": []
+   }
+  ],
+  "copied": [],
+  "rounds": 1
+ },
+ "model_meta": [
+  {
+   "provider": "gemini",
+   "model": "gemini-3.8-flash",
+   "attempts": 1,
+   "input_tokens": 1561,
+   "output_tokens": 664,
+   "latency_ms": 24610
+  }
+ ]
+}

@@ -1,0 +1,214 @@
+{
+ "status": "DRAFT",
+ "output": {
+  "opportunity_id": "d6b4c3bf-c43c-5c3a-878e-1e6ab01e99be",
+  "status": "DRAFT",
+  "criteria_map": [
+   {
+    "criterion": "Program purpose (from the posted synopsis)",
+    "fas_position": "FAS provides rapid therapy access to mitigate trauma for children exposed to violence, demonstrating a median turnaround of 6 days from application to decision, 19 days from court order to first session, a completion rate of 0.675, and a cost per completed episode of 1520 dollars, while addressing a 0.14 non-start rate.",
+    "evidence": [
+     {
+      "claim": "OJJDP supports violent crime reduction strategies and efforts to help children exposed to violence in homes, schools, and communities.",
+      "citation_id": "opportunity:d6b4c3bf-c43c-5c3a-878e-1e6ab01e99be"
+     },
+     {
+      "claim": "FAS achieved a median of 6 days from application to decision.",
+      "citation_id": "metric:m2:2026-Q3"
+     },
+     {
+      "claim": "FAS achieved a median of 19 days from court order to first session.",
+      "citation_id": "metric:m1:2026-Q3"
+     },
+     {
+      "claim": "FAS achieved a program completion rate of 0.675 across all income bands.",
+      "citation_id": "metric:m4:2026-Q3"
+     },
+     {
+      "claim": "FAS recorded a cost per completed episode of 1520 dollars.",
+      "citation_id": "metric:m5:2026-Q3"
+     },
+     {
+      "claim": "FAS recorded that a 0.14 share of approved families never started services.",
+      "citation_id": "metric:m3:2026-Q3"
+     }
+    ],
+    "gaps": [
+     "Detailed program design aligning therapy funding with violent juvenile crime reduction strategies.",
+     "Specific interventions to reduce the rate of families who do not start after approval."
+    ],
+    "confidence": "medium"
+   },
+   {
+    "criterion": "Applicant eligibility",
+    "fas_position": "FAS is structured as an eligible nonprofit entity providing family therapy funding services.",
+    "evidence": [
+     {
+      "claim": "Eligible applicants include nonprofit entities alongside units of local government.",
+      "citation_id": "opportunity_criteria:f1732b05-796b-5c19-9c90-c451630d046a"
+     }
+    ],
+    "gaps": [
+     "Formal confirmation of nonprofit tax-exempt documentation and verification of any required local government partnerships."
+    ],
+    "confidence": "high"
+   }
+  ],
+  "suggested_ask": {
+   "low": 250000,
+   "high": 800000,
+   "basis_citation_ids": [
+    "award_history_summary:d6b4c3bf-c43c-5c3a-878e-1e6ab01e99be"
+   ]
+  },
+  "risks": [
+   "Families facing uninsurance or economic hardship may encounter barriers to completing full therapy courses.",
+   "A portion of approved families do not initiate therapy sessions following intake approval.",
+   "Potential delays in connecting court orders to therapeutic intervention could hinder timely support for children exposed to violence.",
+   "Competition from other regional applicants given the limited historical share of awards directed to Utah."
+  ],
+  "narrative_outline": [
+   "Executive Summary: FAS mission and commitment to delivering family therapy funding to address childhood exposure to violence.",
+   "Statement of Need: Community conditions, economic vulnerability, and the prevalence of childhood trauma.",
+   "Program Design and Strategy: Intake workflow from court referral to first therapy session and support mechanisms to prevent non-starts.",
+   "Organizational Capacity and Performance: Track record of rapid decision timelines and cost-effective episode completion.",
+   "Budget and Sustainability: Cost structure aligned with historical federal award ranges to maximize reach and program impact."
+  ],
+  "inferences": [
+   "Inference: FAS operates within Utah counties facing poverty and uninsurance barriers, making subsidized therapy essential for families exposed to violence.",
+   "Inference: Reducing the non-start rate will improve program efficiency and strengthen juvenile delinquency prevention outcomes.",
+   "Inference: Collaborating with local court systems and juvenile justice partners will enhance referral pathways and timely intake."
+  ]
+ },
+ "citation_report": {
+  "ok": true,
+  "claims": [
+   {
+    "path": "criteria_map[0].fas_position",
+    "text": "FAS provides rapid therapy access to mitigate trauma for children exposed to violence, demonstrating a median turnaround of 6 days from application to decision, 19 days from court order to first session, a completion rate of 0.675, and a cost per completed episode of 1520 dollars, while addressing a 0.14 non-start rate.",
+    "citation_ids": [
+     "opportunity:d6b4c3bf-c43c-5c3a-878e-1e6ab01e99be",
+     "metric:m2:2026-Q3",
+     "metric:m1:2026-Q3",
+     "metric:m4:2026-Q3",
+     "metric:m5:2026-Q3",
+     "metric:m3:2026-Q3"
+    ],
+    "numbers": [
+     6,
+     19,
+     0.675,
+     1520,
+     0.14
+    ],
+    "problems": []
+   },
+   {
+    "path": "criteria_map[0].evidence[0].claim",
+    "text": "OJJDP supports violent crime reduction strategies and efforts to help children exposed to violence in homes, schools, and communities.",
+    "citation_ids": [
+     "opportunity:d6b4c3bf-c43c-5c3a-878e-1e6ab01e99be"
+    ],
+    "numbers": [],
+    "problems": []
+   },
+   {
+    "path": "criteria_map[0].evidence[1].claim",
+    "text": "FAS achieved a median of 6 days from application to decision.",
+    "citation_ids": [
+     "metric:m2:2026-Q3"
+    ],
+    "numbers": [
+     6
+    ],
+    "problems": []
+   },
+   {
+    "path": "criteria_map[0].evidence[2].claim",
+    "text": "FAS achieved a median of 19 days from court order to first session.",
+    "citation_ids": [
+     "metric:m1:2026-Q3"
+    ],
+    "numbers": [
+     19
+    ],
+    "problems": []
+   },
+   {
+    "path": "criteria_map[0].evidence[3].claim",
+    "text": "FAS achieved a program completion rate of 0.675 across all income bands.",
+    "citation_ids": [
+     "metric:m4:2026-Q3"
+    ],
+    "numbers": [
+     0.675
+    ],
+    "problems": []
+   },
+   {
+    "path": "criteria_map[0].evidence[4].claim",
+    "text": "FAS recorded a cost per completed episode of 1520 dollars.",
+    "citation_ids": [
+     "metric:m5:2026-Q3"
+    ],
+    "numbers": [
+     1520
+    ],
+    "problems": []
+   },
+   {
+    "path": "criteria_map[0].evidence[5].claim",
+    "text": "FAS recorded that a 0.14 share of approved families never started services.",
+    "citation_ids": [
+     "metric:m3:2026-Q3"
+    ],
+    "numbers": [
+     0.14
+    ],
+    "problems": []
+   },
+   {
+    "path": "criteria_map[1].fas_position",
+    "text": "FAS is structured as an eligible nonprofit entity providing family therapy funding services.",
+    "citation_ids": [
+     "opportunity_criteria:f1732b05-796b-5c19-9c90-c451630d046a"
+    ],
+    "numbers": [],
+    "problems": []
+   },
+   {
+    "path": "criteria_map[1].evidence[0].claim",
+    "text": "Eligible applicants include nonprofit entities alongside units of local government.",
+    "citation_ids": [
+     "opportunity_criteria:f1732b05-796b-5c19-9c90-c451630d046a"
+    ],
+    "numbers": [],
+    "problems": []
+   },
+   {
+    "path": "suggested_ask",
+    "text": "250000 to 800000",
+    "citation_ids": [
+     "award_history_summary:d6b4c3bf-c43c-5c3a-878e-1e6ab01e99be"
+    ],
+    "numbers": [
+     250000,
+     800000
+    ],
+    "problems": []
+   }
+  ],
+  "copied": [],
+  "rounds": 1
+ },
+ "model_meta": [
+  {
+   "provider": "gemini",
+   "model": "gemini-3.8-flash",
+   "attempts": 1,
+   "input_tokens": 1574,
+   "output_tokens": 1108,
+   "latency_ms": 58984
+  }
+ ]
+}

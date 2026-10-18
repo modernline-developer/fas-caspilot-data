@@ -28,13 +28,17 @@ export function failureLines(r: CitationReport): string[] {
 export type DraftResult = { status: 'DRAFT' | 'failed'; output: StrategyDraft | null; citation_report: CitationReport; model_meta: LlmMeta[] };
 type Generate = typeof generateJson;
 
+/** Per-call limit for strategy drafts. A full snapshot takes Gemini 3.8 Flash past the 30 s default (F-508i bake-off, 2026-10-18).
+ *  Worst case 2 rounds × 2 providers × 60 s = 240 s, inside Vercel's 300 s function limit. */
+export const STRATEGY_TIMEOUT_MS = 60_000;
+
 /** Generates, validates, and regenerates once with the failures listed. A second failure is `failed` and never usable. */
 export async function generateDraft(snapshot: Snapshot, generate: Generate = generateJson): Promise<DraftResult> {
   const meta: LlmMeta[] = [];
   let failures: string[] = [], last: Pick<DraftResult, 'output' | 'citation_report'> = { output: null, citation_report: { ok: false, claims: [], copied: [] } };
   for (let round = 1; round <= 2; round++) {
     try {
-      const res = await generate({ system: SYSTEM, prompt: buildPrompt(snapshot, failures), schema: StrategyDraftSchema });
+      const res = await generate({ system: SYSTEM, prompt: buildPrompt(snapshot, failures), schema: StrategyDraftSchema, timeoutMs: STRATEGY_TIMEOUT_MS });
       meta.push(res.meta);
       const output = StrategyDraftSchema.parse(res.data), report = { ...validateDraft(output, snapshot), rounds: round };
       if (report.ok) return { status: 'DRAFT', output, citation_report: report, model_meta: meta };

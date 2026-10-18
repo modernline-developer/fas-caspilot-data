@@ -1,0 +1,284 @@
+{
+ "feature": "F-508i",
+ "date": "2026-10-18",
+ "decision_rule": "The provider with higher citation accuracy wins; a tie goes to the higher QA rubric mean (D-003 memo).",
+ "call_cap": 20,
+ "spacing_ms": 4000,
+ "providers": {
+  "gemini": {
+   "runs": 5,
+   "skipped": 0,
+   "schema_valid": 5,
+   "drafts_ok": 5,
+   "numbers_present": 58,
+   "numbers_resolving": 58,
+   "citation_accuracy": 1,
+   "copy_hits": 0,
+   "inferences_separated": 14,
+   "inferences_misplaced": 0,
+   "mean_latency_ms": 42740,
+   "input_tokens": 7888,
+   "output_tokens": 4681
+  },
+  "openrouter": {
+   "runs": 5,
+   "skipped": 0,
+   "schema_valid": 2,
+   "drafts_ok": 0,
+   "numbers_present": 19,
+   "numbers_resolving": 17,
+   "citation_accuracy": 0.8947368421052632,
+   "copy_hits": 0,
+   "inferences_separated": 7,
+   "inferences_misplaced": 0,
+   "mean_latency_ms": 38217,
+   "input_tokens": 7811,
+   "output_tokens": 11032
+  }
+ },
+ "automatic_leader": "gemini",
+ "opportunities": [
+  {
+   "key": "O-OJJDP-2026-172752",
+   "kind": "federal",
+   "source_url": "https://www.grants.gov/search-results-detail/364056",
+   "fetched_at": "2026-10-16"
+  },
+  {
+   "key": "HRSA-27-021",
+   "kind": "federal",
+   "source_url": "https://www.grants.gov/search-results-detail/363512",
+   "fetched_at": "2026-10-16"
+  },
+  {
+   "key": "HRSA-27-043",
+   "kind": "federal",
+   "source_url": "https://www.grants.gov/search-results-detail/363687",
+   "fetched_at": "2026-10-16"
+  },
+  {
+   "key": "UOVC-VOCA",
+   "kind": "utah",
+   "source_url": "https://crimevictim.utah.gov/providers/grants-program/voca/",
+   "fetched_at": "2026-10-16"
+  },
+  {
+   "key": "SORENSON-LEGACY",
+   "kind": "foundation",
+   "source_url": "https://sorensonlegacyfoundation.org/apply",
+   "fetched_at": "2026-10-16"
+  }
+ ],
+ "runs": [
+  {
+   "provider": "gemini",
+   "key": "O-OJJDP-2026-172752",
+   "kind": "federal",
+   "skipped": false,
+   "status": "DRAFT",
+   "score": {
+    "schema_valid": true,
+    "numbers_present": 12,
+    "numbers_resolving": 12,
+    "citation_accuracy": 1,
+    "copy_hits": 0,
+    "inferences_separated": 3,
+    "inferences_misplaced": 0,
+    "latency_ms": 58984,
+    "input_tokens": 1574,
+    "output_tokens": 1108,
+    "rounds": 1
+   },
+   "draft": "llm-bakeoff-2026-10-18/gemini-O-OJJDP-2026-172752.json"
+  },
+  {
+   "provider": "gemini",
+   "key": "HRSA-27-021",
+   "kind": "federal",
+   "skipped": false,
+   "status": "DRAFT",
+   "score": {
+    "schema_valid": true,
+    "numbers_present": 10,
+    "numbers_resolving": 10,
+    "citation_accuracy": 1,
+    "copy_hits": 0,
+    "inferences_separated": 3,
+    "inferences_misplaced": 0,
+    "latency_ms": 53080,
+    "input_tokens": 1677,
+    "output_tokens": 728,
+    "rounds": 1
+   },
+   "draft": "llm-bakeoff-2026-10-18/gemini-HRSA-27-021.json"
+  },
+  {
+   "provider": "gemini",
+   "key": "HRSA-27-043",
+   "kind": "federal",
+   "skipped": false,
+   "status": "DRAFT",
+   "score": {
+    "schema_valid": true,
+    "numbers_present": 10,
+    "numbers_resolving": 10,
+    "citation_accuracy": 1,
+    "copy_hits": 0,
+    "inferences_separated": 2,
+    "inferences_misplaced": 0,
+    "latency_ms": 24610,
+    "input_tokens": 1561,
+    "output_tokens": 664,
+    "rounds": 1
+   },
+   "draft": "llm-bakeoff-2026-10-18/gemini-HRSA-27-043.json"
+  },
+  {
+   "provider": "gemini",
+   "key": "UOVC-VOCA",
+   "kind": "utah",
+   "skipped": false,
+   "status": "DRAFT",
+   "score": {
+    "schema_valid": true,
+    "numbers_present": 14,
+    "numbers_resolving": 14,
+    "citation_accuracy": 1,
+    "copy_hits": 0,
+    "inferences_separated": 3,
+    "inferences_misplaced": 0,
+    "latency_ms": 42923,
+    "input_tokens": 1602,
+    "output_tokens": 1450,
+    "rounds": 1
+   },
+   "draft": "llm-bakeoff-2026-10-18/gemini-UOVC-VOCA.json"
+  },
+  {
+   "provider": "gemini",
+   "key": "SORENSON-LEGACY",
+   "kind": "foundation",
+   "skipped": false,
+   "status": "DRAFT",
+   "score": {
+    "schema_valid": true,
+    "numbers_present": 12,
+    "numbers_resolving": 12,
+    "citation_accuracy": 1,
+    "copy_hits": 0,
+    "inferences_separated": 3,
+    "inferences_misplaced": 0,
+    "latency_ms": 34105,
+    "input_tokens": 1474,
+    "output_tokens": 731,
+    "rounds": 1
+   },
+   "draft": "llm-bakeoff-2026-10-18/gemini-SORENSON-LEGACY.json"
+  },
+  {
+   "provider": "openrouter",
+   "key": "O-OJJDP-2026-172752",
+   "kind": "federal",
+   "skipped": false,
+   "status": "failed",
+   "score": {
+    "schema_valid": false,
+    "numbers_present": 0,
+    "numbers_resolving": 0,
+    "citation_accuracy": null,
+    "copy_hits": 0,
+    "inferences_separated": 0,
+    "inferences_misplaced": 0,
+    "latency_ms": 37727,
+    "input_tokens": 1934,
+    "output_tokens": 2369,
+    "rounds": 2
+   },
+   "draft": "llm-bakeoff-2026-10-18/openrouter-O-OJJDP-2026-172752.json"
+  },
+  {
+   "provider": "openrouter",
+   "key": "HRSA-27-021",
+   "kind": "federal",
+   "skipped": false,
+   "status": "failed",
+   "score": {
+    "schema_valid": false,
+    "numbers_present": 0,
+    "numbers_resolving": 0,
+    "citation_accuracy": null,
+    "copy_hits": 0,
+    "inferences_separated": 0,
+    "inferences_misplaced": 0,
+    "latency_ms": 54240,
+    "input_tokens": 2032,
+    "output_tokens": 2533,
+    "rounds": 2
+   },
+   "draft": "llm-bakeoff-2026-10-18/openrouter-HRSA-27-021.json"
+  },
+  {
+   "provider": "openrouter",
+   "key": "HRSA-27-043",
+   "kind": "federal",
+   "skipped": false,
+   "status": "failed",
+   "score": {
+    "schema_valid": false,
+    "numbers_present": 0,
+    "numbers_resolving": 0,
+    "citation_accuracy": null,
+    "copy_hits": 0,
+    "inferences_separated": 0,
+    "inferences_misplaced": 0,
+    "latency_ms": 0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "rounds": 2
+   },
+   "draft": "llm-bakeoff-2026-10-18/openrouter-HRSA-27-043.json"
+  },
+  {
+   "provider": "openrouter",
+   "key": "UOVC-VOCA",
+   "kind": "utah",
+   "skipped": false,
+   "status": "failed",
+   "score": {
+    "schema_valid": true,
+    "numbers_present": 12,
+    "numbers_resolving": 11,
+    "citation_accuracy": 0.9166666666666666,
+    "copy_hits": 0,
+    "inferences_separated": 5,
+    "inferences_misplaced": 0,
+    "latency_ms": 54726,
+    "input_tokens": 1988,
+    "output_tokens": 3992,
+    "rounds": 2
+   },
+   "draft": "llm-bakeoff-2026-10-18/openrouter-UOVC-VOCA.json"
+  },
+  {
+   "provider": "openrouter",
+   "key": "SORENSON-LEGACY",
+   "kind": "foundation",
+   "skipped": false,
+   "status": "failed",
+   "score": {
+    "schema_valid": true,
+    "numbers_present": 7,
+    "numbers_resolving": 6,
+    "citation_accuracy": 0.8571428571428571,
+    "copy_hits": 0,
+    "inferences_separated": 2,
+    "inferences_misplaced": 0,
+    "latency_ms": 44392,
+    "input_tokens": 1857,
+    "output_tokens": 2138,
+    "rounds": 2
+   },
+   "draft": "llm-bakeoff-2026-10-18/openrouter-SORENSON-LEGACY.json"
+  }
+ ]
+}
