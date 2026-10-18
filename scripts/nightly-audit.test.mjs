@@ -25,7 +25,7 @@ import {
   evalFreshness,
   evalSanity,
   checkData, evalGrants, evalRls, checkGrantsAndRls, checkMainCi, checkDeploys,
-  classifyProbe, unmatchedAlertIssues, checkIngestAlerts, N8N_MARKER, checkSuppression, evalSuppression,
+  classifyProbe, unmatchedAlertIssues, checkIngestAlerts, N8N_MARKER, staleAlertActions, checkStaleAlerts, checkSuppression, evalSuppression,
 } from './nightly-audit.mjs';
 // Every main() call stubs the suppression suite, so a test run with Supabase env set (the audit job) never builds packets against a database.
 const SUP_OK = async () => ({status: 'GREEN', findings: [], details: []});
@@ -646,5 +646,41 @@ describe('F-601 check 4: suppression suite over the evidence packets', () => {
     expect(res.checks.privacy.todo).toEqual([]);
     await run(async () => ({status: 'SKIPPED', reason: 'needs env', findings: [], details: []}));
     expect([res.overall, res.checks.privacy.todo]).toEqual(['GREEN', ['Suppression suite (needs Supabase secrets)']]);
+  });
+});
+
+describe('stale re-alert (synthetic)', () => {
+  const now = new Date('2099-06-15T09:00:00Z');
+  const daysAgo = (d) => new Date(now - d * 86400000).toISOString();
+  const src = (o) => ({name: 'synthetic-src', cadence: 'weekly', status: 'active', last_success_at: daysAgo(1), ...o});
+  const issue = (o) => ({number: 4, title: 'Ingest failed: synthetic-src', state: 'open', created_at: daysAgo(20), ...o});
+
+  it('alerts a source past its cadence however old the failure, once per open issue', () => {
+    expect(staleAlertActions([src({last_success_at: daysAgo(30)})], [], now)).toEqual([
+      {kind: 'failure', source: 'synthetic-src', error: `no successful run since ${daysAgo(30).slice(0, 10)} (weekly cadence)`}]);
+    expect(staleAlertActions([src({last_success_at: null, cadence: null})], [], now)[0].error).toBe('no successful run since ever (annual cadence)');
+    expect(staleAlertActions([src({last_success_at: daysAgo(7)})], [], now)).toEqual([]);
+    expect(staleAlertActions([src({last_success_at: daysAgo(30)})], [issue()], now)).toEqual([]);
+    expect(staleAlertActions([src({last_success_at: daysAgo(30), status: 'paused'})], [], now)).toEqual([]);
+    expect(staleAlertActions([src({last_success_at: daysAgo(30)})], [issue({state: 'closed'}), issue({pull_request: {}})], now)).toHaveLength(1);
+  });
+
+  it('sends recovered when the source succeeded after its issue opened', () => {
+    expect(staleAlertActions([src()], [issue()], now)).toEqual([{kind: 'recovered', source: 'synthetic-src', issueNumber: 4}]);
+    expect(staleAlertActions([src({last_success_at: daysAgo(25)})], [issue()], now)).toEqual([]);
+  });
+
+  it('delivers each action through IngestAlert and goes YELLOW when one is undelivered', async () => {
+    const env = {GITHUB_TOKEN: 'synth', GITHUB_REPOSITORY: 'o/r'};
+    const rest = async () => [src({name: 'a-src', last_success_at: null}), src()];
+    const f = async () => Response.json([issue()]);
+    const sent = [];
+    const ok = await checkStaleAlerts(rest, env, f, now, async (p) => { sent.push(p); return true; });
+    expect(ok).toMatchObject({status: 'GREEN', details: ['a-src: failure alert sent', 'synthetic-src: recovered alert sent']});
+    expect(sent.map((p) => [p.source, p.kind, p.issueNumber])).toEqual([['a-src', 'failure', undefined], ['synthetic-src', 'recovered', 4]]);
+    expect(sent[0]).toMatchObject({status: 'error', ingestRunId: null, at: now.toISOString()});
+    expect(await checkStaleAlerts(rest, env, f, now, async () => false)).toMatchObject({status: 'YELLOW', findings: ['a-src: failure alert not delivered', 'synthetic-src: recovered alert not delivered']});
+    expect((await checkStaleAlerts(null, env, f, now)).status).toBe('SKIPPED');
+    expect((await checkStaleAlerts(rest, env, async () => new Response(null, {status: 403}), now)).findings).toEqual(['stale re-alert: could not run (issues HTTP 403)']);
   });
 });

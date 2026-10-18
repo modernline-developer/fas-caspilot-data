@@ -18,6 +18,8 @@ on:
 permissions:
   contents: read
   actions: read
+  # Stale-source re-alert reads open ingest-alert issues; its GitHub fallback opens or closes them.
+  issues: write
 
 jobs:
   audit:
@@ -56,6 +58,8 @@ jobs:
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
           VERCEL_TEAM_ID: ${{ secrets.VERCEL_TEAM_ID }}
           INGEST_ALERT_WEBHOOK_URL: https://n8n.casepilot.io/webhook/ingest-failure-alert
+          INGEST_ALERT_SECRET: ${{ secrets.INGEST_ALERT_SECRET }}
+          INGEST_ALERT_GITHUB_TOKEN: ${{ github.token }}
         run: |
           DATE=$(date -u +%Y-%m-%d)
           echo "audit_date=$DATE" >> $GITHUB_OUTPUT

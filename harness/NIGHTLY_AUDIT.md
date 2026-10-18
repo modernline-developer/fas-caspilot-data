@@ -37,3 +37,6 @@ Doc-drift PR: <link | none>
 - an open or last-24h `ingest-alert` issue lacks the body line `Delivered-by: n8n`.
 
 Discriminator: the n8n GitHub node and the app fallback (`IngestAlert.githubIssue`) both post as the same GitHub user with no app attribution and identical body lines, so author/app cannot tell them apart. Each path now writes an explicit last line: `Delivered-by: n8n` (workflow JSON) or `Delivered-by: app-fallback`. The live n8n workflow must be synced from `n8n/ingest-failure-alert.json`; until then n8n issues also count as unmatched.
+
+## Stale-source re-alert (F-201)
+`checkStaleAlerts` (needs Supabase secrets, `GITHUB_TOKEN`, and for delivery `INGEST_ALERT_WEBHOOK_URL` + `INGEST_ALERT_SECRET`) catches failures older than the 2-day run window: any active source whose `last_success_at` is older than its cadence (`CADENCE_DAYS`) and has no open `Ingest failed: <name>` issue gets one failure alert through `IngestAlert.notify` (n8n, then the GitHub fallback). An open issue is the failure streak, the same rule the n8n workflow applies, so a stale source alerts once, not nightly. When the source succeeds after its issue opened, the audit sends `kind: recovered`: n8n closes the issue and emails once (the fallback closes the issue). It goes YELLOW only when an alert could not be delivered or the check could not run.

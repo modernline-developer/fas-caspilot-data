@@ -1,9 +1,12 @@
+/** Public-source ingest metadata only: no FAS client data, no secrets. `kind` defaults to failure in n8n. */
 export type IngestAlertPayload = {
   source: string;
-  status: 'error';
+  status: 'error' | 'ok';
+  kind?: 'failure' | 'recovered';
   error: string;
   ingestRunId: string | null;
   at: string;
+  issueNumber?: number;
 };
 
 /** Posts failed runs to the n8n alert webhook. Never throws: a broken alert must not mask the ingest error. */
@@ -34,7 +37,12 @@ export class IngestAlert {
     now: Date = new Date(),
   ): IngestAlertPayload {
     const raw = error instanceof Error ? error.message : 'ingest failed';
-    return { source, status: 'error', error: IngestAlert.redact(raw, env), ingestRunId, at: now.toISOString() };
+    return { source, status: 'error', kind: 'failure', error: IngestAlert.redact(raw, env), ingestRunId, at: now.toISOString() };
+  }
+
+  /** Ends a failure streak: n8n (or the fallback) closes the open ingest-alert issue and n8n emails once. */
+  static recovered(source: string, issueNumber: number, now: Date = new Date()): IngestAlertPayload {
+    return { source, status: 'ok', kind: 'recovered', error: '', ingestRunId: null, at: now.toISOString(), issueNumber };
   }
 
   /** Shared secret checked by the n8n Webhook node's Header Auth; omitted when unset. */
@@ -70,7 +78,7 @@ export class IngestAlert {
     return IngestAlert.githubIssue(payload, env, httpFetch);
   }
 
-  /** Fallback when n8n is unreachable: opens the same issue the n8n workflow would. */
+  /** Fallback when n8n is unreachable: opens (or, on recovery, closes) the same issue the n8n workflow would. */
   static async githubIssue(
     payload: IngestAlertPayload,
     env: Record<string, string | undefined>,
@@ -82,15 +90,16 @@ export class IngestAlert {
       return false;
     }
     const repo = env.INGEST_ALERT_GITHUB_REPO || 'aimogga/fas-caspilot-data';
+    const recovered = payload.kind === 'recovered';
     try {
-      const res = await httpFetch(`https://api.github.com/repos/${repo}/issues`, {
-        method: 'POST',
+      const res = await httpFetch(`https://api.github.com/repos/${repo}/issues${recovered ? `/${payload.issueNumber}` : ''}`, {
+        method: recovered ? 'PATCH' : 'POST',
         headers: {
           accept: 'application/vnd.github+json',
           authorization: `Bearer ${token}`,
           'content-type': 'application/json',
         },
-        body: JSON.stringify({
+        body: JSON.stringify(recovered ? { state: 'closed' } : {
           title: `Ingest failed: ${payload.source}`,
           body: `Source: ${payload.source}\nAt: ${payload.at}\nIngest run: ${payload.ingestRunId}\nError: ${payload.error}\nDelivered-by: app-fallback`,
           labels: ['ingest-alert'],
@@ -101,7 +110,7 @@ export class IngestAlert {
         return false;
       }
       const issue = (await res.json().catch(() => null)) as { number?: number } | null;
-      console.info(`ingest-alert: opened issue #${issue?.number} for run ${payload.ingestRunId}`);
+      console.info(`ingest-alert: ${recovered ? 'closed' : 'opened'} issue #${issue?.number} for run ${payload.ingestRunId}`);
       return true;
     } catch {
       console.warn('ingest alert: GitHub issue fallback request failed');

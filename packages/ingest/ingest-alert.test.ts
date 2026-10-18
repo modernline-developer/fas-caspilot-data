@@ -151,15 +151,76 @@ describe('simulated failure triggers alert', () => {
   });
 });
 
-it('n8n alert workflow is inactive and opens an ingest-alert issue', () => {
+describe('n8n ingest-failure-alert workflow (email + dedup)', () => {
+  type Cond = { leftValue: string; rightValue: unknown; operator: { operation: string } };
+  type N = { name: string; type: string; onError?: string; credentials?: Record<string, { name: string }>; parameters: Record<string, unknown> & { assignments: { assignments: { name: string; value: string }[] }; conditions: { conditions: Cond[] }; subject: string; text: string } };
   const text = readFileSync('n8n/ingest-failure-alert.json', 'utf8');
-  const wf = JSON.parse(text) as { active: boolean; nodes: { type: string }[] };
-  expect(wf.active).toBe(false);
-  expect(wf.nodes.map((n) => n.type)).toEqual(['n8n-nodes-base.webhook', 'n8n-nodes-base.github']);
-  expect(text).toContain('"label": "ingest-alert"');
-  expect(text).toContain('$json.body.ingestRunId');
-  expect(text).toContain('Delivered-by: n8n');
-  expect(text).not.toMatch(/gh[pousr]_|github_pat_/);
+  const wf = JSON.parse(text) as { active: boolean; nodes: N[]; connections: Record<string, { main: { node: string }[][] }> };
+  const node = (name: string) => wf.nodes.find((n) => n.name === name)!;
+  // Evaluates an n8n `={{ … }}` expression as plain JS with $json and $('Node').first().json stubs.
+  const expr = (v: string, json: unknown, refs: Record<string, unknown>) =>
+    new Function('$json', '$', `return (${v.replace(/^=\{\{\s*/, '').replace(/\s*\}\}$/, '')});`)(json, (n: string) => ({ first: () => ({ json: refs[n] }) }));
+  const set = (name: string, json: unknown, refs: Record<string, unknown>) =>
+    Object.fromEntries(node(name).parameters.assignments.assignments.map((a) => [a.name, expr(a.value, json, refs)]));
+  const passes = (name: string, json: unknown, refs: Record<string, unknown>) =>
+    node(name).parameters.conditions.conditions.every((c) => {
+      const l = expr(c.leftValue, json, refs);
+      return c.operator.operation === 'gt' ? l > (c.rightValue as number) : l === c.rightValue;
+    });
+  const run = (body: Record<string, unknown>, listing: unknown) => {
+    const fields = set('Alert fields', { body }, {});
+    const refs = { 'Alert fields': fields };
+    const found = set('Find open issue', listing, refs) as { issueNumber: number };
+    const action = passes('New failure streak?', found, refs) ? 'open' : passes('Recovered with open issue?', found, refs) ? 'close' : 'skip';
+    const email = node('Send alert email').parameters;
+    return { action, issueNumber: found.issueNumber, fields, subject: expr(email.subject, {}, refs), mail: expr(email.text, { html_url: 'https://github.test/i/9' }, refs) };
+  };
+  const fail = { source: 'synthetic-src', status: 'error', kind: 'failure', error: 'boom', ingestRunId: 'run-synth-1', at: '2099-01-02T03:04:05.000Z' };
+  const issue = (number: number, source: string) => ({ number, title: `Ingest failed: ${source}`, state: 'open' });
+
+  it('is inactive, keeps header auth and the labeled issue, and emails through a named credential', () => {
+    expect(wf.active).toBe(false);
+    expect(node('Ingest failure webhook').parameters.authentication).toBe('headerAuth');
+    expect(node('Open GitHub issue').parameters.labels).toEqual([{ label: 'ingest-alert' }]);
+    const email = node('Send alert email');
+    expect(email.type).toBe('n8n-nodes-base.emailSend');
+    expect(email.parameters.toEmail).toBe('={{ $vars.ALERT_EMAIL_TO }}');
+    expect(email.credentials?.smtp.name).toBe('FAS digest mail');
+    expect(email.onError).toBe('continueRegularOutput');
+    expect(node('List open alert issues').onError).toBe('continueRegularOutput');
+    expect(text).not.toMatch(/\$env|gh[pousr]_|github_pat_|password/i);
+  });
+
+  it('routes new streak → issue → email, recovery → close → email, else nowhere', () => {
+    const next = (from: string, out = 0) => wf.connections[from].main[out].map((c) => c.node);
+    expect(next('New failure streak?')).toEqual(['Open GitHub issue']);
+    expect(next('New failure streak?', 1)).toEqual(['Recovered with open issue?']);
+    expect(next('Recovered with open issue?')).toEqual(['Close GitHub issue']);
+    expect(next('Recovered with open issue?', 1)).toEqual([]);
+    expect([...next('Open GitHub issue'), ...next('Close GitHub issue')]).toEqual(['Send alert email', 'Send alert email']);
+  });
+
+  it('first failure opens an issue and emails source, run id, UTC time, error and the issue link', () => {
+    const r = run(fail, { body: [issue(3, 'other-src')] });
+    expect(r.action).toBe('open');
+    expect(r.subject).toBe('[FAS] Ingest failed: synthetic-src');
+    expect(r.mail).toBe('Source: synthetic-src\nTime (UTC): 2099-01-02T03:04:05.000Z\nIngest run: run-synth-1\nError: boom\nLink: https://github.test/i/9');
+    expect(r.fields.issueBody).toContain('Delivered-by: n8n');
+  });
+
+  it('a repeat failure in the same streak sends nothing; a listing error still alerts', () => {
+    expect(run(fail, { body: [issue(5, 'synthetic-src')] }).action).toBe('skip');
+    expect(run({ ...fail, kind: undefined }, { body: [{ ...issue(5, 'synthetic-src'), pull_request: {} }] }).action).toBe('open');
+    expect(run(fail, { error: { message: 'Bad credentials' } }).action).toBe('open');
+  });
+
+  it('recovery closes the open issue and emails once; with no open issue it sends nothing', () => {
+    const rec = { ...IngestAlert.recovered('synthetic-src', 5, new Date('2099-01-03T00:00:00Z')) };
+    const r = run(rec, { body: [issue(5, 'synthetic-src')] });
+    expect(r).toMatchObject({ action: 'close', issueNumber: 5, subject: '[FAS] Ingest recovered: synthetic-src' });
+    expect(r.mail).toContain('Status: succeeded again');
+    expect(run(rec, { body: [] }).action).toBe('skip');
+  });
 });
 
 describe('IngestAlert GitHub fallback', () => {
@@ -217,6 +278,19 @@ describe('IngestAlert GitHub fallback', () => {
     const { calls, f } = recorder(new Response(null, { status: 200 }));
     expect(await IngestAlert.notify(p, env, f)).toBe(true);
     expect(calls).toHaveLength(1);
+  });
+
+  it('closes the open issue instead of opening one when a recovery falls back', async () => {
+    const calls: { url: string; init?: RequestInit }[] = [];
+    const f = (async (url: string, init?: RequestInit) => {
+      calls.push({ url, init });
+      return calls.length > 1 ? Response.json({ number: 12 }) : new Response(null, { status: 502 });
+    }) as unknown as typeof fetch;
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    expect(await IngestAlert.notify(IngestAlert.recovered('synthetic-source', 12), env, f)).toBe(true);
+    expect(calls[1]).toMatchObject({ url: 'https://api.github.com/repos/aimogga/fas-caspilot-data/issues/12', init: { method: 'PATCH', body: '{"state":"closed"}' } });
+    expect(info).toHaveBeenCalledWith('ingest-alert: closed issue #12 for run null');
+    info.mockRestore();
   });
 
   it('skips without throwing when no token is set', async () => {

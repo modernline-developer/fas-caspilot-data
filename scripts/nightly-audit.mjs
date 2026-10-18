@@ -622,6 +622,46 @@ export async function checkIngestAlerts(env = process.env, httpFetch = fetch, no
   return r;
 }
 
+// Re-alert: a source whose last success is older than its cadence alerts once per streak, whatever its
+// failure's age (the freshness check above only reads 2 days of runs). An open `Ingest failed: <name>` issue
+// is the streak, the same rule n8n applies; a success after the issue opened sends `recovered` instead.
+export function staleAlertActions(sources, issues, now = new Date()) {
+  const open = new Map(issues.filter(i => !i.pull_request && i.state === 'open').map(i => [String(i.title).replace(/^Ingest failed: /, ''), i]));
+  const out = [];
+  for (const s of sources.filter(x => x.status === 'active')) {
+    const last = s.last_success_at ? new Date(s.last_success_at) : null;
+    const issue = open.get(s.name);
+    if (issue && last && last > new Date(issue.created_at)) out.push({kind: 'recovered', source: s.name, issueNumber: issue.number});
+    else if (!issue && (!last || now - last > (CADENCE_DAYS[s.cadence] ?? CADENCE_DAYS.annual) * DAY_MS)) {
+      out.push({kind: 'failure', source: s.name, error: `no successful run since ${last ? last.toISOString().slice(0, 10) : 'ever'} (${s.cadence ?? 'annual'} cadence)`});
+    }
+  }
+  return out;
+}
+
+export async function checkStaleAlerts(rest = supabaseRest(), env = process.env, httpFetch = fetch, now = new Date(), notify) {
+  if (!rest || !env.GITHUB_TOKEN || !env.GITHUB_REPOSITORY) return {status: 'SKIPPED', reason: 'needs Supabase secrets and GITHUB_TOKEN', findings: [], details: []};
+  const r = {status: 'GREEN', findings: [], details: []};
+  try {
+    const res = await httpFetch(`https://api.github.com/repos/${env.GITHUB_REPOSITORY}/issues?labels=ingest-alert&state=open&per_page=100`,
+      {headers: {authorization: `Bearer ${env.GITHUB_TOKEN}`, accept: 'application/vnd.github+json'}});
+    if (!res.ok) throw new Error(`issues HTTP ${res.status}`);
+    const actions = staleAlertActions(await rest('source_registry?select=name,cadence,status,last_success_at'), await res.json(), now);
+    const {IngestAlert} = await import('../packages/ingest/ingest-alert.ts');
+    const send = notify ?? ((p) => IngestAlert.notify(p, env, httpFetch));
+    for (const a of actions) {
+      const p = a.kind === 'recovered' ? IngestAlert.recovered(a.source, a.issueNumber, now) : IngestAlert.payload(a.source, new Error(a.error), env, null, now);
+      if (await send(p)) r.details.push(`${a.source}: ${a.kind} alert sent`);
+      else { r.status = 'YELLOW'; r.findings.push(`${a.source}: ${a.kind} alert not delivered`); }
+    }
+    if (!actions.length) r.details.push('No stale source without an open alert, no recovery pending');
+  } catch (e) {
+    r.status = 'YELLOW';
+    r.findings.push(`stale re-alert: could not run (${e.message})`);
+  }
+  return r;
+}
+
 export function worst(a, b) {
   const p = {RED: 3, YELLOW: 2, GREEN: 1, SKIPPED: 0};
   return p[a] > p[b] ? a : b;
@@ -721,6 +761,9 @@ export async function main(opts = {}) {
   const alerts = await (opts.alerts || checkIngestAlerts)();
   res.checks.ingestAlerts = alerts;
   if (alerts.status !== 'SKIPPED') res.overall = worst(res.overall, alerts.status);
+  const realert = await (opts.staleAlerts || checkStaleAlerts)();
+  res.checks.staleAlerts = realert;
+  if (realert.status !== 'SKIPPED') res.overall = worst(res.overall, realert.status);
 
   res.checks.cost = {status: 'SKIPPED', reason: 'needs CURSOR_ADMIN_API_KEY (Cloud Agent usage) and LLM provider usage key; caps in D-009', findings: [], details: []};
   
@@ -740,7 +783,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   }
   const ok = () => ({status: 'GREEN', findings: [], details: [], ignored: [], stale: []});
   const opts = process.env.NIGHTLY_AUDIT_FIXTURE === 'red'
-    ? {secretScan: ok, build: ok, harness: ok, mainCi: ok, deploys: ok, alerts: ok, grantsRls: async () => ({grants: ok(), rls: ok()}), deps: () => ({status: 'RED', findings: ['fixture'], details: [], ignored: [], stale: []})}
+    ? {secretScan: ok, build: ok, harness: ok, mainCi: ok, deploys: ok, alerts: ok, staleAlerts: ok, grantsRls: async () => ({grants: ok(), rls: ok()}), deps: () => ({status: 'RED', findings: ['fixture'], details: [], ignored: [], stale: []})}
     : {};
   main(opts).then(c => process.exit(c ?? 1)).catch(e => {
     console.error('Fatal:', e);
