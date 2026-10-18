@@ -61,7 +61,7 @@ for (const [email, path] of [["staff@example.test", "/staff"], ["admin@example.t
       await expect(tiles).toHaveCount(3);
       for (const t of await tiles.all()) {
         await expect(t.locator("h2")).toHaveText(/.+/);
-        await expect(t.locator("[data-slot=source-footer]")).toContainText(/FAS records · .* · n = \d+ · (as of |date not available yet)/);
+        await expect(t.locator("[data-slot=source-footer]")).toContainText(/FAS records · .* · n (= \d+|< 11) · (as of |date not available yet)/);
       }
       // Every card loaded: a value, a hatch for 1 ≤ n < 11, or the n = 0 words; never an error or "not available" against the seed.
       for (const t of await tiles.all()) await expect(t).toHaveAttribute("data-state", /^(value|suppressed|no-data)$/);
@@ -94,7 +94,7 @@ test("team dashboard shows the last four quarters of M2, M3 and M5 as line chart
     expect(await charts.count(), "at most M2, M3 and M5").toBeLessThanOrEqual(3);
     for (const c of await charts.all()) {
       await expect(c.getByRole("img")).toHaveAttribute("aria-label", /.+/);
-      await expect(c.locator("[data-slot=source-footer]")).toContainText(/FAS records · .* · n = \d+ · (as of |date not available yet)/);
+      await expect(c.locator("[data-slot=source-footer]")).toContainText(/FAS records · .* · n (= \d+|< 11) · (as of |date not available yet)/);
     }
     await noOverflow(page, width);
     expect(await axe(page), `axe @ ${width}`).toEqual([]);

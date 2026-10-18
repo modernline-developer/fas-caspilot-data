@@ -26,7 +26,7 @@ describe('board pictures (F-402)', () => {
   });
   it('builds the four pictures in reading order with the all-bands reference and source footers', () => {
     const p = boardPictures(all);
-    expect(p.map((x) => [x.id, x.kind, x.n, x.asOf])).toEqual([['wait', 'line', 12, 'Jul 2026'], ['completion', 'bar', 29, 'Jul 2026'], ['dollars', 'bar', 29, 'Jul 2026'], ['outcomes', 'bar', 15, 'Jul 2026']]);
+    expect(p.map((x) => [x.id, x.kind, x.n, x.asOf])).toEqual([['wait', 'line', 12, 'Jul 2026'], ['completion', 'bar', 29, 'Jul 2026'], ['dollars', 'bar', 29, 'Jul 2026'], ['outcomes', 'bar', 12, 'Jul 2026']]);
     expect(p[1]?.reference).toEqual({ value: 86, label: 'All bands' });
     expect(p.slice(1).map((x) => [x.unit, x.include])).toEqual([['%', [100]], ['%', [100]], ['%', [100]]]);
     expect(p.every((x) => x.points.every((pt) => pt.value !== 0 || pt.label))).toBe(true);

@@ -34,7 +34,7 @@ for (const email of ["board@example.test", "staff@example.test", "admin@example.
     const m4 = page.locator("[data-slot=kpi][data-metric=m4]");
     await expect(m4.locator("[data-slot=kpi-detail]")).toHaveText(/^\d+ of \d+ who closed$/);
     await expect(m4.locator("[data-slot=kpi-compare]")).toHaveText(/(faster|slower|higher|lower|Same as|Nothing to compare with) [A-Z][a-z]+–[A-Z][a-z]+ \d{4}$/);
-    await expect(m4.locator("[data-slot=source-footer]")).toContainText(/FAS records · .* · n = \d+ · as of \w{3} \d{4}/);
+    await expect(m4.locator("[data-slot=source-footer]")).toContainText(/FAS records · .* · n (= \d+|< 11) · as of \w{3} \d{4}/);
     for (const k of await kpis.all()) await expect(k).not.toContainText(/\$0\b|NaN|undefined|null|^0 /);
     // The KPI label opens the same explain words on hover and on keyboard focus; the pictures and the seven cards stay below the row.
     const label = m4.locator("[data-slot=explain-trigger]").first();
@@ -63,7 +63,7 @@ for (const email of ["board@example.test", "staff@example.test", "admin@example.
     for (const s of await sections.all()) { await expect(s.locator("h2")).toHaveText(/.+\.$/); await expect(s).not.toContainText(/\$0\b|NaN|undefined|null/); }
     const improve = sections.nth(0);
     await expect(improve.locator("h2")).toContainText("86% of closed cases finished therapy (25 of 29)");
-    await expect(improve.locator("[data-picture=completion] [data-slot=source-footer]")).toContainText(/FAS records · .* · n = \d+ · as of \w{3} \d{4}/);
+    await expect(improve.locator("[data-picture=completion] [data-slot=source-footer]")).toContainText(/FAS records · .* · n (= \d+|< 11) · as of \w{3} \d{4}/);
     await improve.locator("[data-picture=completion]").getByRole("button", { name: "View as table" }).click();
     await expect(improve.locator("[data-picture=completion] table")).toBeVisible();
     // Section 4: FAS counties from the need-map data; a rank cell shows the same explain words on hover and on focus; the map link is verb-first.
@@ -84,7 +84,7 @@ for (const email of ["board@example.test", "staff@example.test", "admin@example.
     // Packet card: no invented date or page count; sources paragraph built from the footers.
     await expect(page.locator("[data-slot=packet-card] h2")).toHaveText(/^A saved packet for [A-Z][a-z]+–[A-Z][a-z]+ \d{4} is not available yet\.$/);
     await expect(page.locator("[data-slot=packet-card]")).not.toContainText(/\d+ pages|Generated/);
-    await expect(page.locator("[data-slot=board-sources]")).toContainText(/^Sources\. FAS records for [A-Z][a-z]+–[A-Z][a-z]+ \d{4}, as of \w{3} \d{4}: .*\(n = \d+\).* County need: .* Dates are shown by quarter\./);
+    await expect(page.locator("[data-slot=board-sources]")).toContainText(/^Sources\. FAS records for [A-Z][a-z]+–[A-Z][a-z]+ \d{4}, as of \w{3} \d{4}: .*\(n (= \d+|< 11)\).* County need: .* Dates are shown by quarter\./);
     await expect(page.locator("[data-slot=board-sources] [data-slot=explain-trigger]")).toHaveCount(1);
     await expect(page.locator("[data-slot=filter-bar]")).toHaveCount(0);
     expect(await axe(page)).toEqual([]);

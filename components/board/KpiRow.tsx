@@ -4,6 +4,7 @@ import { ExplainCard, Hint } from "@/components/trust/explain";
 import type { BoardKpi } from "@/lib/board/kpis";
 import { NOT_AVAILABLE } from "@/lib/dashboard/cards";
 import { quarterLabel } from "@/lib/dashboard/filters";
+import { footerN } from "@/lib/dashboard/shown-n";
 import { whyHidden } from "@/lib/trust/glossary";
 
 const FAS = "FAS records";
@@ -39,7 +40,7 @@ export function KpiRow({ kpis, period }: { kpis: BoardKpi[]; period: string }) {
               <ExplainCard term={k.id} value={k.value ? `${k.value}${k.unit === "days" ? " days" : ""}` : undefined} source={live ? FAS : undefined} asOf={live ? k.asOf : undefined} hidden={hidden}>{k.label}</ExplainCard>
             </p>
             <Body k={k} />
-            {live ? <SourceFooter source={FAS} period={quarterLabel(period)} n={`= ${k.n}`} asOf={k.asOf} /> : null}
+            {live ? <SourceFooter source={FAS} period={quarterLabel(period)} n={footerN(k.n)} asOf={k.asOf} /> : null}
           </div>
         );
       })}

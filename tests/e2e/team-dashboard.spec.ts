@@ -69,7 +69,7 @@ test("M1 headline card is wired to the F-304 view: title, source footer, trend t
   expect((await page.goto("/dashboard"))?.status()).toBe(200);
   const card = page.locator("[data-slot=metric-card]").filter({ has: page.locator("#card-m1-title") });
   await expect(card.getByRole("heading", { level: 2 })).toHaveText("Days from court order to first session");
-  await expect(card.locator("[data-slot=source-footer]")).toHaveText(new RegExp(`^FAS records · ${LABEL.replace(/[()]/g, "\\$&")} · n = \\d+ · (as of |date not available yet)`));
+  await expect(card.locator("[data-slot=source-footer]")).toHaveText(new RegExp(`^FAS records · ${LABEL.replace(/[()]/g, "\\$&")} · n (= \\d+|< 11) · (as of |date not available yet)`));
   await expect(card).toHaveText(/\d+ days|n<11|No closed cases this quarter/);
   const toggle = card.getByRole("button", { name: "View as table" });
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
@@ -99,7 +99,7 @@ test("M4, M6 and O1 cards against the seed: n<11 cells without a rate, complemen
   await expect(m6.locator("[data-slot=source-footer]")).toHaveText(new RegExp(`^FAS records · ${quarter} · n = 29 · as of \\w{3} \\d{4}$`));
   await expect(o1.locator("tbody tr")).toHaveText([/^PHQ-9.*Lower is better.*−1\.5.*75%.*12$/, /^GAD-7.*Lower is better.*n<11.*n<11.*n<11/]);
   await expect(o1.locator("tbody tr[data-measure=GAD-7]")).not.toContainText("%");
-  await expect(o1.locator("[data-slot=source-footer]")).toContainText("n = 15 · as of");
+  await expect(o1.locator("[data-slot=source-footer]")).toContainText(/n = 12 · as of \w{3} \d{4} · includes hidden measures$/); // F-306: 15 would give away GAD-7 = 3
   expect(await axe(page)).toEqual([]);
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/dashboard");

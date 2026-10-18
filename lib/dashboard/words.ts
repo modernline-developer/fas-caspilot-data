@@ -7,6 +7,7 @@ import { STAGES } from './query';
 import { GROUP_LABELS } from './cards';
 import { bandLabel, money, num, pct, quarterPoints, signed, type TrendPoint } from './format';
 import type { M4Result, M6Result, O1Result } from './metrics-query';
+import { nText } from './shown-n';
 
 export type CellData = { 'data-term': string; 'data-value'?: string; 'data-source'?: string; 'data-asof'?: string; 'data-hidden'?: string };
 export type M4Kind = 'completed' | 'closed' | 'rate';
@@ -111,7 +112,7 @@ export const trendChartPoints = (points: TrendPoint[]): ChartPoint[] => quarterP
 export function m1Stats(v: { p25: number | null; p75: number | null; n: number; stillWaitingShare: number | null }): string {
   const parts = [
     v.p25 == null ? null : `A quarter of families waited ${num(v.p25)} days or less`, v.p75 == null ? null : `a quarter waited ${num(v.p75)} days or more`,
-    `n = ${v.n}`, v.stillWaitingShare == null ? null : `Still waiting ${pct(v.stillWaitingShare)}`,
+    nText(v.n), v.stillWaitingShare == null ? null : `Still waiting ${pct(v.stillWaitingShare)}`,
   ];
   return parts.filter(Boolean).join(' · ');
 }

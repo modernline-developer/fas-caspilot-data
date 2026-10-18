@@ -4,6 +4,7 @@ import { fmt, type ChartPoint } from '../charts/scale';
 import { GROUP_LABELS } from '../dashboard/cards';
 import { bandLabel, quarterShort, type TrendPoint } from '../dashboard/format';
 import type { DashboardMetrics, Loaded, M4Result, M6Result, O1Result, Wired } from '../dashboard/metrics-query';
+import { shownN } from '../dashboard/shown-n';
 
 export type Picture = {
   id: 'wait' | 'completion' | 'dollars' | 'outcomes'; kind: 'line' | 'bar'; eyebrow: string; noun: string; unit: string; valueHead: string;
@@ -48,12 +49,12 @@ export function boardPictures(x: DashboardMetrics | null): Picture[] {
   }
   if (ok(x.m6)) {
     const pts = points.dollars(x.m6);
-    out.push({ id: 'dollars', kind: 'bar', eyebrow: 'Where therapy dollars went', noun: 'share of dollars', ...PCT, valueHead: 'Share', points: pts, n: x.m6.n, asOf: x.m6.asOf,
+    out.push({ id: 'dollars', kind: 'bar', eyebrow: 'Where therapy dollars went', noun: 'share of dollars', ...PCT, valueHead: 'Share', points: pts, n: shownN('m6', x.m6).n, asOf: x.m6.asOf,
       headline: rankHeadline(pts, 'received the larger share of therapy dollars', 'group') });
   }
   if (ok(x.o1)) {
     const pts = points.outcomes(x.o1);
-    if (pts.length) out.push({ id: 'outcomes', kind: 'bar', eyebrow: 'Families improving', noun: 'families improving', ...PCT, valueHead: 'Improved', points: pts, n: x.o1.n, asOf: x.o1.asOf,
+    if (pts.length) out.push({ id: 'outcomes', kind: 'bar', eyebrow: 'Families improving', noun: 'families improving', ...PCT, valueHead: 'Improved', points: pts, n: shownN('o1', x.o1).n, asOf: x.o1.asOf,
       headline: rankHeadline(pts, 'improved most often', 'measure') });
   }
   return out;

@@ -12,6 +12,7 @@ import type { BoardSection } from "@/lib/board/sections";
 import { NOT_AVAILABLE } from "@/lib/dashboard/cards";
 import { quarterLabel } from "@/lib/dashboard/filters";
 import type { DashboardMetrics } from "@/lib/dashboard/metrics-query";
+import { footerN } from "@/lib/dashboard/shown-n";
 import { whyHidden } from "@/lib/trust/glossary";
 import { cn } from "@/lib/utils";
 
@@ -44,7 +45,7 @@ function CountyTable({ c }: { c: BoardCounties }) {
 }
 /** DS-13b: four numbered sections in words. Eyebrow (number and question) → serif finding sentence → supporting sentence → the pictures → source line and View as table. */
 export function Sections({ sections, metrics, counties, period }: { sections: BoardSection[]; metrics: DashboardMetrics | null; counties: BoardCounties; period: string }) {
-  const pictures = boardPictures(metrics), footer = (n: number, asOf: string) => ({ source: "FAS records", period: quarterLabel(period), n: `= ${n}`, asOf });
+  const pictures = boardPictures(metrics), footer = (n: number, asOf: string) => ({ source: "FAS records", period: quarterLabel(period), n: footerN(n), asOf });
   return (
     <>
       {sections.map((s) => {

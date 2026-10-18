@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { NOT_AVAILABLE } from "@/lib/dashboard/cards";
 import { quarterLabel } from "@/lib/dashboard/filters";
+import { footerN } from "@/lib/dashboard/shown-n";
 import type { Kpi } from "@/lib/staff/home";
 import { whyHidden } from "@/lib/trust/glossary";
 
@@ -44,7 +45,7 @@ export function HomeTiles({ cards, period, href }: { cards: Kpi[]; period: strin
               </CardHeader>
               <CardContent className="flex flex-col gap-3">
                 <Body k={k} href={href} />
-                {live ? <SourceFooter source={FAS} period={quarterLabel(period)} n={`= ${k.n}`} asOf={k.asOf} /> : null}
+                {live ? <SourceFooter source={FAS} period={quarterLabel(period)} n={footerN(k.n)} asOf={k.asOf} /> : null}
               </CardContent>
             </Card>
           </section>

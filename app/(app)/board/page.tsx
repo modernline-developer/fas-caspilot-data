@@ -17,6 +17,7 @@ import { aggregateTotals, AggregatesQuery, type AggregateTotals as Totals } from
 import { NOT_AVAILABLE } from "@/lib/dashboard/cards";
 import { ALL, quarterLabel } from "@/lib/dashboard/filters";
 import { quarterWords } from "@/lib/dashboard/format";
+import { shownN } from "@/lib/dashboard/shown-n";
 import { NeedMapQuery, type NeedTableData } from "@/lib/need-map/query";
 import { orgScoped } from "@/lib/packets/audit";
 import { whyHidden } from "@/lib/trust/glossary";
@@ -50,7 +51,7 @@ export default async function BoardPage() {
   }
   const asOf = data?.asOf ?? NOT_AVAILABLE, metrics = data?.metrics ?? null, counties = boardCounties(need), sections = boardSections(metrics, counties);
   const when = quarterWords(filters.period), DT = "text-xs font-medium uppercase tracking-wide text-muted-foreground";
-  const n = (["m1", "m2", "m3", "m4", "m5", "m6", "o1"] as const).reduce((t, k) => { const m = metrics?.[k]; return m && !("error" in m) ? Math.max(t, m.n) : t; }, 0);
+  const n = (["m1", "m2", "m3", "m4", "m5", "m6", "o1"] as const).reduce((t, k) => { const m = metrics?.[k]; return m && !("error" in m) ? Math.max(t, shownN(k, m).n) : t; }, 0);
   return (
     <Stack gap={6}>
       <PageHeader eyebrow="Family Advocacy Services · Board summary" title={`How families fared, ${when}`} description="County totals only. Anything under 11 families is hidden." />

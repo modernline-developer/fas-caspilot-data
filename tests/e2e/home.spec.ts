@@ -32,8 +32,8 @@ for (const [email, path, primary, heading] of [["staff@example.test", "/staff", 
         await expect(t).toHaveAttribute("data-state", /^(value|suppressed|no-data|not-available|error)$/);
         await expect(t.locator("h2 [data-slot=explain-trigger]")).toHaveText(/.+/);
         const state = await t.getAttribute("data-state");
-        if (state === "suppressed") await expect(t.locator("[data-slot=source-footer]")).toHaveText(/n = ([1-9]|10) ·/);
-        if (state === "value") await expect(t.locator("[data-slot=source-footer]")).toContainText(/FAS records · .* · n = \d+ · (as of |date not available yet)/);
+        if (state === "suppressed") await expect(t.locator("[data-slot=source-footer]")).toHaveText(/n < 11 ·/);
+        if (state === "value") await expect(t.locator("[data-slot=source-footer]")).toContainText(/FAS records · .* · n (= \d+|< 11) · (as of |date not available yet)/);
         if (state === "no-data") await expect(t).toContainText(/No closed cases this quarter|Not enough closed episodes/);
         await expect(t.locator("[data-slot=suppressed]")).toHaveCount(state === "suppressed" ? 1 : 0);
       }
