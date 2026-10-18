@@ -71,6 +71,7 @@ Decision: George no longer reviews or merges PRs. The Engineer Supervisor squash
 ### D-014 Production approvals
 Decision: Once QA PASSes at the current head sha and the preview works, the team may merge, deploy to production, apply production DB migrations, and create, edit and activate n8n workflows on n8n.casepilot.io without asking George. Only money or plan decisions go to George, through Chief of staff. Still gated on George (`human_gate: george`): real FAS data (Phase 6 legal gate; synthetic only until then), outbound emails, and acceptance-criteria changes. Note: Vercel project fas-caspilot-data currently skips production builds via an Ignored Build Step, which must be removed when production deploys start. Confirmed by George 2026-10-08. · Date: 2026-10-08
 Supersedes: earlier gate lists that kept production deploys, production migrations and n8n workflow changes on George.
+Gate approval (F-201, #356): George approved outbound email for ingest-failure alerts only: "You have my approval for import failure alerts by email." This clears the outbound-email gate for the `ingest-failure-alert` n8n workflow (one email per source per failure streak, plus one recovered email). Every other outbound email stays gated. Decided by George in chat. · Date: 2026-10-18
 
 ### D-015 Data use: FAS-only, grants only
 Context: earlier planning notes described FAS Evidence as a product CasePilot could later offer or sell to other nonprofits, and asked Deep Research to clear sources for a future paid product.
