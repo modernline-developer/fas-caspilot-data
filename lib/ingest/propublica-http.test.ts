@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { IngestAlertPayload } from '../../packages/ingest/ingest-alert';
 import { ProPublica, type FoundationRow } from '../../packages/ingest/propublica';
-import { FUNDER_WATCHLIST, FoundationHistoryIngest, ProPublicaHttp, type ProPublicaRunOpts } from './propublica-http';
+import { FUNDER_WATCHLIST, FoundationHistoryIngest, ProPublicaHttp, UTAH_FUNDERS, type ProPublicaRunOpts } from './propublica-http';
 import type { RateLimiter } from './rate-limit';
 const [search, org] = ['search', 'organization'].map((f) => readFileSync(`tests/fixtures/propublica/${f}.json`, 'utf8'));
 /** Stub client: `opportunity` returns hand-entered funders; every other chain resolves to `{ data: [], error: null }`. */
@@ -20,9 +20,15 @@ afterEach(() => vi.restoreAllMocks()); describe('ProPublicaHttp', () => {
     const res = await Promise.all([req(), req('t'), req('s', '{"funders":"x"}'), req('s', '{"funders":["Example Family Foundation"]}')].map((r) => ProPublicaHttp.handle(r, { env, run })));
     expect([res.map((r) => r.status), run.mock.calls.length, run.mock.calls[0][0].funders, await res[3].json()]).toEqual([[401, 401, 400, 200], 1, ['Example Family Foundation'], { ok: true, ingestRunId: 'r', rowsLoaded: 3, funders: 2, notFound: ['Nobody'] }]);
   });
+  it('the watchlist is the Utah funders by valid, unique EIN', () => {
+    expect(FUNDER_WATCHLIST.length).toBe(19);
+    expect(FUNDER_WATCHLIST.every((e) => /^\d{2}-\d{7}$/.test(e))).toBe(true);
+    expect(new Set(FUNDER_WATCHLIST.map((e) => e.replace('-', ''))).size).toBe(FUNDER_WATCHLIST.length);
+    expect(UTAH_FUNDERS['45-3240491']).toBe('Sorenson Legacy Foundation');
+  });
   it('merges the watchlist with foundation_manual/foundation_csv funders, dedupes case-insensitively, looks each up through the 30/min limiter and loads irs_990pf rows once per EIN', async () => {
     const client = stubClient(['Example Family Foundation', ' example family foundation ', 'Sample Community Trust', 'Hand Entered Trust', null]);
-    expect(await FoundationHistoryIngest.funderList(client)).toEqual([...FUNDER_WATCHLIST, 'Hand Entered Trust']);
+    expect(await FoundationHistoryIngest.funderList(client)).toEqual([...FUNDER_WATCHLIST, 'Example Family Foundation', 'Sample Community Trust', 'Hand Entered Trust']);
     expect(await FoundationHistoryIngest.funderList(client, ['10-0000001'])).toEqual(['10-0000001', 'Example Family Foundation', 'Sample Community Trust', 'Hand Entered Trust']);
     const calls: { name: string; checksum: string; rows: FoundationRow[] }[] = [], takes: number[] = [], limiter = { take: async () => { takes.push(1); } } as unknown as RateLimiter;
     const load = async (_c: SupabaseClient, name: string, checksum: string, rows: FoundationRow[]) => { calls.push({ name, checksum, rows }); return { ingestRunId: 'run-1', rowsLoaded: rows.length, sourceId: 's' }; };
