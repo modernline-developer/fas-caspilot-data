@@ -60,6 +60,8 @@ jobs:
           INGEST_ALERT_WEBHOOK_URL: https://n8n.casepilot.io/webhook/ingest-failure-alert
           INGEST_ALERT_SECRET: ${{ secrets.INGEST_ALERT_SECRET }}
           INGEST_ALERT_GITHUB_TOKEN: ${{ github.token }}
+          # Only scheduled/manual runs send stale-source re-alerts; PR runs report what they would send.
+          INGEST_REALERT: ${{ github.event_name != 'pull_request' }}
         run: |
           DATE=$(date -u +%Y-%m-%d)
           echo "audit_date=$DATE" >> $GITHUB_OUTPUT

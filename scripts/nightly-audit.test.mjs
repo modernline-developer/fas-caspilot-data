@@ -27,7 +27,8 @@ import {
   checkData, evalGrants, evalRls, checkGrantsAndRls, checkMainCi, checkDeploys,
   classifyProbe, unmatchedAlertIssues, checkIngestAlerts, N8N_MARKER, staleAlertActions, checkStaleAlerts, checkSuppression, evalSuppression,
 } from './nightly-audit.mjs';
-// Every main() call stubs the suppression suite, so a test run with Supabase env set (the audit job) never builds packets against a database.
+// Every main() call stubs the suppression suite and the stale re-alert, so a test run with Supabase env set (the audit job)
+// never builds packets against a database or posts a real alert.
 const SUP_OK = async () => ({status: 'GREEN', findings: [], details: []});
 const GHSA_IG = {id: 'GHSA-vfj7-8cjw-p6xm', package: 'braces', reason: 'CVE-2026-93687; dev-only lint toolchain transitive dep, no patched release', reviewer: 'QA bot', expires: '2026-11-08', severity: 'high'};
 const STALE_IG = {...GHSA_IG, id: 'GHSA-aaaa-bbbb-cccc', package: 'nope'};
@@ -298,14 +299,14 @@ describe('main', () => {
     const code = await main({
       secretScan: greenStub, build: greenStub,
       deps: () => ({status: 'RED', findings: ['0 critical, 1 high'], details: [], ignored: []}),
-      harness: greenStub, emit: (res) => ({path: 'x', md: '', exitCode: auditExitCode(res)}), log: () => {}, suppression: SUP_OK,
+      harness: greenStub, emit: (res) => ({path: 'x', md: '', exitCode: auditExitCode(res)}), log: () => {}, suppression: SUP_OK, staleAlerts: SUP_OK,
     });
     expect(code).not.toBe(0);
   });
   it("returns 0 when checks are GREEN", async () => {
     const code = await main({
       secretScan: greenStub, build: greenStub, deps: greenStub, harness: greenStub,
-      emit: (res) => ({path: 'x', md: '', exitCode: auditExitCode(res)}), log: () => {}, suppression: SUP_OK,
+      emit: (res) => ({path: 'x', md: '', exitCode: auditExitCode(res)}), log: () => {}, suppression: SUP_OK, staleAlerts: SUP_OK,
     });
     expect(code).toBe(0);
   });
@@ -314,7 +315,7 @@ describe('main', () => {
     await main({
       secretScan: greenStub, build: greenStub, harness: greenStub,
       deps: () => ({status: 'YELLOW', findings: ['stale'], details: [], ignored: [GHSA_IG], stale: [STALE_IG]}),
-      emit: (res) => ({path: 'x', md: md = generateReport(res), exitCode: 0}), log: () => {}, suppression: SUP_OK,
+      emit: (res) => ({path: 'x', md: md = generateReport(res), exitCode: 0}), log: () => {}, suppression: SUP_OK, staleAlerts: SUP_OK,
     });
     expect(md).toContain('Ignored: GHSA-vfj7-8cjw-p6xm (braces, high):');
     expect(md).toContain('Stale: GHSA-aaaa-bbbb-cccc (nope, high):');
@@ -322,7 +323,7 @@ describe('main', () => {
   it('CLI entry exits non-zero for RED fixture', () => {
     const r = spawnSync(process.execPath, ['scripts/nightly-audit.mjs'], {env: {...process.env, NIGHTLY_AUDIT_FIXTURE: 'red'}, encoding: 'utf8', timeout: 15000});
     expect(r.status).not.toBe(0);
-  });
+  }, 15000);
 });
 describe('checkDocRefs', () => {
   it('returns nothing to check on 0 refs', () => {
@@ -387,7 +388,7 @@ describe('data checks (synthetic)', () => {
     const ok = () => ({status: 'GREEN', findings: [], details: [], ignored: [], stale: []});
     let report;
     const data = async () => ({freshness: {status: 'YELLOW', findings: ['syn: stale'], details: ['syn: last success never']}, sanity: ok()});
-    await main({secretScan: ok, build: ok, deps: ok, harness: ok, data, log: () => {}, suppression: SUP_OK, emit: (res) => { report = generateReport(res); return {path: 'x', exitCode: 0}; }});
+    await main({secretScan: ok, build: ok, deps: ok, harness: ok, data, log: () => {}, suppression: SUP_OK, staleAlerts: SUP_OK, emit: (res) => { report = generateReport(res); return {path: 'x', exitCode: 0}; }});
     expect(report).toContain('Overall: YELLOW');
     expect(report).toContain('Data freshness: syn: last success never');
   });
@@ -443,7 +444,7 @@ describe('F-601 QA mutation kills (synthetic)', () => {
   const run = async (o) => {
     let overall;
     await main({secretScan: ok, build: ok, deps: ok, harness: ok, data: async () => ({freshness: ok(), sanity: ok()}),
-      mainCi: async () => ok(), deploys: async () => ok(), alerts: async () => ok(), grantsRls: async () => ({grants: ok(), rls: ok()}), log: () => {}, suppression: SUP_OK,
+      mainCi: async () => ok(), deploys: async () => ok(), alerts: async () => ok(), grantsRls: async () => ({grants: ok(), rls: ok()}), log: () => {}, suppression: SUP_OK, staleAlerts: SUP_OK,
       emit: (res) => { overall = res.overall; return {path: 'x', exitCode: 0}; }, ...o});
     return overall;
   };
@@ -501,7 +502,7 @@ describe('deploy health (synthetic)', () => {
   it('deploy ERROR drives overall', async () => {
     let overall;
     await main({secretScan: ok, build: ok, deps: ok, harness: ok, data: async () => ({freshness: ok(), sanity: ok()}),
-      mainCi: async () => ok(), grantsRls: async () => ({grants: ok(), rls: ok()}), log: () => {}, suppression: SUP_OK,
+      mainCi: async () => ok(), grantsRls: async () => ({grants: ok(), rls: ok()}), log: () => {}, suppression: SUP_OK, staleAlerts: SUP_OK,
       deploys: async () => ({status: 'RED', findings: ['syn'], details: []}),
       emit: (res) => { overall = res.overall; return {path: 'x', exitCode: 0}; }});
     expect(overall).toBe('RED');
@@ -589,7 +590,7 @@ describe('ingest alerts (F-201, synthetic)', () => {
     const ok = () => ({status: 'GREEN', findings: [], details: [], ignored: [], stale: []});
     let overall;
     await main({secretScan: ok, build: ok, deps: ok, harness: ok, data: async () => ({freshness: ok(), sanity: ok()}), mainCi: async () => ok(),
-      deploys: async () => ok(), grantsRls: async () => ({grants: ok(), rls: ok()}), log: () => {}, suppression: SUP_OK,
+      deploys: async () => ok(), grantsRls: async () => ({grants: ok(), rls: ok()}), log: () => {}, suppression: SUP_OK, staleAlerts: SUP_OK,
       alerts: async () => ({status: 'YELLOW', findings: ['syn'], details: []}),
       emit: (res) => { overall = res.overall; return {path: 'x', exitCode: 0}; }});
     expect(overall).toBe('YELLOW');
@@ -640,7 +641,7 @@ describe('F-601 check 4: suppression suite over the evidence packets', () => {
     const ok = () => ({status: 'GREEN', findings: [], details: [], ignored: [], stale: []});
     let res;
     const run = (suppression) => main({secretScan: ok, build: ok, deps: ok, harness: ok, data: async () => ({freshness: ok(), sanity: ok()}), mainCi: async () => ok(),
-      deploys: async () => ok(), alerts: async () => ok(), grantsRls: async () => ({grants: ok(), rls: ok()}), log: () => {}, suppression, emit: (r) => { res = r; return {path: 'x', exitCode: 0}; }});
+      deploys: async () => ok(), alerts: async () => ok(), grantsRls: async () => ({grants: ok(), rls: ok()}), log: () => {}, suppression, staleAlerts: SUP_OK, emit: (r) => { res = r; return {path: 'x', exitCode: 0}; }});
     await run(async () => evalSuppression({checked: ['a'], findings: [finding('small-cell')]}));
     expect([res.overall, res.checks.privacy.status, res.checks.privacy.impl]).toEqual(['RED', 'RED', ['Secret scan', 'RLS + view security_invoker guard', 'Suppression suite: no cell < 11 in board/export packets']]);
     expect(res.checks.privacy.todo).toEqual([]);
@@ -658,7 +659,8 @@ describe('stale re-alert (synthetic)', () => {
   it('alerts a source past its cadence however old the failure, once per open issue', () => {
     expect(staleAlertActions([src({last_success_at: daysAgo(30)})], [], now)).toEqual([
       {kind: 'failure', source: 'synthetic-src', error: `no successful run since ${daysAgo(30).slice(0, 10)} (weekly cadence)`}]);
-    expect(staleAlertActions([src({last_success_at: null, cadence: null})], [], now)[0].error).toBe('no successful run since ever (annual cadence)');
+    expect(staleAlertActions([src({last_success_at: null, cadence: 'annual'})], [], now)[0].error).toBe('no successful run since ever (annual cadence)');
+    expect(staleAlertActions([src({last_success_at: null, cadence: 'on request'})], [], now)).toEqual([]);
     expect(staleAlertActions([src({last_success_at: daysAgo(7)})], [], now)).toEqual([]);
     expect(staleAlertActions([src({last_success_at: daysAgo(30)})], [issue()], now)).toEqual([]);
     expect(staleAlertActions([src({last_success_at: daysAgo(30), status: 'paused'})], [], now)).toEqual([]);
@@ -671,7 +673,7 @@ describe('stale re-alert (synthetic)', () => {
   });
 
   it('delivers each action through IngestAlert and goes YELLOW when one is undelivered', async () => {
-    const env = {GITHUB_TOKEN: 'synth', GITHUB_REPOSITORY: 'o/r'};
+    const env = {GITHUB_TOKEN: 'synth', GITHUB_REPOSITORY: 'o/r', INGEST_REALERT: 'true'};
     const rest = async () => [src({name: 'a-src', last_success_at: null}), src()];
     const f = async () => Response.json([issue()]);
     const sent = [];
@@ -681,6 +683,8 @@ describe('stale re-alert (synthetic)', () => {
     expect(sent[0]).toMatchObject({status: 'error', ingestRunId: null, at: now.toISOString()});
     expect(await checkStaleAlerts(rest, env, f, now, async () => false)).toMatchObject({status: 'YELLOW', findings: ['a-src: failure alert not delivered', 'synthetic-src: recovered alert not delivered']});
     expect((await checkStaleAlerts(null, env, f, now)).status).toBe('SKIPPED');
+    const dry = await checkStaleAlerts(rest, {...env, INGEST_REALERT: 'false'}, f, now, async () => { throw new Error('must not send'); });
+    expect(dry).toMatchObject({status: 'GREEN', details: ['a-src: would send failure alert (INGEST_REALERT not true)', 'synthetic-src: would send recovered alert (INGEST_REALERT not true)']});
     expect((await checkStaleAlerts(rest, env, async () => new Response(null, {status: 403}), now)).findings).toEqual(['stale re-alert: could not run (issues HTTP 403)']);
   });
 });

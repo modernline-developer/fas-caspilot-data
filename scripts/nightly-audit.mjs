@@ -625,15 +625,16 @@ export async function checkIngestAlerts(env = process.env, httpFetch = fetch, no
 // Re-alert: a source whose last success is older than its cadence alerts once per streak, whatever its
 // failure's age (the freshness check above only reads 2 days of runs). An open `Ingest failed: <name>` issue
 // is the streak, the same rule n8n applies; a success after the issue opened sends `recovered` instead.
+// Sources without a schedule (e.g. "on request") are skipped. Delivery needs INGEST_REALERT=true (scheduled runs only).
 export function staleAlertActions(sources, issues, now = new Date()) {
   const open = new Map(issues.filter(i => !i.pull_request && i.state === 'open').map(i => [String(i.title).replace(/^Ingest failed: /, ''), i]));
   const out = [];
-  for (const s of sources.filter(x => x.status === 'active')) {
+  for (const s of sources.filter(x => x.status === 'active' && CADENCE_DAYS[x.cadence])) {
     const last = s.last_success_at ? new Date(s.last_success_at) : null;
     const issue = open.get(s.name);
     if (issue && last && last > new Date(issue.created_at)) out.push({kind: 'recovered', source: s.name, issueNumber: issue.number});
-    else if (!issue && (!last || now - last > (CADENCE_DAYS[s.cadence] ?? CADENCE_DAYS.annual) * DAY_MS)) {
-      out.push({kind: 'failure', source: s.name, error: `no successful run since ${last ? last.toISOString().slice(0, 10) : 'ever'} (${s.cadence ?? 'annual'} cadence)`});
+    else if (!issue && (!last || now - last > CADENCE_DAYS[s.cadence] * DAY_MS)) {
+      out.push({kind: 'failure', source: s.name, error: `no successful run since ${last ? last.toISOString().slice(0, 10) : 'ever'} (${s.cadence} cadence)`});
     }
   }
   return out;
@@ -650,6 +651,7 @@ export async function checkStaleAlerts(rest = supabaseRest(), env = process.env,
     const {IngestAlert} = await import('../packages/ingest/ingest-alert.ts');
     const send = notify ?? ((p) => IngestAlert.notify(p, env, httpFetch));
     for (const a of actions) {
+      if (env.INGEST_REALERT !== 'true') { r.details.push(`${a.source}: would send ${a.kind} alert (INGEST_REALERT not true)`); continue; }
       const p = a.kind === 'recovered' ? IngestAlert.recovered(a.source, a.issueNumber, now) : IngestAlert.payload(a.source, new Error(a.error), env, null, now);
       if (await send(p)) r.details.push(`${a.source}: ${a.kind} alert sent`);
       else { r.status = 'YELLOW'; r.findings.push(`${a.source}: ${a.kind} alert not delivered`); }
