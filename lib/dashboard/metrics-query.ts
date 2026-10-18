@@ -6,7 +6,7 @@ import { Outcomes, type OutcomeRow } from '../metrics/outcomes';
 import { suppressCount, suppressRate, suppressTable, THRESHOLD } from '../metrics/suppress';
 import type { ApplicationRow, AuthorizationRow, CaseRow, EpisodeRow, MetricInput } from '../metrics/types';
 import { NeedMapQuery } from '../need-map/query';
-import { ALL, priorQuarter, type Filters } from './filters';
+import { ALL, M4_QUARTERS, priorQuarter, windowLabel, type Filters } from './filters';
 import { delta, type DeltaUnit, type TrendPoint } from './format';
 export type M1Row = { case_id: string; court_order_date: string; first_session_date: string | null };
 export type M2Row = { application_id: string; case_id: string; application_date: string | null; decision_date: string | null };
@@ -81,10 +81,11 @@ export const compute = {
     return { n: r.approved, share: share.suppressed ? null : r.share, topReason: share.suppressed || !top ? null : top[0] };
   },
   m5(q: EpRow[]) { const r = Metrics.m5(toInput.eps(q)); return { n: r.completedEpisodes, costPerCompleted: hide(r.completedEpisodes, r.costPerCompleted), programPerCompleted: hide(r.completedEpisodes, r.programPerCompleted) }; },
-  /** M4 band table with complementary suppression (F-306): hidden cells are null; n = closed episodes. */
-  m4(q: EpRow[]) {
-    const r = Metrics.m4(toInput.eps(q)), t = suppressTable(r.rows, { countKeys: ['completed', 'closed'], rateKeys: ['rate'], total: r.total });
-    return { n: r.total.closed, rows: t.rows as (M4Band & { suppressed: boolean; complementary: boolean })[], total: t.total as M4Band | null, includesHiddenBands: t.includesHiddenBands };
+  /** M4 band table with complementary suppression and the complement rule (F-306): hidden cells are null; n = closed episodes.
+   * `q` holds the 12-month window's rows; `window` names it (`12 months to Sep 2026`) for every sentence and source line. */
+  m4(q: EpRow[], window?: string): { n: number; window?: string; rows: (M4Band & { suppressed: boolean; complementary: boolean })[]; total: M4Band | null; includesHiddenBands: boolean } {
+    const r = Metrics.m4(toInput.eps(q)), t = suppressTable(r.rows, { countKeys: ['completed', 'closed'], rateKeys: ['rate'], total: r.total, pairs: [['completed', 'closed']] });
+    return { n: r.total.closed, ...(window ? { window } : {}), rows: t.rows as (M4Band & { suppressed: boolean; complementary: boolean })[], total: t.total as M4Band | null, includesHiddenBands: t.includesHiddenBands };
   },
   /** M6: a group under 11 episodes hides its dollars and rate; the share goes with them. Complementary (F-306, as m6_dollars_by_provider_group_shared):
    * with two groups, one hidden group (1–10 episodes) hides the other too, or the M4 total of the same episodes minus the shown group gives it away. */
@@ -98,13 +99,14 @@ export const compute = {
   o1(q: O1Row[]) { const r = Outcomes.suppressed(Outcomes.compute(q)); return { n: r.measures.reduce((a, m) => a + m.n, 0), measures: r.measures }; },
 };
 export class MetricsQuery {
-  /** Pure: buckets each view's rows by quarter, computes the current (and prior, when comparing) quarter and the 4-quarter M1 trend. */
+  /** Pure: buckets each view's rows by quarter, computes the current (and prior, when comparing) quarter and the 4-quarter M1 trend.
+   * M4 covers the selected quarter and the three before it (F-306) and has no delta: overlapping 12-month windows are not compared. */
   static build(rows: ViewRows, f: Filters): DashboardMetrics {
-    const prior = priorQuarter(f.period), bucket = <R>(xs: R[], at: (r: R) => string | null, q: string) => xs.filter((r) => quarterOf(at(r)) === q);
-    const section = <R, V extends { n: number }>(xs: R[] | null, at: (r: R) => string | null, calc: (q: R[]) => V, value: (v: V) => number | null, unit: DeltaUnit): Loaded<V> => {
+    const prior = priorQuarter(f.period), bucket = <R>(xs: R[], at: (r: R) => string | null, q: string | string[]) => xs.filter((r) => [q].flat().includes(quarterOf(at(r)) as string));
+    const section = <R, V extends { n: number }>(xs: R[] | null, at: (r: R) => string | null, calc: (q: R[]) => V, value: (v: V) => number | null, unit: DeltaUnit, qs = [f.period]): Loaded<V> => {
       if (!xs) return { error: true };
-      const q = bucket(xs, at, f.period), cur = calc(q), latest = xs.map(at).filter((d): d is string => !!d).sort().pop();
-      const d = f.compare === 'prior' ? delta(value(cur), value(calc(bucket(xs, at, prior))), unit, prior) : null;
+      const q = bucket(xs, at, qs), cur = calc(q), latest = xs.map(at).filter((d): d is string => !!d).sort().pop();
+      const d = f.compare === 'prior' && qs.length === 1 ? delta(value(cur), value(calc(bucket(xs, at, prior))), unit, prior) : null;
       return { rows: q.length, ...cur, viewRows: q.length, asOf: latest ? NeedMapQuery.monthYear(latest) : 'Not available yet', delta: d };
     };
     const trend = rows.m1 ? lastQuarters(f.period).map((period) => ({ period, median: compute.m1(bucket(rows.m1 as M1Row[], anchor.m1, period)).median })) : [];
@@ -117,14 +119,14 @@ export class MetricsQuery {
     return {
       m1: section(rows.m1, anchor.m1, compute.m1, (v) => v.median, 'days'), m2: section(rows.m2, anchor.m2, compute.m2, (v) => v.median, 'days'),
       m3: section(rows.m3, anchor.m3, compute.m3, (v) => v.share, 'pts'), m5: section(rows.eps, anchor.eps, compute.m5, (v) => v.costPerCompleted, 'money'),
-      m4: section(rows.eps, anchor.eps, compute.m4, (v) => v.total?.rate ?? null, 'pts'), m6: section(rows.eps, anchor.eps, compute.m6, () => null, 'pts'),
+      m4: section(rows.eps, anchor.eps, (q) => compute.m4(q, windowLabel(f.period)), (v) => v.total?.rate ?? null, 'pts', lastQuarters(f.period, M4_QUARTERS)), m6: section(rows.eps, anchor.eps, compute.m6, () => null, 'pts'),
       o1: section(rows.o1, anchor.o1, compute.o1, () => null, 'pts'),
       trend, trends, filtered: f.county !== ALL || f.referral !== ALL,
     };
   }
-  /** County/referral and the date range go to SQL. Every view spans the four trend quarters (sparklines); `build` buckets the current and prior quarter from them. */
+  /** County/referral and the date range go to SQL. Every view spans the four trend quarters (sparklines and the M4 window); `build` buckets the current and prior quarter from them. */
   static async load(client: SupabaseClient, f: Filters): Promise<DashboardMetrics> {
-    const to = quarterRange(f.period).to, from = quarterRange(lastQuarters(f.period)[0] as string).from;
+    const to = quarterRange(f.period).to, from = quarterRange(lastQuarters(f.period, M4_QUARTERS)[0] as string).from;
     const read = async <R>(key: keyof typeof VIEWS): Promise<R[] | null> => {
       const [view, cols, dateCol] = VIEWS[key];
       try {

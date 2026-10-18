@@ -1,7 +1,7 @@
 /** DS-13a board KPI row: three numbers a board member reads first (M1 wait, M4 finished therapy, M5 cost), worded from the same suppressed
  * `DashboardMetrics` as the pictures and cards. Pure; nothing is estimated. A hidden value stays hidden, n = 0 reads as words, never a zero. */
 import { METRIC_CARDS, NOT_AVAILABLE } from '../dashboard/cards';
-import { priorQuarter } from '../dashboard/filters';
+import { priorQuarter, windowLabel } from '../dashboard/filters';
 import { money, num, pct, quarterWords } from '../dashboard/format';
 import type { DashboardMetrics, Loaded, Wired } from '../dashboard/metrics-query';
 
@@ -17,7 +17,7 @@ const total = (m: M) => m.total as { completed: number | null; closed: number | 
 const SPEC: Spec[] = [
   { id: 'm1', label: 'Wait for a first session', unit: 'days', noun: 'median wait from court order to first session', noData: 'No court-ordered case reached a first session this quarter',
     pick: (m) => m.median as number | null, fmt: num, detail: (m) => `Median of ${num(m.n)} families: half waited less, half waited more` },
-  { id: 'm4', label: 'Finished therapy', unit: '%', noun: 'of families whose therapy closed finished the planned course', noData: 'No closed cases this quarter',
+  { id: 'm4', label: 'Finished therapy', unit: '%', noun: 'of families whose therapy closed finished the planned course', noData: 'No closed cases in the last 12 months',
     pick: (m) => total(m)?.rate ?? null, fmt: pct, detail: (m) => { const t = total(m); return t?.completed == null || t.closed == null ? null : `${num(t.completed)} of ${num(t.closed)} who closed`; } },
   { id: 'm5', label: 'Cost per completed course', unit: '', noun: 'average cost of one completed course of therapy', noData: 'No course of therapy was completed this quarter',
     pick: (m) => m.costPerCompleted as number | null, fmt: money, detail: (m) => `Average across ${num(m.n)} completed courses` },
@@ -35,17 +35,21 @@ export function compareHint(id: BoardKpiId, delta: string | null, prior: string)
   if (!delta) return `${which} There is no number to compare with: too few families then, or no data.`;
   return id === 'm5' ? `${which} The dollar figure is an average, so one costly course can move it.` : `${which} ${id === 'm1' ? 'Lower' : 'Higher'} is better for this number.`;
 }
+export const M4_COMPARE = '12-month total, not compared with the quarter before';
+const M4_HINT = 'Counting a full year keeps more income bands above 11 families, so the number is not compared quarter to quarter.';
 /** Three KPIs. A failed view is `error`, no data at all is `not-available`, n = 0 is `no-data`; only 1 ≤ n < 11 is `suppressed`. */
 export function boardKpis(x: DashboardMetrics | null, period: string): BoardKpi[] {
-  const prior = priorQuarter(period), when = quarterWords(period);
+  const prior = priorQuarter(period);
   return SPEC.map((s) => {
+    // F-306: M4 covers 12 months and is never compared with the quarter before (the windows overlap).
+    const when = s.id === 'm4' ? `the ${windowLabel(period)}` : quarterWords(period), rolling = s.id === 'm4';
     const m = x?.[s.id] as Loaded<M> | undefined, ok = !!m && !('error' in m), v = ok ? s.pick(m) : null, value = s.fmt(v);
     const state: BoardKpiState = !m ? 'not-available' : !ok ? 'error' : m.n === 0 ? 'no-data' : v == null ? 'suppressed' : 'value';
     const live = ok && state === 'value';
     return {
       id: s.id, label: s.label, title: METRIC_CARDS.find((c) => c.id === s.id)?.title ?? s.id, state, value: live ? value : null, unit: s.unit,
       valueText: live ? `${value}${s.unit === 'days' ? ' days' : ''} ${s.noun}, ${when}` : null, detail: live ? s.detail(m) : null,
-      compare: live ? compareWords(m.delta, prior) : null, compareHint: live ? compareHint(s.id, m.delta, prior) : null,
+      compare: live ? (rolling ? M4_COMPARE : compareWords(m.delta, prior)) : null, compareHint: live ? (rolling ? `Covers the ${windowLabel(period)}. ${M4_HINT}` : compareHint(s.id, m.delta, prior)) : null,
       n: ok ? m.n : 0, asOf: ok ? m.asOf : NOT_AVAILABLE, noData: s.noData,
     };
   });

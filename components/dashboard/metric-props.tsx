@@ -5,7 +5,7 @@ import type { MetricCardProps } from "@/components/dashboard/MetricCard";
 import { OutcomesCard } from "@/components/dashboard/OutcomesCard";
 import { TrendLine } from "@/components/dashboard/TrendLine";
 import { METRIC_CARDS } from "@/lib/dashboard/cards";
-import { priorQuarter, quarterLabel, type Filters } from "@/lib/dashboard/filters";
+import { priorQuarter, quarterLabel, windowLabel, type Filters } from "@/lib/dashboard/filters";
 import { days, money, pct, quarterShort, reasonLabel } from "@/lib/dashboard/format";
 import type { DashboardMetrics, Loaded, Wired } from "@/lib/dashboard/metrics-query";
 import { footerN, hiddenPartsNote, shownN } from "@/lib/dashboard/shown-n";
@@ -15,7 +15,7 @@ export const NO_CASES = "No closed cases this quarter", NO_EPISODES = "Not enoug
 /** Card props for a wired FAS metric (DS-07b/c): footer, states and delta from the view; `body` adds the formatted value or table. Shared by the team and board dashboards. */
 export function metricProps(id: string, x: DashboardMetrics | null, f: Filters, href = "/dashboard"): Partial<MetricCardProps> {
   // F-306: a count under 11 prints as `n < 11`; M6 and O1 print only the shown parts beside a hidden group or measure (lib/dashboard/shown-n.ts).
-  const footer = (m: Wired, suffix = "", n = m.n) => ({ source: "FAS records", period: quarterLabel(f.period), n: footerN(n), asOf: m.asOf + suffix });
+  const footer = (m: Wired, suffix = "", n = m.n, period = quarterLabel(f.period)) => ({ source: "FAS records", period, n: footerN(n), asOf: m.asOf + suffix });
   const fas = <T extends Wired>(m: Loaded<T> | undefined, noData: string, body: (v: T) => Partial<MetricCardProps>): Partial<MetricCardProps> => {
     if (!m) return {};
     if ("error" in m) return { error: randomUUID(), href };
@@ -31,7 +31,7 @@ export function metricProps(id: string, x: DashboardMetrics | null, f: Filters, 
     case "m2": return fas(x?.m2, NO_CASES, (v) => ({ value: days(v.median) }));
     case "m3": return fas(x?.m3, NO_CASES, (v) => ({ value: pct(v.share), subline: v.topReason ? `Top reason: ${reasonLabel(v.topReason)}` : null, muted: "No session within 60 days of approval" }));
     case "m5": return fas(x?.m5, NO_EPISODES, (v) => ({ value: money(v.costPerCompleted), subline: `Program total ÷ completed: ${money(v.programPerCompleted)}` }));
-    case "m4": return fas(x?.m4, NO_EPISODES, (v) => ({ body: <M4Table data={v} asOf={v.asOf} />, footer: footer(v, v.includesHiddenBands ? HIDDEN_BANDS : "") }));
+    case "m4": return fas(x?.m4, NO_EPISODES, (v) => ({ body: <M4Table data={v} asOf={v.asOf} />, footer: footer(v, v.includesHiddenBands ? HIDDEN_BANDS : "", v.n, windowLabel(f.period)) }));
     case "m6": return fas(x?.m6, NO_EPISODES, (v) => { const s = shownN("m6", v); return { body: <M6Card data={v} asOf={v.asOf} />, footer: footer(v, s.hiddenParts ? hiddenPartsNote("groups") : "", s.n) }; });
     case "o1": return fas(x?.o1, NO_SCORES, (v) => { const s = shownN("o1", v); return { body: <OutcomesCard data={v} asOf={v.asOf} />, footer: footer(v, s.hiddenParts ? hiddenPartsNote("measures") : "", s.n) }; });
     default: return {};

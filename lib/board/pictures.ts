@@ -45,7 +45,7 @@ export function boardPictures(x: DashboardMetrics | null): Picture[] {
   if (ok(x.m4)) {
     const pts = points.completion(x.m4), t = x.m4.total?.rate;
     out.push({ id: 'completion', kind: 'bar', eyebrow: 'Who finishes therapy', noun: 'completion rate', ...PCT, valueHead: 'Finished', points: pts, n: x.m4.n, asOf: x.m4.asOf,
-      headline: rankHeadline(pts, 'finished therapy most often', 'band'), ...(t == null ? {} : { reference: { value: pctPt(t) as number, label: 'All bands' } }) });
+      headline: `${rankHeadline(pts, 'finished therapy most often', 'band')}${x.m4.window ? ` Counted over the ${x.m4.window}.` : ''}`, ...(t == null ? {} : { reference: { value: pctPt(t) as number, label: 'All bands' } }) });
   }
   if (ok(x.m6)) {
     const pts = points.dollars(x.m6);

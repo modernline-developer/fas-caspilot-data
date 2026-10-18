@@ -27,7 +27,9 @@ describe('board summary (F-402)', () => {
     expect(sentences.m1(w({ median: 23 }, 12, '↓ 4 days faster than Q2'))).toBe('Families referred by a court waited a median of 23 days for a first session, 4 days faster than the quarter before.');
     expect(sentences.m3(w({ share: 0.18, topReason: 'declined' }, 40))).toBe('18% of approved families never started therapy within 60 days (most often: declined services).');
     expect(sentences.m5(w({ costPerCompleted: 1840 }, 12, '↑ $120 higher than Q2'))).toBe('Each completed course of therapy cost $1,840 on average, $120 higher than the quarter before.');
-    expect(sentences.m4(w({ total: { completed: 25, closed: 29, rate: 0.8621 }, includesHiddenBands: true }, 29))).toBe('Across all income bands, 86% of closed cases finished therapy (25 of 29); bands with fewer than 11 cases are hidden.');
+    expect(sentences.m4(w({ total: { completed: 25, closed: 48, rate: 0.5208 }, window: '12 months to Sep 2026', includesHiddenBands: true }, 48)))
+      .toBe('Across all income bands, 52% of cases closed in the 12 months to Sep 2026 finished therapy (25 of 48); bands with fewer than 11 cases, or fewer than 11 who did not finish, are hidden.');
+    expect(sentences.m4(w({ total: { completed: 30, closed: 30, rate: 1 }, includesHiddenBands: false }, 30))).toBe('Across all income bands, 100% of closed cases finished therapy (30 of 30).');
     expect(sentences.m6(w({ affiliatedShare: 0.59, groups: [{ group: 'affiliated', avgRatePerUnit: 120 }, { group: 'other', avgRatePerUnit: 90 }] }, 29)))
       .toBe('59% of therapy dollars went to providers affiliated with FAS, at an average of $120 per hour versus $90 for other providers.');
     expect(sentences.o1(w({ measures: [{ code: 'PHQ-9', n: 12, meanChange: -1.5, shareImproved: 0.75 }, { code: 'GAD-7', n: 0, meanChange: null, shareImproved: null }] }, 12)))

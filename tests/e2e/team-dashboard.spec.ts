@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { latestCompleteQuarter, quarterLabel } from "../../lib/dashboard/filters";
+import { latestCompleteQuarter, quarterLabel, windowLabel } from "../../lib/dashboard/filters";
 
 const ART = "/opt/cursor/artifacts/ds-07a";
 // Each role walks filters, widgets, the filter sheet, axe and screenshots on a dev server that compiles on first hit; 30 s flaked on CI.
@@ -90,10 +90,11 @@ test("M4, M6 and O1 cards against the seed: n<11 cells without a rate, complemen
   const m4 = card("m4"), m6 = card("m6"), o1 = card("o1"), quarter = LABEL.replace(/[()]/g, "\\$&");
   await expect(m4.getByRole("heading", { level: 2 })).toHaveText("Completion rate by income band");
   await expect(m4.locator("thead th")).toHaveText(["Income band", "Completed", "Closed", "Rate"]);
-  await expect(m4.locator("tbody tr")).toHaveText([/^a.*12.*14.*86%$/, /^b.*Hidden · protects another cell$/, /^c.*n<11.*n<11.*—$/]);
+  // F-306: M4 counts 12 months (seed: 9 + 10 dropped episodes three quarters back), so band a is 12 of 23 and 25 of 48 overall.
+  await expect(m4.locator("tbody tr")).toHaveText([/^a.*12.*23.*52%$/, /^b.*Hidden · protects another cell$/, /^c.*n<11.*n<11.*—$/]);
   await expect(m4.locator("tbody tr[data-suppressed]:not([data-complementary])")).not.toContainText("%");
-  await expect(m4.locator("tfoot tr")).toHaveText(/^All bands.*25.*29.*86%$/);
-  await expect(m4.locator("[data-slot=source-footer]")).toHaveText(new RegExp(`^FAS records · ${quarter} · n = 29 · as of \\w{3} \\d{4} · includes hidden bands$`));
+  await expect(m4.locator("tfoot tr")).toHaveText(/^All bands.*25.*48.*52%$/);
+  await expect(m4.locator("[data-slot=source-footer]")).toHaveText(new RegExp(`^FAS records · ${windowLabel(latestCompleteQuarter(new Date()))} · n = 48 · as of \\w{3} \\d{4} · includes hidden bands$`));
   await expect(m6.locator("[data-slot=m6-share]")).toHaveText("Affiliated providers 59% · Other providers 41%");
   await expect(m6.locator("tbody tr")).toHaveText([/^Affiliated providers.*\$120.*\$1,700.*17$/, /^Other providers.*\$90.*\$1,200.*12$/]);
   await expect(m6.locator("[data-slot=source-footer]")).toHaveText(new RegExp(`^FAS records · ${quarter} · n = 29 · as of \\w{3} \\d{4}$`));

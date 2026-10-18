@@ -23,6 +23,15 @@ export function quarterLabel(period: string): string {
   const q = Number(m[2]);
   return `${MONTHS[(q - 1) * 3]}–${MONTHS[q * 3 - 1]} ${m[1]} (Q${q})`;
 }
+/** F-306 (George, 2026-10-18): M4 is counted over the selected quarter and the three before it, so its cells reach 11 more often. */
+export const M4_QUARTERS = 4;
+/** `2026-Q3` → `12 months to Sep 2026`: the period an M4 number covers. Invalid input is returned unchanged. */
+export function windowLabel(period: string): string {
+  const m = PERIOD.exec(period);
+  return m ? `${M4_QUARTERS * 3} months to ${MONTHS[Number(m[2]) * 3 - 1]} ${m[1]}` : period;
+}
+/** The period a metric's source line names: M4's 12-month window, every other metric's quarter. */
+export const metricPeriod = (id: string, period: string): string => (id === 'm4' ? windowLabel(period) : quarterLabel(period));
 export function quarterOptions(now: Date, count = 8): string[] {
   const out = [latestCompleteQuarter(now)];
   while (out.length < count) out.push(priorQuarter(out[out.length - 1] as string));

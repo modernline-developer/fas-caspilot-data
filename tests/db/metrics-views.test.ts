@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { assertLocalSupabase, localPgEnv } from '../../lib/db/local-pg';
 import { Metrics, percentile, r4 } from '../../lib/metrics/compute';
-import { compute, toInput, type EpRow } from '../../lib/dashboard/metrics-query';
+import { toInput, type EpRow } from '../../lib/dashboard/metrics-query';
 import { suppressTable, THRESHOLD } from '../../lib/metrics/suppress';
 import { generate, SYNTH_ORG, toSql } from '../../lib/synthetic/generate';
 
@@ -190,7 +190,10 @@ COMMIT;`));
     return (data as Rec[]).map((r): Rec => ({ ...r, rate: r.rate == null ? null : Number(r.rate), dollars: r.dollars == null ? null : Number(r.dollars), avg_rate_per_unit: r.avg_rate_per_unit == null ? null : Number(r.avg_rate_per_unit) }))
       .sort((a, b) => String(a[key]).localeCompare(String(b[key])));
   };
-  const m4Ts = (rows: EpRow[]) => compute.m4(rows).rows.map((r) => ({ income_band: r.band, completed: r.completed, closed: r.closed, rate: r.rate, suppressed: r.suppressed, complementary: r.complementary }));
+  // The SQL view applies the cell and complementary rules only; the F-306 complement rule (1–10 who did not complete) and the 12-month
+  // window live in compute.m4, which every app output reads. So the view is compared with suppressTable without `pairs`.
+  const m4Ts = (rows: EpRow[]) => { const r = Metrics.m4(toInput.eps(rows)); return suppressTable(r.rows, { countKeys: ['completed', 'closed'], rateKeys: ['rate'], total: r.total }).rows; };
+  const m4Rows = (rows: EpRow[]) => m4Ts(rows).map((r) => ({ income_band: r.band, completed: r.completed, closed: r.closed, rate: r.rate, suppressed: r.suppressed, complementary: r.complementary }));
   const m6Ts = (rows: EpRow[]) => {
     const groups = Metrics.m6(toInput.eps(rows)).groups.filter((g) => g.episodes > 0);
     const t = suppressTable(groups, { countKeys: ['episodes'], rateKeys: ['dollars', 'avgRatePerUnit'], total: { episodes: groups.reduce((a, g) => a + g.episodes, 0) } });
@@ -216,7 +219,7 @@ COMMIT;`));
     const [orgs, m4, m6] = [await byOrg(), await shared('m4_completion_by_income_band_shared', 'income_band'), await shared('m6_dollars_by_provider_group_shared', 'provider_group')];
     expect(orgs.has(ORG) && orgs.has(SYNTH_ORG)).toBe(true);
     for (const [org, rows] of orgs) {
-      expect([org, pick(m4, org, ['income_band', 'completed', 'closed', 'rate', 'suppressed', 'complementary'])]).toEqual([org, m4Ts(rows)]);
+      expect([org, pick(m4, org, ['income_band', 'completed', 'closed', 'rate', 'suppressed', 'complementary'])]).toEqual([org, m4Rows(rows)]);
       expect([org, pick(m6, org, ['provider_group', 'dollars', 'episodes', 'avg_rate_per_unit', 'suppressed', 'complementary'])]).toEqual([org, m6Ts(rows)]);
       const t = Metrics.m4(toInput.eps(rows)).total, shown = t.completed >= THRESHOLD && t.closed >= THRESHOLD;
       for (const k of ['completed', 'closed']) if (shown) expect([org, k, m4.filter((r) => r.org_id === org && r[k] == null).length]).not.toEqual([org, k, 1]);

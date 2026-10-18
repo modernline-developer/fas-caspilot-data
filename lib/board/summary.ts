@@ -38,13 +38,13 @@ export const sentences = {
     if (m.costPerCompleted == null) return `Fewer than 11 courses of therapy were completed, so the cost per completed course is hidden.`;
     return `Each completed course of therapy cost ${money(m.costPerCompleted)} on average${deltaPhrase(m.delta)}.`;
   },
-  m4(m: Loaded<{ total: { completed: number | null; closed: number | null; rate: number | null } | null; includesHiddenBands: boolean }> | undefined): string | null {
+  m4(m: Loaded<{ window?: string; total: { completed: number | null; closed: number | null; rate: number | null } | null; includesHiddenBands: boolean }> | undefined): string | null {
     if (!ok(m) || m.n === 0) return null;
     const t = m.total;
     if (!t || t.rate == null || t.completed == null || t.closed == null) {
       return m.n < 11 ? `Fewer than 11 cases closed, so completion rates by income band are hidden.` : `Completion counts are hidden to protect privacy, so completion rates by income band are not shown.`;
     }
-    return `Across all income bands, ${pct(t.rate)} of closed cases finished therapy (${num(t.completed)} of ${num(t.closed)})${m.includesHiddenBands ? '; bands with fewer than 11 cases are hidden' : ''}.`;
+    return `Across all income bands, ${pct(t.rate)} of ${m.window ? `cases closed in the ${m.window}` : 'closed cases'} finished therapy (${num(t.completed)} of ${num(t.closed)})${m.includesHiddenBands ? '; bands with fewer than 11 cases, or fewer than 11 who did not finish, are hidden' : ''}.`;
   },
   m6(m: Loaded<{ affiliatedShare: number | null; groups: { group: string; avgRatePerUnit: number | null }[] }> | undefined): string | null {
     if (!ok(m) || m.n === 0) return null;

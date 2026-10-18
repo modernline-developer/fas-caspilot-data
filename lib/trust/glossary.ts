@@ -13,7 +13,7 @@ export const GLOSSARY = {
   m1: t("m1", "How many days a family waited between the court order and their first therapy session. We report the median, the middle value, so one very long wait cannot skew it.", { source: FAS, unit: "days", hidden: HIDDEN_SMALL }),
   m2: t("m2", "How many days passed between a family's application and FAS deciding whether to fund therapy. We report the median, the middle value.", { source: FAS, unit: "days", hidden: HIDDEN_SMALL }),
   m3: t("m3", "The share of families whose therapy was approved but who had no session within 60 days. Lower is better.", { source: FAS, unit: "% of approved families", hidden: HIDDEN_SMALL }),
-  m4: t("m4", "Of the families whose therapy closed, the share who finished the planned course, grouped by household income.", { source: FAS, unit: "% of closed episodes", hidden: HIDDEN_SMALL }),
+  m4: t("m4", "Of the families whose therapy closed in the last 12 months, the share who finished the planned course, grouped by household income.", { source: FAS, unit: "% of closed episodes", hidden: HIDDEN_SMALL }),
   m5: t("m5", "What FAS paid, on average, for one completed course of therapy.", { source: FAS, unit: "dollars per completed episode", hidden: HIDDEN_SMALL }),
   m6: t("m6", "The share of therapy spending that went to providers affiliated with FAS versus other providers, shown with each group's average rate per hour.", { source: FAS, unit: "% of dollars", hidden: HIDDEN_SMALL }),
   o1: t("o1", "How families' survey scores changed between the start and end of therapy. A negative change on a distress scale means they felt better.", { source: FAS, unit: "points", hidden: HIDDEN_SMALL }),

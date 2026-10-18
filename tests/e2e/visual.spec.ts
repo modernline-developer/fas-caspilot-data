@@ -18,7 +18,7 @@ test("board opens with the quarter as pictures: headline in words, hidden bands 
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/board");
     const charts = page.locator("[data-slot=board-section] [data-slot=chart]");
-    // Seed (DS-07c): M4 total 25 of 29 is shown, so the completion picture always exists; up to four pictures in all.
+    // Seed (DS-07c, F-306): the 12-month M4 total 25 of 48 is shown, so the completion picture always exists; up to four pictures in all.
     expect(await charts.count()).toBeGreaterThanOrEqual(1);
     expect(await charts.count()).toBeLessThanOrEqual(4);
     const completion = page.locator("[data-picture=completion]");

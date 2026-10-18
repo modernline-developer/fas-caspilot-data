@@ -22,8 +22,8 @@ const t = (id: string, title: string, plain: string): Term => ({ id, title, plai
 
 /** M4, M6 and O1 cell terms; the metrics themselves and the hidden reasons stay in the shared glossary. */
 export const DASH_TERMS: Record<string, Term> = {
-  m4_completed: t('m4_completed', 'Completed', 'How many families in this income band finished the planned course of therapy, among those whose therapy closed this quarter.'),
-  m4_closed: t('m4_closed', 'Closed', 'How many families in this income band had their therapy close this quarter, whether or not they finished it.'),
+  m4_completed: t('m4_completed', 'Completed', 'How many families in this income band finished the planned course of therapy, among those whose therapy closed in the 12 months to the end of the quarter.'),
+  m4_closed: t('m4_closed', 'Closed', 'How many families in this income band had their therapy close in the 12 months to the end of the quarter, whether or not they finished it.'),
   m4_rate: t('m4_rate', 'Completion rate', 'Completed divided by closed, for this income band. Higher is better.'),
   m6_share: t('m6_share', 'Share of therapy dollars', 'The share of everything FAS paid for therapy this quarter that went to this group of providers. The two groups add up to all of it.'),
   m6_rate: t('m6_rate', 'Average rate per hour', 'What this group of providers charged per hour of therapy on average, weighted by the units of therapy authorized this quarter.'),

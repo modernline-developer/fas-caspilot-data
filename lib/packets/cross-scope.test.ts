@@ -8,9 +8,9 @@ import { guardCountyM4, m4ByCounty } from './cross-scope';
 import { buildPacket, type PacketInput } from './model';
 import { PacketQuery } from './query';
 
-// F-306 across exports (QA audit 2026-10-18). Worked example, synthetic: in 2026-Q3 FAS closed 30 episodes in Salt Lake (24 completed) and 8 in
-// Iron (5 completed). Before this fix the statewide packet said "(29 of 38)" and a Salt Lake grant packet "(24 of 30)": a funder holding both
-// learns Iron's hidden 5 of 8 by subtraction.
+// F-306 across exports (QA audit 2026-10-18). Worked example, synthetic: in the 12 months to Sep 2026 FAS closed 30 episodes in Salt Lake (19
+// completed) and 8 in Iron (5 completed). Without the guard the statewide packet says "(24 of 38)" and a Salt Lake grant packet "(19 of 30)": a
+// funder holding both learns Iron's hidden 5 of 8 by subtraction. (Pairs keep 11 or more who did not finish, so the complement rule allows them.)
 const SL = '49035', IRON = '49021', UTAH = '49049', PERIOD = '2026-Q3', NOW = new Date('2026-10-14T00:00:00Z');
 type Ep = EpRow & { county_fips: string | null };
 const eps = (county: string | null, closed: number, completed: number, at = '2026-08-15'): Ep[] => Array.from({ length: closed }, (_, i) => ({
@@ -35,8 +35,8 @@ describe('countyHidden (F-306 across outputs)', () => {
 
 describe('M4 in county packets cannot be subtracted from the statewide packet', () => {
   it('worked example: the Salt Lake packet no longer gives Iron away; the statewide packet is unchanged', () => {
-    const rows = [...eps(SL, 30, 24), ...eps(IRON, 8, 5)];
-    expect(m4Sentence(rows)).toBe('Across all income bands, 76% of closed cases finished therapy (29 of 38).');
+    const rows = [...eps(SL, 30, 19), ...eps(IRON, 8, 5)];
+    expect(m4Sentence(rows)).toBe('Across all income bands, 63% of cases closed in the 12 months to Sep 2026 finished therapy (24 of 38).');
     expect(m4Sentence(rows, SL)).toBe('Completion counts are hidden to protect privacy, so completion rates by income band are not shown.');
     expect(m4Sentence(rows, IRON)).toBe('Fewer than 11 cases closed, so completion rates by income band are hidden.');
     const packet = buildPacket({ variant: 'grant', scope: { county: SL }, now: NOW, period: PERIOD, asOf: 'Aug 2026', need: null, method: null, serviceCounties: [],
@@ -46,19 +46,25 @@ describe('M4 in county packets cannot be subtracted from the statewide packet', 
     expect(assertPacket(packet)).toEqual([]);
   });
   it('a third county large enough keeps Salt Lake shown, hides the next-smallest, and every county packet set leaves at least two counties unknown', () => {
-    const rows = [...eps(SL, 30, 24), ...eps(UTAH, 15, 12), ...eps(IRON, 8, 5), ...eps('49005', 2, 2, '2026-05-02')];
+    const rows = [...eps(SL, 30, 19), ...eps(UTAH, 22, 11), ...eps(IRON, 8, 5), ...eps('49005', 2, 2, '2025-09-30'), ...eps(UTAH, 1, 0, '2025-10-01')];
     const shown = [SL, UTAH, IRON].map((c) => shownClosed(m4Sentence(rows, c)));
     expect(shown).toEqual([30, NaN, NaN]);
-    expect(shownClosed(m4Sentence(rows)) - 30).toBe(23); // Utah 15 + Iron 8: two counties, neither recoverable; the Q2 Beaver rows are outside the quarter
-    expect(m4ByCounty(rows)).toEqual([{ county: SL, completed: 24, closed: 30 }, { county: UTAH, completed: 12, closed: 15 }, { county: IRON, completed: 5, closed: 8 }, { county: '49005', completed: 2, closed: 2 }]);
+    // Utah 23 + Iron 8: two counties, neither recoverable. The 12-month window starts 2025-10-01: Utah's row that day counts, Beaver's a day earlier does not.
+    expect(shownClosed(m4Sentence(rows)) - 30).toBe(31);
+    expect(m4ByCounty(rows)).toEqual([{ county: SL, completed: 19, closed: 30 }, { county: UTAH, completed: 11, closed: 23 }, { county: IRON, completed: 5, closed: 8 }, { county: '49005', completed: 2, closed: 2 }]);
+  });
+  it('complement rule: a county whose "(12 of 13)" has 1–10 who did not finish is hidden, and so is the county that would give it away', () => {
+    const rows = [...eps(SL, 30, 19), ...eps(UTAH, 13, 12)];
+    expect([shownClosed(m4Sentence(rows)), shownClosed(m4Sentence(rows, UTAH)), shownClosed(m4Sentence(rows, SL))]).toEqual([43, NaN, NaN]);
+    expect(countyHidden(m4ByCounty(rows), UTAH, ['completed', 'closed'])).toBe(false); // without the pair rule Utah's 12 and 13 are both 11 or more
   });
   it('rows that failed to load hide the county M4 (fail closed); statewide-only metrics are never touched', () => {
-    const rows = [...eps(SL, 30, 24), ...eps(UTAH, 20, 15)];
-    expect(sentences.m4(guardCountyM4(build(rows, SL), rows, SL, PERIOD).m4)).toContain('(24 of 30)');
+    const rows = [...eps(SL, 30, 19), ...eps(UTAH, 22, 11)];
+    expect(sentences.m4(guardCountyM4(build(rows, SL), rows, SL, PERIOD).m4)).toContain('(19 of 30)');
     expect(sentences.m4(guardCountyM4(build(rows, SL), null, SL, PERIOD).m4)).toMatch(/^Completion counts are hidden/);
   });
   it('PacketQuery reads every county’s episodes for a county packet only, and applies the guard', async () => {
-    const rows = [...eps(SL, 30, 24), ...eps(IRON, 8, 5)], calls: string[] = [];
+    const rows = [...eps(SL, 30, 19), ...eps(IRON, 8, 5)], calls: string[] = [];
     const client = { from: (table: string) => {
       const eq: [string, string][] = [], c: Record<string, unknown> = {};
       for (const k of ['select', 'gte', 'lte', 'order', 'limit', 'single', 'maybeSingle', 'insert']) c[k] = () => c;
@@ -72,7 +78,7 @@ describe('M4 in county packets cannot be subtracted from the statewide packet', 
     expect(county.sections.find((s) => s.id === 'fas-results')?.paragraphs.join(' ')).toContain('Completion counts are hidden to protect privacy');
     calls.length = 0;
     const state = await PacketQuery.load(client, 'grant', {}, NOW);
-    expect([calls.filter((x) => x.startsWith('m4_')), state.sections.find((s) => s.id === 'fas-results')?.paragraphs.join(' ')]).toEqual([['m4_m5_m6_episodes'], expect.stringContaining('(29 of 38)')]);
+    expect([calls.filter((x) => x.startsWith('m4_')), state.sections.find((s) => s.id === 'fas-results')?.paragraphs.join(' ')]).toEqual([['m4_m5_m6_episodes'], expect.stringContaining('(24 of 38)')]);
   });
 });
 

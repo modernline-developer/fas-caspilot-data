@@ -69,11 +69,15 @@ describe('MetricsQuery (DS-07b, F-401)', () => {
     expect(MetricsQuery.build({ m1: [], m2: [], m3: m3.slice(2), eps: eps.slice(0, 10), o1: [] }, F())).toMatchObject({ m3: { n: 22, share: null, topReason: null }, m5: { n: 10, costPerCompleted: null, programPerCompleted: null } });
   });
   it('M4 hides the one small band and, complementarily, the next-smallest one while the total stays; M6 shows both rates once each group has 11 (DS-07c)', () => {
-    const eps = [...ep(14, 'a', 12), ...ep(12, 'b', 11, false), ...ep(3, 'c', 2)];
-    const m4 = compute.m4(eps);
-    expect(m4).toMatchObject({ n: 29, includesHiddenBands: true, total: { completed: 25, closed: 29, rate: 0.8621 } });
-    expect(m4.rows.map((r) => [r.band, r.completed, r.closed, r.rate, r.suppressed, r.complementary])).toEqual([['a', 12, 14, 0.8571, false, false], ['b', null, null, null, true, true], ['c', null, null, null, true, false]]);
-    expect(compute.m4([...ep(14, 'a', 12), ...ep(12, 'b', 11)])).toMatchObject({ includesHiddenBands: false, rows: [{ band: 'a', rate: 0.8571 }, { band: 'b', rate: 0.9167 }] });
+    // F-306: 11 did not finish in bands a and b, so the complement rule leaves them shown; c is small, b protects it.
+    const eps = [...ep(14, 'a', 12), ...ep(12, 'b', 11, false), ...ep(3, 'c', 2)], m4 = compute.m4([...ep(23, 'a', 12), ...ep(22, 'b', 11, false), ...ep(3, 'c', 2)], '12 months to Sep 2026');
+    expect(m4).toMatchObject({ n: 48, window: '12 months to Sep 2026', includesHiddenBands: true, total: { completed: 25, closed: 48, rate: 0.5208 } });
+    expect(m4.rows.map((r) => [r.band, r.completed, r.closed, r.rate, r.suppressed, r.complementary])).toEqual([['a', 12, 23, 0.5217, false, false], ['b', null, null, null, true, true], ['c', null, null, null, true, false]]);
+    expect(compute.m4([...ep(23, 'a', 12), ...ep(22, 'b', 11)])).toMatchObject({ includesHiddenBands: false, rows: [{ band: 'a', rate: 0.5217 }, { band: 'b', rate: 0.5 }] });
+    // "(12 of 13)": 1 did not finish, so the band and the total (2 of 43 did not finish) are hidden; 30 of 30 (0 did not finish) stays.
+    const pair = compute.m4([...ep(13, 'a', 12), ...ep(30, 'b', 30)]);
+    expect([pair.rows.map((r) => [r.band, r.completed, r.closed, r.rate]), pair.total]).toEqual([[['a', null, null, null], ['b', 30, 30, 1]], { band: 'total', completed: null, closed: null, rate: null }]);
+    expect(compute.m4(eps).rows.every((r) => r.suppressed) && compute.m4(eps).total?.rate == null).toBe(true); // 12/14, 11/12, 25/29: every pair has 1–10 who did not finish
     expect(compute.m4([])).toEqual({ n: 0, rows: [], total: { band: 'total', completed: null, closed: null, rate: null }, includesHiddenBands: false });
     expect(compute.m6(eps)).toEqual({ n: 29, affiliatedShare: 0.5862, groups: [
       { group: 'affiliated', dollars: 1700, episodes: 17, avgRatePerUnit: 120 }, { group: 'other', dollars: 1200, episodes: 12, avgRatePerUnit: 90 }] });
@@ -82,5 +86,15 @@ describe('MetricsQuery (DS-07b, F-401)', () => {
     const o1 = Array.from({ length: 12 }, (_, i): O1Row => ({ measure_code: i < 11 ? 'PHQ-9' : 'GAD-7', baseline_score: 10, followup_score: i % 2 ? 6 : 10, followup_date: '2026-08-15' }));
     expect(MetricsQuery.build({ m1: [], m2: [], m3: [], eps, o1 }, F()).o1).toMatchObject({ rows: 12, viewRows: 12, n: 12, asOf: 'Aug 2026', delta: null, measures: [
       { code: 'PHQ-9', n: 11, meanChange: -1.8182, shareImproved: 0.4545, suppressed: false }, { code: 'GAD-7', n: 1, meanChange: null, shareImproved: null, suppressed: true }] });
+  });
+});
+describe('M4 over 12 months (F-306, George 2026-10-18)', () => {
+  const at = (rows: EpRow[], anchor_date: string) => rows.map((r) => ({ ...r, episode_id: `${r.episode_id}-${anchor_date}`, anchor_date }));
+  it('counts exactly the selected quarter and the three before it, names the window and has no delta', () => {
+    const eps = [...at(ep(5, 'a', 5), '2025-09-30'), ...at(ep(11, 'a', 11), '2025-10-01'), ...at(ep(11, 'a', 0), '2026-03-15'), ...at(ep(1, 'a', 1), '2026-09-30'), ...at(ep(4, 'a', 4), '2026-10-01')];
+    const out = MetricsQuery.build({ m1: [], m2: [], m3: [], eps, o1: [] }, F());
+    expect(lastQuarters('2026-Q3', 4)).toEqual(['2025-Q4', '2026-Q1', '2026-Q2', '2026-Q3']);
+    expect(out.m4).toMatchObject({ viewRows: 23, n: 23, window: '12 months to Sep 2026', delta: null, total: { completed: 12, closed: 23, rate: 0.5217 } });
+    expect(out.m5).toMatchObject({ rows: 1, n: 1 }); // the other metrics keep the single quarter
   });
 });

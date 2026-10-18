@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-// DS-15a: the team dashboard explains itself on hover, focus and tap (D-040). Seed facts: M4 band `a` 12/14/86%, band `b` complementary, band `c` under 11; one `foundation_manual` row in Pursuing.
+// DS-15a: the team dashboard explains itself on hover, focus and tap (D-040). Seed facts: M4 (12 months) band `a` 12/23/52%, band `b` complementary, band `c` under 11; one `foundation_manual` row in Pursuing.
 test.setTimeout(90_000);
 async function signIn(page: Page) {
   await page.goto("/login");
@@ -48,7 +48,7 @@ test("AC2: M4 cells share one explain layer; hover, focus and Enter show the sam
   await expect(card).toContainText(PRIVACY);
   await expect(card).not.toContainText("Value");
   await m4.locator("tfoot td[data-term=m4_rate]").hover();
-  await expect(card).toContainText(/Completion rate.*86% across all bands/s);
+  await expect(card).toContainText(/Completion rate.*52% across all bands/s);
   await page.mouse.move(0, 0);
   expect(await axe(page)).toEqual([]);
 });

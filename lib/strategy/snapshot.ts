@@ -35,7 +35,7 @@ const METRICS: Record<string, [string, (m: DashboardMetrics) => { n: number; val
   m1: ['Median days from court order to first session', (m) => { const x = ok(m.m1); return x && { n: x.n, value: x.median }; }],
   m2: ['Median days from application to decision', (m) => { const x = ok(m.m2); return x && { n: x.n, value: x.median }; }],
   m3: ['Share of approved families who never started', (m) => { const x = ok(m.m3); return x && { n: x.n, value: x.share }; }],
-  m4: ['Completion rate, all income bands', (m) => { const x = ok(m.m4); return x && { n: x.n, value: x.total?.rate ?? null }; }],
+  m4: ['Completion rate, all income bands, 12 months ending', (m) => { const x = ok(m.m4); return x && { n: x.n, value: x.total?.rate ?? null }; }],
   m5: ['Cost per completed episode (USD)', (m) => { const x = ok(m.m5); return x && { n: x.n, value: x.costPerCompleted }; }],
 };
 /** Keys that would mean a client-level row got in (docs/PRIVACY_AND_COMPLIANCE.md). */

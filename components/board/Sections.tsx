@@ -10,7 +10,7 @@ import type { BoardCounties } from "@/lib/board/counties";
 import { boardPictures } from "@/lib/board/pictures";
 import type { BoardSection } from "@/lib/board/sections";
 import { NOT_AVAILABLE } from "@/lib/dashboard/cards";
-import { quarterLabel } from "@/lib/dashboard/filters";
+import { metricPeriod } from "@/lib/dashboard/filters";
 import type { DashboardMetrics } from "@/lib/dashboard/metrics-query";
 import { footerN } from "@/lib/dashboard/shown-n";
 import { whyHidden } from "@/lib/trust/glossary";
@@ -45,7 +45,7 @@ function CountyTable({ c }: { c: BoardCounties }) {
 }
 /** DS-13b: four numbered sections in words. Eyebrow (number and question) → serif finding sentence → supporting sentence → the pictures → source line and View as table. */
 export function Sections({ sections, metrics, counties, period }: { sections: BoardSection[]; metrics: DashboardMetrics | null; counties: BoardCounties; period: string }) {
-  const pictures = boardPictures(metrics), footer = (n: number, asOf: string) => ({ source: "FAS records", period: quarterLabel(period), n: footerN(n), asOf });
+  const pictures = boardPictures(metrics), footer = (n: number, asOf: string, id: string) => ({ source: "FAS records", period: metricPeriod(id === "completion" ? "m4" : id, period), n: footerN(n), asOf });
   return (
     <>
       {sections.map((s) => {
@@ -58,7 +58,7 @@ export function Sections({ sections, metrics, counties, period }: { sections: Bo
             {pics.length ? (
               <Grid cols={pics.length > 1 ? 2 : 1} className={PLAIN}>
                 {pics.map(({ id, kind, n, asOf, ...p }) => (
-                  <Card key={id} data-picture={id} className="h-full"><CardContent>{kind === "line" ? <LineChart {...p} footer={footer(n, asOf)} periodHead="Quarter" /> : <BarChart {...p} footer={footer(n, asOf)} />}</CardContent></Card>
+                  <Card key={id} data-picture={id} className="h-full"><CardContent>{kind === "line" ? <LineChart {...p} footer={footer(n, asOf, id)} periodHead="Quarter" /> : <BarChart {...p} footer={footer(n, asOf, id)} />}</CardContent></Card>
                 ))}
               </Grid>
             ) : null}

@@ -2,6 +2,7 @@
  * violations found (an empty list is the pass); nothing here reads the database. */
 import { pictureCaption } from '../charts/svg';
 import { asOfNote } from '../dashboard/cards';
+import { complementHidden } from '../metrics/suppress';
 import type { Figure, Packet, PacketSection } from './model';
 
 export type Violation = { rule: 'exact-date' | 'small-cell' | 'case-field' | 'unsourced'; where: string; text: string };
@@ -10,7 +11,7 @@ const MONTHS = '(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*';
 export const EXACT_DATE = new RegExp(`\\b\\d{4}-\\d{2}-\\d{2}\\b|\\b\\d{1,2}/\\d{1,2}/\\d{2,4}\\b|\\b${MONTHS} \\d{1,2}, \\d{4}\\b|\\b\\d{1,2} ${MONTHS} \\d{4}\\b`, 'g');
 /** Case-level column names that must never leave the staff screens. */
 export const CASE_FIELDS = /\b(case_id|client_name|first_name|last_name|zip(_code)?|street|address|dob|date_of_birth|clinical_notes|ssn|npi)\b/gi;
-/** Count patterns as the dashboards write them: `n = 7`, `(3 of 14)`. */
+/** Count patterns as the dashboards write them: `n = 7`, `(3 of 14)`. A pair is also flagged when its complement (14 − 3) is 1–10 (F-306). */
 const COUNTS = /\bn = (\d+)\b|\((\d+) of (\d+)\)/g;
 const AS_OF = /^(\w{3} \d{4}|Not available yet)$/;
 
@@ -32,7 +33,7 @@ export function assertPacket(p: Packet): Violation[] {
   const scan = (text: string, where: string) => {
     for (const m of text.matchAll(EXACT_DATE)) out.push({ rule: 'exact-date', where, text: m[0] });
     for (const m of text.matchAll(CASE_FIELDS)) out.push({ rule: 'case-field', where, text: m[0] });
-    for (const m of text.matchAll(COUNTS)) if (underCell(m[1]) || underCell(m[2])) out.push({ rule: 'small-cell', where, text: m[0] });
+    for (const m of text.matchAll(COUNTS)) if (underCell(m[1]) || underCell(m[2]) || (m[2] !== undefined && complementHidden(Number(m[2]), Number(m[3])))) out.push({ rule: 'small-cell', where, text: m[0] });
   };
   renderText(p).forEach((t, i) => scan(t, `text[${i}]`));
   for (const s of p.sections) {

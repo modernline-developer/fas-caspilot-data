@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeCount, describeFilters, latestCompleteQuarter, parseFilters, priorQuarter, quarterLabel, quarterOptions } from './filters';
+import { activeCount, describeFilters, latestCompleteQuarter, metricPeriod, parseFilters, priorQuarter, quarterLabel, quarterOptions, windowLabel } from './filters';
 
 const NOW = new Date('2026-10-13T12:00:00Z');
 const DEFAULTS = { period: '2026-Q3', county: 'all', referral: 'all', compare: 'prior' };
@@ -12,6 +12,9 @@ describe('dashboard filters (DS-07a)', () => {
     expect(quarterOptions(NOW)).toEqual(['2026-Q3', '2026-Q2', '2026-Q1', '2025-Q4', '2025-Q3', '2025-Q2', '2025-Q1', '2024-Q4']);
     expect([priorQuarter('2026-Q1'), priorQuarter('2026-Q3'), priorQuarter('x')]).toEqual(['2025-Q4', '2026-Q2', 'x']);
     expect([quarterLabel('2026-Q3'), quarterLabel('2026-Q1'), quarterLabel('2025-Q4'), quarterLabel('bogus')]).toEqual(['Jul–Sep 2026 (Q3)', 'Jan–Mar 2026 (Q1)', 'Oct–Dec 2025 (Q4)', 'bogus']);
+    // F-306: M4 names its 12-month window; every other metric names the quarter.
+    expect([windowLabel('2026-Q3'), windowLabel('2026-Q1'), windowLabel('bogus'), metricPeriod('m4', '2025-Q4'), metricPeriod('m1', '2025-Q4')])
+      .toEqual(['12 months to Sep 2026', '12 months to Mar 2026', 'bogus', '12 months to Dec 2025', 'Oct–Dec 2025 (Q4)']);
   });
 
   it('accepts valid values, falls back on invalid ones and counts active filters', () => {

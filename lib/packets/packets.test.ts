@@ -60,6 +60,8 @@ describe('buildPacket (F-403)', () => {
     expect(inject((p) => sec(p).paragraphs.push('Court order dated 2024-07-01.'))).toEqual(['exact-date:2024-07-01']);
     expect(inject((p) => sec(p).paragraphs.push('First session on Jul 1, 2024 and 7/1/2024 and 1 Jul 2024.'))).toEqual(['exact-date:Jul 1, 2024', 'exact-date:7/1/2024', 'exact-date:1 Jul 2024']);
     expect(inject((p) => sec(p).paragraphs.push('Shown for n = 4 cases (3 of 14).'))).toEqual(['small-cell:n = 4', 'small-cell:(3 of 14)']);
+    // F-306 complement rule: "(12 of 13)" prints 1 who did not finish; 0 or 11+ who did not finish pass.
+    expect(inject((p) => sec(p).paragraphs.push('Finished (12 of 13), (30 of 40), (30 of 30) and (19 of 30).'))).toEqual(['small-cell:(12 of 13)', 'small-cell:(30 of 40)']);
     expect(inject((p) => sec(p).figures.push({ label: 'Cases', value: '7', kind: 'count', sourceLabel: 'FAS records', asOf: 'Sep 2024' }))).toEqual(['small-cell:Cases: 7']);
     expect(inject((p) => sec(p).paragraphs.push('Exported case_id and zip_code and dob columns.'))).toEqual(['case-field:case_id', 'case-field:zip_code', 'case-field:dob']);
     expect(inject((p) => sec(p).figures.push({ label: 'Wait', value: '12 days', kind: 'value', sourceLabel: '', asOf: 'Sep 2024' }))).toEqual(['unsourced:Wait: 12 days (no source · Sep 2024)']);

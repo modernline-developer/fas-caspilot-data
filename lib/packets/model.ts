@@ -4,7 +4,7 @@ import { boardPictures, type Picture } from '../board/pictures';
 import { sentences } from '../board/summary';
 import type { AggregateTotals } from '../dashboard/aggregates';
 import { asOfLabel, asOfNote, GROUP_LABELS, METRIC_CARDS, NOT_AVAILABLE } from '../dashboard/cards';
-import { quarterLabel } from '../dashboard/filters';
+import { quarterLabel, windowLabel } from '../dashboard/filters';
 import { days, money, pct, signed } from '../dashboard/format';
 import type { DashboardMetrics, Loaded, Wired } from '../dashboard/metrics-query';
 import type { MethodologyView } from '../methodology/query';
@@ -75,7 +75,7 @@ export function needProfile(x: PacketInput): PacketSection {
 }
 export function fasResults(x: PacketInput): PacketSection {
   const m = x.metrics, src = `FAS records · ${quarterLabel(x.period)}`, f: Figure[] = [];
-  const w = <T extends Wired>(id: string, l: Loaded<T> | undefined, v: (t: T) => string | null) => { if (ok(l)) f.push(fig(title(id), shown(v(l), l.n), l.asOf, src)); };
+  const w = <T extends Wired>(id: string, l: Loaded<T> | undefined, v: (t: T) => string | null) => { if (ok(l)) f.push(fig(title(id), shown(v(l), l.n), l.asOf, id === 'm4' ? `FAS records · ${windowLabel(x.period)}` : src)); };
   w('m1', m?.m1, (v) => days(v.median)); w('m2', m?.m2, (v) => days(v.median)); w('m3', m?.m3, (v) => pct(v.share)); w('m5', m?.m5, (v) => money(v.costPerCompleted));
   w('m4', m?.m4, (v) => pct(v.total?.rate)); w('m6', m?.m6, (v) => pct(v.affiliatedShare));
   const paragraphs = [sentences.m1(m?.m1), sentences.m2(m?.m2), sentences.m3(m?.m3), sentences.m5(m?.m5), sentences.m4(m?.m4), sentences.m6(m?.m6)].filter((s): s is string => !!s);
@@ -93,7 +93,7 @@ export function methodologySources(x: PacketInput): PacketSection {
   const v = x.method, period = quarterLabel(x.period);
   const figures = v ? v.weights.map((w) => { const i = v.inputs.find((r) => r.key === w.key); return fig(w.label, `weight ${w.weight} (${w.share})`, i?.asOf ?? NOT_AVAILABLE, `${i?.source ?? NOT_AVAILABLE} ${i?.vintage ?? ''}`.trim()); }) : [];
   const paragraphs = [v ? `Need score version ${v.version}, approved ${v.approvedLabel}: a weighted score of the public inputs below (weights sum to ${v.sum}).${v.synthetic ? ' Synthetic placeholder weights are in use.' : ''}` : 'Need score methodology is not available yet.',
-    `FAS results cover ${period} and compare to the quarter before. Metric definitions follow the FAS Evidence methodology (M1–M6, O1); suppression follows the rule in the suppression note.`,
+    `FAS results cover ${period} and compare to the quarter before, except completion by income band (M4), which covers the ${windowLabel(x.period)} and is not compared. Metric definitions follow the FAS Evidence methodology (M1–M6, O1); suppression follows the rule in the suppression note.`,
     `Sources: ${v ? v.inputs.map((i) => `${i.source} (${i.vintage}, ${asOfNote(i.asOf)})`).join('; ') : NOT_AVAILABLE}; FAS records (${asOfNote(x.asOf)}).`];
   return { id: 'methodology-sources', title: SECTION_TITLES['methodology-sources'], paragraphs, figures, source: v?.footer ?? `FAS records · ${asOfNote(x.asOf)}` };
 }

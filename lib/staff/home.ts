@@ -4,7 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ChartPoint } from '../charts/scale';
 import { boardFilters } from '../board/query';
 import { METRIC_CARDS, NOT_AVAILABLE } from '../dashboard/cards';
-import { priorQuarter, quarterLabel } from '../dashboard/filters';
+import { metricPeriod, priorQuarter, quarterLabel } from '../dashboard/filters';
 import { days, pct, quarterPoints } from '../dashboard/format';
 import { MetricsQuery, type DashboardMetrics, type Loaded, type Wired } from '../dashboard/metrics-query';
 import { FreshnessPage, type FreshnessPageView } from '../freshness/query';
@@ -81,7 +81,7 @@ export const StaffHome = {
       const state: KpiState = !m ? 'not-available' : !ok ? 'error' : m.n === 0 ? 'no-data' : v == null ? 'suppressed' : 'value';
       return {
         id: s.id, title: METRIC_CARDS.find((c) => c.id === s.id)?.title ?? s.id, noun: s.noun, unit: s.unit, goodWhen: s.goodWhen, state, value,
-        valueText: value ? `${value} · ${s.noun}, ${quarterLabel(period)}` : null, chip: ok && state === 'value' ? chip(m.delta, s.goodWhen, priorQuarter(period)) : null,
+        valueText: value ? `${value} · ${s.noun}, ${metricPeriod(s.id, period)}` : null, chip: ok && state === 'value' ? chip(m.delta, s.goodWhen, priorQuarter(period)) : null,
         points: x && s.id !== 'm4' ? quarterPoints(x.trends[s.id], s.unit) : [], n: ok ? m.n : 0, asOf: ok ? m.asOf : NOT_AVAILABLE, noData: s.noData,
       };
     });

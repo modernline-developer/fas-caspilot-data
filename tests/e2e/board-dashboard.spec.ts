@@ -30,11 +30,11 @@ for (const email of ["board@example.test", "staff@example.test", "admin@example.
     await expect(kpis).toHaveCount(3);
     expect(await kpis.evaluateAll((els) => els.map((e) => e.getAttribute("data-metric")))).toEqual(["m1", "m4", "m5"]);
     expect(await kpis.evaluateAll((els) => els.map((e) => e.getAttribute("data-state")))).not.toContain("error");
-    // Seed (DS-07c): M4 total 25 of 29 is shown, so the middle KPI carries the stored counts in words and a comparison line with its hint.
+    // Seed (DS-07c, F-306): M4 total 25 of 48 over 12 months is shown, so the middle KPI carries the stored counts in words; M4 is never compared quarter to quarter.
     const m4 = page.locator("[data-slot=kpi][data-metric=m4]");
-    await expect(m4.locator("[data-slot=kpi-detail]")).toHaveText(/^\d+ of \d+ who closed$/);
-    await expect(m4.locator("[data-slot=kpi-compare]")).toHaveText(/(faster|slower|higher|lower|Same as|Nothing to compare with) [A-Z][a-z]+–[A-Z][a-z]+ \d{4}$/);
-    await expect(m4.locator("[data-slot=source-footer]")).toContainText(/FAS records · .* · n (= \d+|< 11) · as of \w{3} \d{4}/);
+    await expect(m4.locator("[data-slot=kpi-detail]")).toHaveText("25 of 48 who closed");
+    await expect(m4.locator("[data-slot=kpi-compare]")).toHaveText("12-month total, not compared with the quarter before");
+    await expect(m4.locator("[data-slot=source-footer]")).toContainText(/FAS records · 12 months to \w{3} \d{4} · n = 48 · as of \w{3} \d{4}/);
     for (const k of await kpis.all()) await expect(k).not.toContainText(/\$0\b|NaN|undefined|null|^0 /);
     // The KPI label opens the same explain words on hover and on keyboard focus; the pictures and the seven cards stay below the row.
     const label = m4.locator("[data-slot=explain-trigger]").first();
@@ -54,7 +54,7 @@ for (const email of ["board@example.test", "staff@example.test", "admin@example.
     expect((await page.getByRole("heading", { level: 1 }).boundingBox())!.height).toBeLessThan(90);
     await expect(page.locator("[data-slot=board-lead]")).toHaveText(/^Four pictures tell the quarter: .*counties we serve\.$/);
     await expect(page.locator("[data-slot=board-summary], [data-slot=metric-card], [data-slot=freshness-widget]")).toHaveCount(0);
-    // Four numbered sections in words, each opening with its sentence; section 1 words the seed's M4 total (25 of 29) and keeps the completion picture with View as table.
+    // Four numbered sections in words, each opening with its sentence; section 1 words the seed's 12-month M4 total (25 of 48) and keeps the completion picture with View as table.
     const sections = page.locator("[data-slot=board-section]");
     const eyebrows = sections.locator("[data-slot=section-eyebrow]");
     await expect(eyebrows.first()).toHaveText("1 · Did families improve?");
@@ -62,8 +62,8 @@ for (const email of ["board@example.test", "staff@example.test", "admin@example.
     expect(await sections.evaluateAll((els) => els.map((e) => e.getAttribute("data-state")))).not.toContain("error");
     for (const s of await sections.all()) { await expect(s.locator("h2")).toHaveText(/.+\.$/); await expect(s).not.toContainText(/\$0\b|NaN|undefined|null/); }
     const improve = sections.nth(0);
-    await expect(improve.locator("h2")).toContainText("86% of closed cases finished therapy (25 of 29)");
-    await expect(improve.locator("[data-picture=completion] [data-slot=source-footer]")).toContainText(/FAS records · .* · n (= \d+|< 11) · as of \w{3} \d{4}/);
+    await expect(improve.locator("h2")).toContainText(/52% of cases closed in the 12 months to \w{3} \d{4} finished therapy \(25 of 48\)/);
+    await expect(improve.locator("[data-picture=completion] [data-slot=source-footer]")).toContainText(/FAS records · 12 months to \w{3} \d{4} · n = 48 · as of \w{3} \d{4}/);
     await improve.locator("[data-picture=completion]").getByRole("button", { name: "View as table" }).click();
     await expect(improve.locator("[data-picture=completion] table")).toBeVisible();
     // Section 4: FAS counties from the need-map data; a rank cell shows the same explain words on hover and on focus; the map link is verb-first.
