@@ -80,7 +80,7 @@ export function fasResults(x: PacketInput): PacketSection {
   w('m4', m?.m4, (v) => pct(v.total?.rate)); w('m6', m?.m6, (v) => pct(v.affiliatedShare));
   const paragraphs = [sentences.m1(m?.m1), sentences.m2(m?.m2), sentences.m3(m?.m3), sentences.m5(m?.m5), sentences.m4(m?.m4), sentences.m6(m?.m6)].filter((s): s is string => !!s);
   const agg = x.aggregates?.lines ?? [], aggSrc = `FAS aggregate total, entered by staff · ${quarterLabel(x.period)}`;
-  for (const l of agg) f.push(fig(`${AGGREGATE_PREFIX}${l.label}`, l.shown ?? FEWER, x.aggregates?.asOf ?? NOT_AVAILABLE, aggSrc, metricFor(l.code)?.kind === 'count' ? 'count' : 'value'));
+  for (const l of agg) f.push(fig(`${AGGREGATE_PREFIX}${l.label}`, l.shown ?? (l.complementary ? HIDDEN : FEWER), x.aggregates?.asOf ?? NOT_AVAILABLE, aggSrc, metricFor(l.code)?.kind === 'count' ? 'count' : 'value'));
   const body = paragraphs.length ? paragraphs : ['This quarter’s numbers are not available yet.'];
   return { id: 'fas-results', title: SECTION_TITLES['fas-results'], paragraphs: agg.length ? [...body, AGGREGATE_NOTE] : body, figures: f, source: `${src} · ${asOfNote(x.asOf)}` };
 }

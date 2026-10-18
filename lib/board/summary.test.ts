@@ -20,7 +20,8 @@ describe('board summary (F-402)', () => {
     expect([m1, m5]).toEqual(['Fewer than 11 court-ordered cases reached a first session this quarter, so the wait time is hidden.', 'Fewer than 11 courses of therapy were completed, so the cost per completed course is hidden.']);
     expect(o1).toBe('Fewer than 11 families had PHQ-9 follow-up scores, so that change is hidden. Fewer than 11 families had GAD-7 follow-up scores, so that change is hidden.');
     expect(sentences.m2(w({ median: golden.m2.median }, golden.m2.n, 'No change from Q2'))).toBe('Funding decisions took a median of 7 days from application, the same as the quarter before.');
-    expect(sentences.m4(w({ total: null, includesHiddenBands: false }, 14))).toBe('Fewer than 11 cases closed, so completion rates by income band are hidden.');
+    expect(sentences.m4(w({ total: null, includesHiddenBands: false }, 9))).toBe('Fewer than 11 cases closed, so completion rates by income band are hidden.');
+    expect(sentences.m4(w({ total: null, includesHiddenBands: false }, 14))).toBe('Completion counts are hidden to protect privacy, so completion rates by income band are not shown.');
   });
   it('writes shown values with their delta, reason, rates and outcome direction', () => {
     expect(sentences.m1(w({ median: 23 }, 12, '↓ 4 days faster than Q2'))).toBe('Families referred by a court waited a median of 23 days for a first session, 4 days faster than the quarter before.');

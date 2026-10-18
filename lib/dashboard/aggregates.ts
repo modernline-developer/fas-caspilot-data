@@ -2,17 +2,22 @@
 // They are never mixed into M1–M6 (those are built from records); counts under 11 are hidden (F-306). Pure apart from `load`.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AGGREGATE_METRICS, formatValue, type MetricCode } from '../intake/aggregate';
-import { suppressCount } from '../metrics/suppress';
+import { countyHidden, suppressCount } from '../metrics/suppress';
 import { NeedMapQuery } from '../need-map/query';
 import { NOT_AVAILABLE } from './cards';
 import { ALL } from './filters';
 
 export type AggregateRow = { metric_code: string; value: number | string | null; county_fips: string | null; created_at: string };
-/** One metric: how many entries were added up, the total in words (null when hidden), and whether it was hidden for being under 11. */
-export type AggregateLine = { code: MetricCode; label: string; entries: number; shown: string | null; suppressed: boolean };
+/** One metric: how many entries were added up, the total in words (null when hidden), whether it was hidden, and whether that was complementary
+ * (11 or more, hidden so the statewide total minus other counties cannot recover a hidden county; F-306 across outputs). */
+export type AggregateLine = { code: MetricCode; label: string; entries: number; shown: string | null; suppressed: boolean; complementary: boolean };
 export type AggregateTotals = { lines: AggregateLine[]; entries: number; asOf: string };
 
-/** `county` is a FIPS code or `all`. A county view keeps that county's totals only; org-wide totals (no county) count under All counties. */
+/** One row per county (no county is a row of its own) with the summed value: the table a statewide total is built from. */
+const byCounty = (rows: AggregateRow[]) => [...rows.reduce((t, r) => t.set(r.county_fips, (t.get(r.county_fips) ?? 0) + Number(r.value ?? 0)), new Map<string | null, number>())]
+  .map(([county, value]) => ({ county, value }));
+/** `county` is a FIPS code or `all`. A county view keeps that county's totals only; org-wide totals (no county) count under All counties.
+ * A county's count total is also hidden when `countyHidden` says the statewide view would give it away. */
 export function aggregateTotals(rows: AggregateRow[], county: string): AggregateTotals {
   const mine = county === ALL ? rows : rows.filter((r) => r.county_fips === county);
   const lines = AGGREGATE_METRICS.flatMap((m): AggregateLine[] => {
@@ -20,7 +25,9 @@ export function aggregateTotals(rows: AggregateRow[], county: string): Aggregate
     if (!rs.length) return [];
     const total = rs.reduce((sum, r) => sum + Number(r.value ?? 0), 0);
     const cell = m.kind === 'count' ? suppressCount(total) : { value: total, suppressed: false };
-    return [{ code: m.code, label: m.label, entries: rs.length, shown: cell.suppressed ? null : formatValue(m.code, cell.value), suppressed: cell.suppressed }];
+    const complementary = m.kind === 'count' && county !== ALL && !cell.suppressed && countyHidden(byCounty(rows.filter((r) => r.metric_code === m.code)), county, ['value']);
+    const hidden = cell.suppressed || complementary;
+    return [{ code: m.code, label: m.label, entries: rs.length, shown: hidden ? null : formatValue(m.code, cell.value), suppressed: hidden, complementary }];
   });
   const newest = mine.map((r) => r.created_at).sort().at(-1);
   return { lines, entries: lines.reduce((n, l) => n + l.entries, 0), asOf: newest ? NeedMapQuery.monthYear(newest) : NOT_AVAILABLE };

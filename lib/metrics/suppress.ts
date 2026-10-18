@@ -35,3 +35,14 @@ export function suppressTable<T extends Row>(rows: T[], { countKeys, rateKeys = 
   const shownTotal = total == null ? null : Object.fromEntries(Object.entries(total).map(([k, v]) => [k, !totalShown && [...countKeys, ...rateKeys].includes(k) ? null : v]));
   return { rows: out, total: shownTotal, totalShown, includesHiddenBands: out.some((r) => r.suppressed) };
 }
+
+/**
+ * F-306 across outputs (QA audit 2026-10-18): a county-scoped output (county packet, county dashboard filter) and the statewide output of the same
+ * metric can be subtracted. True when `county`'s counts must be hidden: `suppressTable` over one row per county (rows with no county are a row of
+ * their own) with the statewide total shown, so the county is hidden when it is under 11 or is the complementary cell, and the statewide total minus
+ * every other county's output never isolates one hidden county.
+ */
+export function countyHidden<T extends Row & { county: string | null }>(rows: T[], county: string, countKeys: string[]): boolean {
+  const total = Object.fromEntries(countKeys.map((k) => [k, rows.reduce((s, r) => s + Number(r[k] ?? 0), 0)]));
+  return suppressTable(rows, { countKeys, total }).rows.some((r) => r.county === county && r.suppressed);
+}

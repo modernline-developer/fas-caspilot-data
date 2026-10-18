@@ -8,6 +8,7 @@ import { MetricsQuery } from '../dashboard/metrics-query';
 import { MethodologyQuery } from '../methodology/query';
 import { NeedMapQuery } from '../need-map/query';
 import { COUNTIES } from '../synthetic/generate';
+import { CrossScope, guardCountyM4 } from './cross-scope';
 import { buildPacket, countyName, type Packet, type PacketGrant, type PacketScope, type PacketVariant } from './model';
 
 /** `exportType` names the `export_job.type` a file export writes (`packet-docx`, `packet-csv`); a page render keeps the default. */
@@ -24,12 +25,14 @@ export function parsePacketParams(params: Record<string, string | string[] | und
 export const PacketQuery = {
   async load(client: SupabaseClient, variant: PacketVariant, scope: PacketScope, now: Date, actor: Actor | null = null, env = process.env.NEXT_PUBLIC_ENV): Promise<Packet> {
     const f = { ...boardFilters(now), county: variant === 'grant' && scope.county ? scope.county : ALL };
-    const [metrics, need, method, cases, aggRows, grant] = await Promise.all([
+    const [loaded, need, method, cases, aggRows, grant, statewide] = await Promise.all([
       MetricsQuery.load(client, f), NeedMapQuery.load(client).catch(warn('need map')), MethodologyQuery.load(client, env).catch(warn('methodology')),
       client.from('case').select('county_fips').then((r) => (r.error ? warn('service counties')(new Error(r.error.message)) : (r.data as { county_fips: string | null }[])), warn('service counties')),
       AggregatesQuery.load(client, f.period).catch(warn('aggregate totals')), // F-303c: RLS limits these to admin and staff; a board reader gets none
       variant === 'grant' && scope.opportunity ? PacketQuery.grant(client, scope.opportunity).catch(warn('opportunity')) : null,
+      f.county === ALL ? null : CrossScope.load(client, f.period).catch(warn('statewide episodes')), // F-306 across exports
     ]);
+    const metrics = f.county === ALL ? loaded : guardCountyM4(loaded, statewide, f.county, f.period);
     const fips = [...new Set((cases ?? []).map((c) => c.county_fips).filter((x): x is string => !!x))];
     const serviceCounties = COUNTIES.filter((c) => fips.includes(c.fips)).map((c) => c.name);
     const kept = { ...(f.county === ALL ? {} : { county: scope.county }), ...(grant ? { opportunity: scope.opportunity } : {}) };
