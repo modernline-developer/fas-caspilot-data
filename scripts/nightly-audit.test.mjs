@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { spawnSync } from 'child_process';
 import {
   worst,
@@ -27,7 +27,7 @@ import {
   checkData, evalGrants, evalRls, checkGrantsAndRls, checkMainCi, checkDeploys,
   classifyProbe, unmatchedAlertIssues, checkIngestAlerts, N8N_MARKER, checkSuppression, evalSuppression,
   evalAgentsCommands, findingKey, plannedIssues, canClear, syncAuditIssues, evalRuntime, RUNTIME_LIMIT_MS, evalCost, checkCost,
-  readOpenRouterSpend, readCursorSpend, CURSOR_MAX_PAGES, checkCostCaps, checkAdvisors, evalAdvisors, FAS_DEV_REF, testEnv,
+  readOpenRouterSpend, readCursorSpend, CURSOR_MAX_PAGES, checkCostCaps, checkAdvisors, evalAdvisors, FAS_DEV_REF, testEnv, API_KEYS, SERVICE_CREDENTIALS,
 } from './nightly-audit.mjs';
 import { readFileSync } from 'fs';
 // Every main() call stubs the suppression suite, so a test run with Supabase env set (the audit job) never builds packets against a database.
@@ -43,6 +43,13 @@ describe('worst', () => {
   });
 });
 describe('generateReport', () => {
+  it('prints no heading for an empty list (no bare "Not Yet Implemented:" or "Findings:")', () => {
+    const md = generateReport({date: '2026-10-19', overall: 'GREEN', checks: {buildHealth: {status: 'GREEN', impl: ['Lint'], todo: [], findings: [], details: ['lint passed']}}});
+    expect(md).not.toContain('Not Yet Implemented');
+    expect(md).not.toContain('**Findings:**');
+    expect(md).toContain('**Implemented:** Lint');
+    expect(md).toContain('**Details:** \n- lint passed');
+  });
   it('includes template lines', () => {
     const md = generateReport({date: '2026-10-08', overall: 'GREEN', checks: {}});
     ['Overall:', 'Critical:', 'High:', 'Medium:', 'Ignored:', 'Stale:', 'Data freshness:', 'Spend:', 'Doc-drift PR:'].forEach(k => expect(md).toContain(k));
@@ -606,15 +613,14 @@ describe('checkBuild', () => {
     expect(checkBuild(() => '', () => 0)).toEqual({status: 'GREEN', findings: [], details: ['lint passed', 'typecheck passed', 'test passed'],
       ran: {lint: ok, typecheck: ok, test: ok}});
   });
-  it('runs lint, typecheck and test without the cost or advisor API keys', () => {
-    const saved = {...process.env};
-    Object.assign(process.env, {OPENROUTER_API_KEY: 'k1', CURSOR_ADMIN_API_KEY: 'k2', SUPABASE_ACCESS_TOKEN: 'k3'});
+  it('runs lint, typecheck and test without any of the audit credentials', () => {
+    for (const k of [...API_KEYS, ...SERVICE_CREDENTIALS]) vi.stubEnv(k, 'synthetic');
     const envs = [];
-    try { checkBuild((cmd, opts) => { envs.push(opts.env); return ''; }, () => 0); } finally { process.env = saved; }
+    try { checkBuild((cmd, opts) => { envs.push(opts.env); return ''; }, () => 0); } finally { vi.unstubAllEnvs(); }
     expect(envs).toHaveLength(3);
     for (const e of envs) {
       expect(e).toBeDefined();
-      for (const k of ['OPENROUTER_API_KEY', 'CURSOR_ADMIN_API_KEY', 'SUPABASE_ACCESS_TOKEN']) expect(e).not.toHaveProperty(k);
+      for (const k of [...API_KEYS, ...SERVICE_CREDENTIALS]) expect(e).not.toHaveProperty(k);
     }
   });
   it('records each command duration and outcome for check 6', () => {

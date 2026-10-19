@@ -363,9 +363,11 @@ export function checkDeps({run = runPnpmAudit, parse = parseAudit, ignores, toda
   return r;
 }
 
-/** The audit's own lint/typecheck/test runs never get the cost or advisor API keys, so no unit test can reach those APIs. */
+/** The audit's own lint/typecheck/test runs get none of the audit's credentials, so no unit test can reach a live service (and an
+ * unstubbed check in a test stays SKIPPED and fast instead of calling GitHub, Vercel, Supabase or n8n). */
 export const API_KEYS = ['OPENROUTER_API_KEY', 'CURSOR_ADMIN_API_KEY', 'SUPABASE_ACCESS_TOKEN'];
-export const testEnv = (env = process.env) => Object.fromEntries(Object.entries(env).filter(([k]) => !API_KEYS.includes(k)));
+export const SERVICE_CREDENTIALS = ['SUPABASE_SERVICE_ROLE_KEY', 'GITHUB_TOKEN', 'VERCEL_TOKEN', 'INGEST_ALERT_WEBHOOK_URL', 'AUDIT_FILE_ISSUES'];
+export const testEnv = (env = process.env) => Object.fromEntries(Object.entries(env).filter(([k]) => !API_KEYS.includes(k) && !SERVICE_CREDENTIALS.includes(k)));
 export function checkBuild(run = execSync, clock = Date.now) {
   const r = {status: 'GREEN', findings: [], details: [], ran: {}};
   [['lint', 'pnpm lint'], ['typecheck', 'pnpm typecheck'], ['test', 'pnpm test']].forEach(([n, cmd]) => {
@@ -893,7 +895,7 @@ export function generateReport(res) {
   Object.entries(res.checks || {}).forEach(([n, c]) => {
     md += `### ${n}\n**Status:** ${c.status}\n\n`;
     ['reason', 'impl', 'todo', 'findings', 'details'].forEach(k => {
-      if (c[k]?.length || c[k]) {
+      if (Array.isArray(c[k]) ? c[k].length : c[k]) { // an empty list prints no heading
         md += `**${k === 'impl' ? 'Implemented' : k === 'todo' ? 'Not Yet Implemented' : k.charAt(0).toUpperCase() + k.slice(1)}:** `;
         md += k === 'findings' || k === 'details' ? '\n' + c[k].map(x => `- ${x}`).join('\n') + '\n\n' : k === 'reason' ? c[k] + '\n\n' : c[k].join(', ') + '\n\n';
       }
