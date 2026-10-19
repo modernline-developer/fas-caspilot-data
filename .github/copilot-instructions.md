@@ -74,6 +74,7 @@ See `docs/DESIGN_WORKFLOW.md` for the full design-review checklist.
 ## Checks before you finish
 Run `pnpm install --frozen-lockfile && pnpm lint && pnpm typecheck && pnpm test`.
 `pnpm test:db` and `pnpm test:e2e` need local Supabase; CI runs them.
+Copilot does not use `SUPABASE_ACCESS_TOKEN` or the Supabase CLI against hosted projects (see "Supabase CLI against fas-dev" in `AGENTS.md`).
 
 ## Gates
 - Use `.github/pull_request_template.md`.
