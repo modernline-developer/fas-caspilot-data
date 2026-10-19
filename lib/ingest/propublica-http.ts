@@ -13,6 +13,8 @@ export const UTAH_FUNDERS: Record<string, string> = {
   '87-6116540': 'Ruth Eleanor and John Ernest Bamberger Memorial Foundation', '94-2759395': 'Willard L. Eccles Charitable Foundation', '84-1378232': 'B.W. Bastian Foundation',
   '74-2425567': 'Robert Harold Burton Foundation', '13-3420599': 'Simmons Family Foundation', '87-6119190': 'Steiner Foundation', '87-6116380': 'Annie Taylor Dee Foundation',
   '87-0480108': 'Ashton Family Foundation', '84-1393308': 'Daniels Fund',
+  // Added by George in chat, 2026-10-18; both 990-PF filers, EINs checked on ProPublica that day. Michael files via its trustee in St Paul MN; Kahlert is a Maryland foundation with a Utah office.
+  '87-6122556': 'Herbert I. and Elsa B. Michael Foundation', '52-1798711': 'Kahlert Foundation',
 };
 export const FUNDER_WATCHLIST = Object.keys(UTAH_FUNDERS);
 export type ProPublicaRunOpts = { env?: Record<string, string | undefined>; now?: Date; httpFetch?: typeof fetch; client?: SupabaseClient; funders?: string[]; limiter?: RateLimiter;

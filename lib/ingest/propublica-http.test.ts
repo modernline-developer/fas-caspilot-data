@@ -21,10 +21,11 @@ afterEach(() => vi.restoreAllMocks()); describe('ProPublicaHttp', () => {
     expect([res.map((r) => r.status), run.mock.calls.length, run.mock.calls[0][0].funders, await res[3].json()]).toEqual([[401, 401, 400, 200], 1, ['Example Family Foundation'], { ok: true, ingestRunId: 'r', rowsLoaded: 3, funders: 2, notFound: ['Nobody'] }]);
   });
   it('the watchlist is the Utah funders by valid, unique EIN', () => {
-    expect(FUNDER_WATCHLIST.length).toBe(19);
+    expect(FUNDER_WATCHLIST.length).toBe(21);
     expect(FUNDER_WATCHLIST.every((e) => /^\d{2}-\d{7}$/.test(e))).toBe(true);
     expect(new Set(FUNDER_WATCHLIST.map((e) => e.replace('-', ''))).size).toBe(FUNDER_WATCHLIST.length);
     expect(UTAH_FUNDERS['45-3240491']).toBe('Sorenson Legacy Foundation');
+    expect([UTAH_FUNDERS['87-6122556'], UTAH_FUNDERS['52-1798711']]).toEqual(['Herbert I. and Elsa B. Michael Foundation', 'Kahlert Foundation']);
   });
   it('merges the watchlist with foundation_manual/foundation_csv funders, dedupes case-insensitively, looks each up through the 30/min limiter and loads irs_990pf rows once per EIN', async () => {
     const client = stubClient(['Example Family Foundation', ' example family foundation ', 'Sample Community Trust', 'Hand Entered Trust', null]);
