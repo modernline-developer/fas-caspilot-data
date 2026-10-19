@@ -14,6 +14,7 @@ on:
       - 'scripts/audit-staleness.test.mjs'
       - 'package.json'
       - 'harness/audit-ignores.json'
+      - 'harness/advisor-allowlist.json'
 
 permissions:
   contents: read
@@ -64,6 +65,10 @@ jobs:
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
           VERCEL_TEAM_ID: ${{ secrets.VERCEL_TEAM_ID }}
           INGEST_ALERT_WEBHOOK_URL: https://n8n.casepilot.io/webhook/ingest-failure-alert
+          # F-601b: D-009 dollar caps and fas-dev advisors. A missing secret is an empty string, and that reader prints SKIPPED naming it.
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          CURSOR_ADMIN_API_KEY: ${{ secrets.CURSOR_ADMIN_API_KEY }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           DATE=$(date -u +%Y-%m-%d)
           echo "audit_date=$DATE" >> $GITHUB_OUTPUT

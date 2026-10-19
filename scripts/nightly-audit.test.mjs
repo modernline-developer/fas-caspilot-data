@@ -27,7 +27,9 @@ import {
   checkData, evalGrants, evalRls, checkGrantsAndRls, checkMainCi, checkDeploys,
   classifyProbe, unmatchedAlertIssues, checkIngestAlerts, N8N_MARKER, checkSuppression, evalSuppression,
   evalAgentsCommands, findingKey, plannedIssues, canClear, syncAuditIssues, evalRuntime, RUNTIME_LIMIT_MS, evalCost, checkCost,
+  readOpenRouterSpend, readCursorSpend, checkCostCaps, checkAdvisors, evalAdvisors, FAS_DEV_REF, testEnv,
 } from './nightly-audit.mjs';
+import { readFileSync } from 'fs';
 // Every main() call stubs the suppression suite, so a test run with Supabase env set (the audit job) never builds packets against a database.
 const SUP_OK = async () => ({status: 'GREEN', findings: [], details: []});
 const GHSA_IG = {id: 'GHSA-vfj7-8cjw-p6xm', package: 'braces', reason: 'CVE-2026-93687; dev-only lint toolchain transitive dep, no patched release', reviewer: 'QA bot', expires: '2026-11-08', severity: 'high'};
@@ -649,9 +651,9 @@ describe('F-601 check 4: suppression suite over the evidence packets', () => {
     const ok = () => ({status: 'GREEN', findings: [], details: [], ignored: [], stale: []});
     let res;
     const run = (suppression) => main({secretScan: ok, build: ok, deps: ok, harness: ok, data: async () => ({freshness: ok(), sanity: ok()}), mainCi: async () => ok(),
-      deploys: async () => ok(), alerts: async () => ok(), grantsRls: async () => ({grants: ok(), rls: ok()}), log: () => {}, suppression, emit: (r) => { res = r; return {path: 'x', exitCode: 0}; }});
+      deploys: async () => ok(), alerts: async () => ok(), grantsRls: async () => ({grants: ok(), rls: ok()}), log: () => {}, suppression, advisors: async () => ok(), emit: (r) => { res = r; return {path: 'x', exitCode: 0}; }});
     await run(async () => evalSuppression({checked: ['a'], findings: [finding('small-cell')]}));
-    expect([res.overall, res.checks.privacy.status, res.checks.privacy.impl]).toEqual(['RED', 'RED', ['Secret scan', 'RLS + view security_invoker guard', 'Suppression suite: no cell < 11 in board/export packets']]);
+    expect([res.overall, res.checks.privacy.status, res.checks.privacy.impl]).toEqual(['RED', 'RED', ['Secret scan', 'RLS + view security_invoker guard', 'Suppression suite: no cell < 11 in board/export packets', 'Supabase advisors (fas-dev)']]);
     expect(res.checks.privacy.todo).toEqual([]);
     await run(async () => ({status: 'SKIPPED', reason: 'needs env', findings: [], details: []}));
     expect([res.overall, res.checks.privacy.todo]).toEqual(['GREEN', ['Suppression suite (needs Supabase secrets)']]);
@@ -688,7 +690,7 @@ describe('F-601 check 7: cost from the llm_quota usage log (synthetic rows)', ()
       row('2026-10-19T11:59:00+00:00', 3, 'minute')], NOW);
     expect(r.status).toBe('GREEN');
     expect(r.details[0]).toBe('openrouter: 3/45 LLM requests today, 13 month-to-date (llm_quota)');
-    expect(r.details.join('\n')).toMatch(/SKIPPED, needs OPENROUTER_API_KEY[\s\S]*SKIPPED, needs CURSOR_ADMIN_API_KEY[\s\S]*SKIPPED, needs SUPABASE_ACCESS_TOKEN/);
+    expect(r.details).toHaveLength(1);
   });
   it('RED (High) at 80% of the cap', () => {
     expect(evalCost([row('2026-10-19T00:00:00+00:00', 35)], NOW).status).toBe('GREEN');
@@ -826,5 +828,121 @@ describe('F-601 output: one GitHub issue per Medium+ finding (mocked GitHub, no 
       log: (l) => logs.push(l), suppression: SUP_OK, issues: (r, md) => syncAuditIssues(r, md, ENV, async () => ({ok: false, status: 403}))});
     expect(code).toBe(1);
     expect(logs.at(-1)).toBe('::warning::Audit issues: could not sync (GET issues: HTTP 403)');
+  });
+});
+
+describe('F-601b check 7: D-009 dollar caps (mocked fetch, no network)', () => {
+  const json = (body, status = 200) => async () => ({ok: status < 400, status, json: async () => body});
+  const rec = (body) => { const calls = []; const f = async (url, init) => { calls.push({url, init}); return {ok: true, status: 200, json: async () => body(init)}; }; f.calls = calls; return f; };
+  it('unset keys: no request, SKIPPED naming the env var (Supabase plan always SKIPPED: no public endpoint)', async () => {
+    const f = async () => { throw new Error('must not fetch'); };
+    expect((await readOpenRouterSpend({}, f)).details).toEqual(['LLM spend vs $25/mo: SKIPPED, needs OPENROUTER_API_KEY']);
+    expect((await readCursorSpend({CURSOR_ADMIN_API_KEY: ''}, f)).details).toEqual(['Cursor usage vs $60 plan: SKIPPED, needs CURSOR_ADMIN_API_KEY']);
+    const c = await checkCostCaps({}, f);
+    expect(c.status).toBe('SKIPPED');
+    expect(c.details[2]).toBe('Supabase plan usage vs $60/mo: SKIPPED, the Management API has no public usage or invoice endpoint');
+    expect(c.todo).toHaveLength(2);
+    expect(canClear(c)).toBe(false);
+  });
+  it('OpenRouter: reads data.usage_monthly with the bearer key; RED at 80% of $25', async () => {
+    const f = rec(() => ({data: {label: 'x', usage: 99, usage_monthly: 19.99}}));
+    const g = await readOpenRouterSpend({OPENROUTER_API_KEY: 'k1'}, f);
+    expect(f.calls[0].url).toBe('https://openrouter.ai/api/v1/key');
+    expect(f.calls[0].init.headers.authorization).toBe('Bearer k1');
+    expect(g.status).toBe('GREEN');
+    expect(g.details[0]).toBe('LLM spend vs $25/mo: $19.99 of $25.00 (80%, OpenRouter /api/v1/key usage_monthly, this UTC month)');
+    const r = await readOpenRouterSpend({OPENROUTER_API_KEY: 'k1'}, json({data: {usage_monthly: 20}}));
+    expect(r.status).toBe('RED');
+    expect(r.findings[0]).toMatch(/\$20\.00 of \$25\.00 .*at or over 80% of the D-009 cap$/);
+  });
+  it('Cursor: sums overallSpendCents across pages with Basic auth; RED at 80% of $60 and on any on-demand spend', async () => {
+    const pages = {1: {teamMemberSpend: [{spendCents: 0, overallSpendCents: 2000}], totalPages: 2}, 2: {teamMemberSpend: [{spendCents: 0, overallSpendCents: 2700}], totalPages: 2}};
+    const f = rec((init) => pages[JSON.parse(init.body).page]);
+    const g = await readCursorSpend({CURSOR_ADMIN_API_KEY: 'ck'}, f);
+    expect(f.calls.map(c => c.url)).toEqual(['https://api.cursor.com/teams/spend', 'https://api.cursor.com/teams/spend']);
+    expect(f.calls[0].init.method).toBe('POST');
+    expect(f.calls[0].init.headers.authorization).toBe(`Basic ${Buffer.from('ck:').toString('base64')}`);
+    expect(g.status).toBe('GREEN');
+    expect(g.details[0]).toMatch(/^Cursor usage vs \$60 plan: \$47\.00 of \$60\.00 \(78%/);
+    pages[2].teamMemberSpend[0].overallSpendCents = 2800;
+    expect((await readCursorSpend({CURSOR_ADMIN_API_KEY: 'ck'}, f)).status).toBe('RED');
+    pages[2].teamMemberSpend[0] = {spendCents: 150, overallSpendCents: 150};
+    const od = await readCursorSpend({CURSOR_ADMIN_API_KEY: 'ck'}, f);
+    expect(od.status).toBe('RED');
+    expect(od.findings).toEqual(['Cursor on-demand spend $1.50 this cycle; D-009 allows $0 on-demand']);
+  });
+  it('API error or bad shape: YELLOW "could not query", never the key, and the check cannot close issues', async () => {
+    const e = await readOpenRouterSpend({OPENROUTER_API_KEY: 'secret-k'}, json({}, 401));
+    expect(e).toEqual({status: 'YELLOW', findings: ['LLM spend vs $25/mo: could not query (HTTP 401)'], details: []});
+    expect((await readCursorSpend({CURSOR_ADMIN_API_KEY: 'ck'}, json({nope: 1}))).findings).toEqual(['Cursor usage vs $60 plan: could not query (response has no teamMemberSpend)']);
+    const c = await checkCostCaps({OPENROUTER_API_KEY: 'secret-k', CURSOR_ADMIN_API_KEY: 'ck'}, async () => { throw new Error('ECONNRESET'); });
+    expect(c.status).toBe('YELLOW');
+    expect(JSON.stringify(c)).not.toContain('secret-k');
+    expect(canClear(c)).toBe(false);
+  });
+  it('the audit\'s own test run never receives the API keys', () => {
+    expect(testEnv({PATH: '/bin', OPENROUTER_API_KEY: 'a', CURSOR_ADMIN_API_KEY: 'b', SUPABASE_ACCESS_TOKEN: 'c'})).toEqual({PATH: '/bin'});
+  });
+});
+
+describe('F-601b check 4: Supabase advisors, fas-dev only (mocked fetch, no network)', () => {
+  const TODAY = '2026-10-19';
+  const allow = JSON.parse(readFileSync('harness/advisor-allowlist.json', 'utf-8'));
+  const sd = (name) => ({name: 'authenticated_security_definer_function_executable', title: 'Signed-In Users Can Execute SECURITY DEFINER Function', level: 'WARN', metadata: {name, schema: 'public'}});
+  const leaked = {name: 'auth_leaked_password_protection', title: 'Leaked Password Protection Disabled', level: 'WARN', metadata: {type: 'auth', entity: 'Auth'}};
+  const api = (sec, perf = [], status = 200) => {
+    const calls = [];
+    const f = async (url, init) => { calls.push({url, init}); return {ok: status < 400, status, json: async () => ({lints: url.endsWith('/security') ? sec : perf})}; };
+    f.calls = calls;
+    return f;
+  };
+  it('refuses any project ref but fas-dev before any request (prod jhgkqedyflfranngnodr included)', async () => {
+    const f = api([]);
+    for (const ref of ['jhgkqedyflfranngnodr', 'dhlvtisumrvhnqbeidlt']) {
+      const r = await checkAdvisors({SUPABASE_ACCESS_TOKEN: 't'}, f, {ref});
+      expect(r.status).toBe('YELLOW');
+      expect(r.findings[0]).toContain(`refused project ref ${ref}`);
+      expect(canClear(r)).toBe(false);
+    }
+    expect((await checkAdvisors({SUPABASE_ACCESS_TOKEN: 't', SUPABASE_PROJECT_REF: 'jhgkqedyflfranngnodr'}, f)).findings[0]).toContain('refused');
+    expect(f.calls).toHaveLength(0);
+  });
+  it('SKIPPED without SUPABASE_ACCESS_TOKEN; with it reads both advisor sets for fas-dev with the bearer token', async () => {
+    expect(await checkAdvisors({}, api([]))).toMatchObject({status: 'SKIPPED', reason: 'needs SUPABASE_ACCESS_TOKEN'});
+    const f = api([sd('intake_rollback'), sd('org_settings_save'), leaked, {...leaked, name: 'x_info', level: 'INFO'}]);
+    const r = await checkAdvisors({SUPABASE_ACCESS_TOKEN: 'tok'}, f, {allow, today: TODAY});
+    expect(f.calls.map(c => c.url)).toEqual([`https://api.supabase.com/v1/projects/${FAS_DEV_REF}/advisors/security`, `https://api.supabase.com/v1/projects/${FAS_DEV_REF}/advisors/performance`]);
+    expect(f.calls[0].init.headers.authorization).toBe('Bearer tok');
+    expect(r.status).toBe('GREEN');
+    expect(r.details).toContain('security advisors: 3 WARN/ERROR lint(s)');
+  });
+  it('unlisted WARN is YELLOW, unlisted security ERROR is RED, grouped MCP form is read, expired or invalid entries are findings', () => {
+    const w = evalAdvisors({security: [sd('other_fn')]}, allow, TODAY);
+    expect(w).toMatchObject({status: 'YELLOW', findings: ['advisor security WARN authenticated_security_definer_function_executable on other_fn: Signed-In Users Can Execute SECURITY DEFINER Function']});
+    expect(evalAdvisors({security: [{name: 'rls_disabled_in_public', title: 'RLS Disabled', level: 'ERROR', metadata: {name: 't1'}}]}, allow, TODAY).status).toBe('RED');
+    expect(evalAdvisors({performance: [{name: 'unindexed_foreign_keys', title: 'FK', level: 'ERROR', metadata: {name: 't1'}}]}, allow, TODAY).status).toBe('YELLOW');
+    const grouped = {name: sd('').name, title: 't', level: 'WARN', findings: [{metadata: {name: 'intake_rollback'}}, {metadata: {name: 'new_fn'}}]};
+    expect(evalAdvisors({security: [grouped]}, allow, TODAY).findings).toEqual(['advisor security WARN authenticated_security_definer_function_executable on new_fn: t']);
+    const exp = evalAdvisors({security: [leaked]}, allow, '2027-01-01');
+    expect(exp.status).toBe('YELLOW');
+    expect(exp.findings[0]).toMatch(/auth_leaked_password_protection on Auth: allowlist entry expired 2026-12-31/);
+    expect(evalAdvisors({security: [leaked]}, [{lint: leaked.name, name: 'Auth'}], TODAY).findings[0]).toMatch(/allowlist entry 1 invalid/);
+  });
+  it('API error: YELLOW "could not query", never closes issues', async () => {
+    const r = await checkAdvisors({SUPABASE_ACCESS_TOKEN: 'tok'}, api([], [], 403), {allow, today: TODAY});
+    expect(r).toEqual({status: 'YELLOW', findings: ['advisors: could not query (HTTP 403)'], details: []});
+    expect(canClear(r)).toBe(false);
+  });
+  it('main folds advisors into privacy and the dollar caps into costCaps and the Spend line', async () => {
+    const ok = () => ({status: 'GREEN', findings: [], details: [], ignored: [], stale: []});
+    let res;
+    await main({secretScan: ok, build: ok, deps: ok, harness: ok, data: async () => ({freshness: ok(), sanity: ok()}), mainCi: async () => ok(), deploys: async () => ok(),
+      alerts: async () => ok(), grantsRls: async () => ({grants: ok(), rls: ok()}), suppression: async () => ok(), cost: async () => ok(), log: () => {},
+      advisors: async () => ({status: 'YELLOW', findings: ['advisor security WARN x on y: t'], details: []}),
+      costCaps: async () => ({status: 'GREEN', todo: [], findings: [], details: ['LLM spend vs $25/mo: $1.00 of $25.00']}),
+      emit: (r) => { res = r; return {path: 'x', md: '', exitCode: 0}; }});
+    expect(res.checks.privacy.findings).toContain('advisor security WARN x on y: t');
+    expect(res.checks.privacy.impl).toContain('Supabase advisors (fas-dev)');
+    expect(generateReport(res)).toContain('Spend: LLM spend vs $25/mo: $1.00 of $25.00');
   });
 });
