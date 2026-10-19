@@ -27,7 +27,7 @@ import {
   checkData, evalGrants, evalRls, checkGrantsAndRls, checkMainCi, checkDeploys,
   classifyProbe, unmatchedAlertIssues, checkIngestAlerts, N8N_MARKER, checkSuppression, evalSuppression,
   evalAgentsCommands, findingKey, plannedIssues, canClear, syncAuditIssues, evalRuntime, RUNTIME_LIMIT_MS, evalCost, checkCost,
-  readOpenRouterSpend, readCursorSpend, checkCostCaps, checkAdvisors, evalAdvisors, FAS_DEV_REF, testEnv,
+  readOpenRouterSpend, readCursorSpend, CURSOR_MAX_PAGES, checkCostCaps, checkAdvisors, evalAdvisors, FAS_DEV_REF, testEnv,
 } from './nightly-audit.mjs';
 import { readFileSync } from 'fs';
 // Every main() call stubs the suppression suite, so a test run with Supabase env set (the audit job) never builds packets against a database.
@@ -606,6 +606,17 @@ describe('checkBuild', () => {
     expect(checkBuild(() => '', () => 0)).toEqual({status: 'GREEN', findings: [], details: ['lint passed', 'typecheck passed', 'test passed'],
       ran: {lint: ok, typecheck: ok, test: ok}});
   });
+  it('runs lint, typecheck and test without the cost or advisor API keys', () => {
+    const saved = {...process.env};
+    Object.assign(process.env, {OPENROUTER_API_KEY: 'k1', CURSOR_ADMIN_API_KEY: 'k2', SUPABASE_ACCESS_TOKEN: 'k3'});
+    const envs = [];
+    try { checkBuild((cmd, opts) => { envs.push(opts.env); return ''; }, () => 0); } finally { process.env = saved; }
+    expect(envs).toHaveLength(3);
+    for (const e of envs) {
+      expect(e).toBeDefined();
+      for (const k of ['OPENROUTER_API_KEY', 'CURSOR_ADMIN_API_KEY', 'SUPABASE_ACCESS_TOKEN']) expect(e).not.toHaveProperty(k);
+    }
+  });
   it('records each command duration and outcome for check 6', () => {
     let t = 0;
     const r = checkBuild((cmd) => { t += 5000; if (cmd === 'pnpm lint') throw Object.assign(new Error('x'), {stdout: '', stderr: ''}); return ''; }, () => t);
@@ -854,6 +865,13 @@ describe('F-601b check 7: D-009 dollar caps (mocked fetch, no network)', () => {
     const r = await readOpenRouterSpend({OPENROUTER_API_KEY: 'k1'}, json({data: {usage_monthly: 20}}));
     expect(r.status).toBe('RED');
     expect(r.findings[0]).toMatch(/\$20\.00 of \$25\.00 .*at or over 80% of the D-009 cap$/);
+  });
+  it('Cursor: stops at CURSOR_MAX_PAGES and says the total is a lower bound', async () => {
+    const f = rec(() => ({teamMemberSpend: [{spendCents: 0, overallSpendCents: 1}], totalPages: CURSOR_MAX_PAGES + 5}));
+    const r = await readCursorSpend({CURSOR_ADMIN_API_KEY: 'ck'}, f);
+    expect(f.calls).toHaveLength(CURSOR_MAX_PAGES);
+    expect(r.status).toBe('YELLOW');
+    expect(r.findings).toEqual([`Cursor spend read ${CURSOR_MAX_PAGES} of ${CURSOR_MAX_PAGES + 5} pages; the total is a lower bound`]);
   });
   it('Cursor: sums overallSpendCents across pages with Basic auth; RED at 80% of $60 and on any on-demand spend', async () => {
     const pages = {1: {teamMemberSpend: [{spendCents: 0, overallSpendCents: 2000}], totalPages: 2}, 2: {teamMemberSpend: [{spendCents: 0, overallSpendCents: 2700}], totalPages: 2}};

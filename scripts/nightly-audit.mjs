@@ -697,13 +697,14 @@ export async function readOpenRouterSpend(env = process.env, httpFetch = fetch) 
 /** Cursor Admin API POST https://api.cursor.com/teams/spend, Basic auth `key:` (docs: cursor.com/docs/account/teams/admin-api). Per member,
  * `overallSpendCents` is the billing cycle's total incl. included usage and `spendCents` the on-demand part. This is all team usage, not
  * Cloud Agents alone (that split needs /teams/filtered-usage-events with hostingType=CLOUD, not read here). D-009 allows $0 on-demand. */
+export const CURSOR_MAX_PAGES = 20;
 export async function readCursorSpend(env = process.env, httpFetch = fetch) {
   const label = `Cursor usage vs $${CAPS_USD.cursor} plan`;
   if (!env.CURSOR_ADMIN_API_KEY) return skipPart(label, 'needs CURSOR_ADMIN_API_KEY');
   try {
     const auth = `Basic ${Buffer.from(`${env.CURSOR_ADMIN_API_KEY}:`).toString('base64')}`;
-    let overall = 0, onDemand = 0;
-    for (let page = 1, pages = 1; page <= pages && page <= 20; page++) {
+    let overall = 0, onDemand = 0, pages = 1;
+    for (let page = 1; page <= pages && page <= CURSOR_MAX_PAGES; page++) {
       const j = await getJson(httpFetch, 'https://api.cursor.com/teams/spend', {method: 'POST',
         headers: {authorization: auth, 'content-type': 'application/json'}, body: JSON.stringify({page, pageSize: 100})});
       if (!Array.isArray(j?.teamMemberSpend)) throw new Error('response has no teamMemberSpend');
@@ -712,6 +713,7 @@ export async function readCursorSpend(env = process.env, httpFetch = fetch) {
     }
     const r = capPart(label, overall / 100, CAPS_USD.cursor, 'Cursor /teams/spend overallSpendCents, this billing cycle, all team usage');
     if (onDemand > 0) { r.status = 'RED'; r.findings.push(`Cursor on-demand spend ${usd(onDemand / 100)} this cycle; D-009 allows $0 on-demand`); }
+    if (pages > CURSOR_MAX_PAGES) { r.status = worst(r.status, 'YELLOW'); r.findings.push(`Cursor spend read ${CURSOR_MAX_PAGES} of ${pages} pages; the total is a lower bound`); }
     return r;
   } catch (e) { return errPart(label, e); }
 }
