@@ -2,7 +2,7 @@
 Closes the "Left" item of `2026-10-18T0050Z-claude-f306-complement.md`: `m4_completion_by_income_band_shared` was all-time with no complement rule.
 
 Did:
-- **Migration** `supabase/migrations/20261018060000_f306_m4_shared_window_complement.sql` (forward-only, `CREATE OR REPLACE VIEW`):
+- **Migration** `supabase/migrations/20261019204500_f306_m4_shared_window_complement.sql` (forward-only, `CREATE OR REPLACE VIEW`):
   - New trailing column `period` (`2026-Q3`): the window end, in the same string the dashboard filters carry. The window is that quarter and the three before it (`M4_QUARTERS = 4`), bucketed by the quarter of `anchor_date` as `quarterOf()` does. Callers select a window with `.eq('period', '2026-Q3')`. A period appears when its window has rows; episodes with no `anchor_date` count in no window.
   - Why a column, not a function: no other shared view takes a parameter, every app caller selects by period string, and a view keeps the existing grants and `security_invoker` RLS.
   - Complement rule: `closed − completed` of 1–10 hides both counts and the rate; the same test on the window total decides whether the total counts as shown.
