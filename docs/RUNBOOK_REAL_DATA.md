@@ -1,6 +1,6 @@
 # Runbook: loading FAS's real data into production (F-604)
 
-**Status: not yet executed. Dry run scripted and passing (section 6, 2026-10-17). Real FAS data is gated on George (`human_gate: george-before-deploy`, Phase 6 legal gate in `docs/PRIVACY_AND_COMPLIANCE.md`).** Until every box in section 1 is ticked by George, the only data anywhere is synthetic or public, and production (`fas-caspilot-data.vercel.app`) keeps pointing at the synthetic `fas-dev` Supabase project (D-023).
+**Status: not yet executed. Dry run scripted and passing (section 6, 2026-10-17). D-045 (2026-10-19): George chose to start with aggregate totals only (section 5a); the production project `fas-prod` (ref `jhgkqedyflfranngnodr`) exists with the empty schema and no data. Client-level rows stay gated on George (`human_gate: george-before-deploy`, Phase 6 legal gate in `docs/PRIVACY_AND_COMPLIANCE.md`).** Until production's Vercel variables point at `fas-prod` (section 3 step 5), `fas-caspilot-data.vercel.app` keeps pointing at the synthetic `fas-dev` Supabase project (D-023).
 
 This runbook is written so that a person with the Supabase, Vercel and n8n logins can perform the load without an engineer present, and so the dry run in section 6 proves the steps on synthetic data first. Each step says who does it and what evidence to keep.
 
@@ -10,11 +10,14 @@ This runbook is written so that a person with the Supabase, Vercel and n8n login
 |---|---|
 | George | Signs off every gate in section 1; performs or watches the real load (section 5); owns the first sign-in of real users. |
 | Engineer Supervisor / team | Creates the production Supabase project, applies migrations, sets secrets, runs the dry run, and stays on call. Never touches a real FAS file. |
-| Cloud agents (Cursor, Claude, Copilot) | Nothing in production. They never receive production credentials and never see a real file (`AGENTS.md` golden rule 2; `docs/ARCHITECTURE.md` Environments). |
+| Cloud agents (Cursor, Claude, Copilot) | Nothing in production. They never receive production credentials and never see a real file (`AGENTS.md` golden rule 2; `docs/ARCHITECTURE.md` Environments). One recorded exception (D-045): with George's approval an engineering session created `fas-prod` and applied its empty schema before any real data existed. From the first real row on, no agent reads or writes fas-prod. |
 
 The one rule: **a real FAS file is opened only on George's machine or inside the production app, never in a repo checkout, a preview, a ticket, a screenshot or a chat.**
 
 ## 1. Gates that must be closed first (George)
+
+For the aggregate-only start (D-045, section 5a) the gates are: the org on a paid plan, the security review, section 3 done, and the dry run. The legal opinion and BAAs below are required before any client-level row; George decides whether to get a short legal check for totals too (recommended, cheap insurance).
+
 
 - [ ] **Legal opinion in hand** on the HIPAA basis for provider session data and whether Business Associate Agreements are needed with Supabase, Vercel and any LLM provider (`docs/PRIVACY_AND_COMPLIANCE.md`, "Legal gates before real data"). Keep the opinion and any signed BAAs in FAS's own records, not in the repo.
 - [ ] **Plans that offer the needed BAAs are purchased** (Supabase and Vercel both require a paid tier for a BAA). Money decisions go through Chief of staff (D-014). The Supabase org (Casepilot) is on the Free plan as of 2026-10-17.
@@ -43,7 +46,7 @@ Every saved batch writes an `upload_batch` row (counts of rows saved and rejecte
 
 Do this on a branch-free day with the team on call. Nothing here touches real data yet.
 
-1. **Create the production Supabase project** in the FAS organization. Name it so it cannot be confused with `fas-dev`. Record its project ref in `harness/DECISIONS.md` as a new decision superseding D-023. Enable the BAA on the project if the plan offers one.
+1. **Create the production Supabase project** in the FAS organization (done 2026-10-19: `fas-prod`, ref `jhgkqedyflfranngnodr`, D-045; the org must move to Pro before real data). Name it so it cannot be confused with `fas-dev`. Record its project ref in `harness/DECISIONS.md` as a new decision superseding D-023. Enable the BAA on the project if the plan offers one.
 2. **Apply the migrations** from `supabase/migrations/` in order with the Supabase CLI (`supabase db push --linked` against the production ref, or the dashboard's migration runner). Never hand-edit an applied migration; a fix is a new file (golden rule 6). Confirm every table shows RLS enabled and forced.
 3. **Do not run `supabase/seed.sql` and do not run `pnpm seed:synthetic`** against production. Production starts empty except for reference rows that migrations insert: the 29 Utah `geo_county` rows (`20261017180000_f604_geo_county_utah.sql`; before that migration only the seed had them, so a fresh project rejected every county code), `source_registry`, and the approved `need_score_config` and `match_config` versions. Check: `select count(*) from geo_county where state = 'UT'` returns 29.
 4. **Create the FAS org row** with `name = 'Family Advocacy Services'`, `state = 'UT'` and `uei = 'CZ9FYJUKH2S9'`. That UEI is public, and was verified Active on SAM.gov on 2026-10-17, expiring 2027-09-15 (`docs/research/sam_entity.md`). Then **create the real user accounts** through Supabase Auth with `app_metadata.role` set to `admin`, `staff` or `board_viewer` and `app_metadata.org_id` set to the FAS org. No `example.test` accounts in production.
@@ -72,6 +75,14 @@ Evidence to keep: the migration output, a screenshot of the RLS column in the da
 3. Open `/dashboard` and `/board`. Every card shows either a number, "n<11", or "No closed cases this quarter". Counts under 11 are hidden by the database views, not by the page, so a small FAS is expected to see several hidden cells; that is correct behaviour.
 4. Download the board packet as Word from `/board` and read it once as a board member would: no names, no exact dates, no cell under 11. The export route refuses to produce a file that fails those checks (HTTP 422), so a successful download is itself evidence.
 5. Record in the F-604 issue: the batch IDs, rows saved and rejected per entity, who performed the load, and the date. No data values.
+
+## 5a. Aggregate-only load (D-045; George or FAS staff)
+
+1. Sign in to production as an admin or staff account. Confirm the header reads **FAS Evidence** with no "Synthetic data" badge.
+2. Open `/staff/entry` and use the aggregate form, one row per quarter, metric and (optionally) county: period as `2026-Q3`, metric (families served, episodes completed, applications approved, dollars paid to providers), the total, and the Utah county if the total is for one county. Leave the county empty for a statewide total.
+3. Enter totals FAS can source from its own books; the note field (200 characters) says where a number came from, never who it is about.
+4. Open `/dashboard` and `/board`: totals show with the Σ Aggregate label. Count totals under 11 are hidden by the app before display (`aggregateTotals` in `lib/dashboard/aggregates.ts`, F-306), along with any county total that would let someone work out a hidden one, so a small county's totals may read "n<11"; that is correct. Dollar totals are not hidden. Admin and staff still see the raw values they entered in the recent-totals list on `/staff/entry`.
+5. Record in the F-604 issue: who entered the totals, which quarters, and the date. No values.
 
 ## 6. Dry run on synthetic data (team; required before section 5)
 
