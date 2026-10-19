@@ -79,9 +79,17 @@ Commit working code only. If you must stop mid-feature, leave the code compiling
 - Long-running dev server: `start` already runs it in tmux session `web` (`/tmp/web.log`). Do not start a second `pnpm dev`.
 
 ## Supabase projects
-- `fas-dev` (ref `zlizvzpatfyhdydfmxef`) is the only FAS Supabase project. It holds synthetic data only and is used by Vercel previews.
+- `fas-dev` (ref `zlizvzpatfyhdydfmxef`) is the FAS dev project. It holds synthetic data only and is used by Vercel previews.
+- `fas-prod` (ref `jhgkqedyflfranngnodr`) is the FAS production project (D-045). Agents never link, query, push to or change it.
 - The other project in the account, `dhlvtisumrvhnqbeidlt`, is NOT FAS and NOT production. Do not use it.
-- There is no FAS production database yet.
+
+### Supabase CLI against fas-dev
+- `SUPABASE_ACCESS_TOKEN` is set in the Claude Code cloud environment, in Cursor's Secrets tab (Cursor Cloud agents) and as a GitHub Actions secret. With it, agents may use the Supabase CLI and Management API against **fas-dev only**.
+- No CLI on the box? Use `npx -y supabase@2.120.0 <command>` (same pinned version).
+- Always pass the ref: `supabase link --project-ref zlizvzpatfyhdydfmxef`, or `--project-ref zlizvzpatfyhdydfmxef` per command. Never use another ref.
+- The token is account-wide: it can also reach `fas-prod` and `dhlvtisumrvhnqbeidlt`. Using it on either is a golden rule 2 violation.
+- Read freely (`migration list`, `inspect db ...`, advisors, logs). `db push` to fas-dev only after QA PASS on the migration's PR (D-014). Never `db reset --linked`.
+- Never print, echo or commit the token.
 
 ## GitHub Copilot cloud agent
 - Copilot reads this file and `.github/copilot-instructions.md`.
