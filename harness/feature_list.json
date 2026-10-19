@@ -839,8 +839,13 @@
         "CI run of audit script on preview"
       ],
       "human_gate": "none",
-      "status": "failing",
-      "evidence": []
+      "status": "passing",
+      "evidence": [
+        "https://github.com/aimogga/fas-caspilot-data/pull/377#issuecomment-6261554610 (QA PASS part 1; merged as ff7ce76)",
+        "https://github.com/aimogga/fas-caspilot-data/pull/378#issuecomment-6261965821 (QA PASS F-601b at 92c00a2; merged as 8112637; D-046)",
+        "CI audit on #378 head: https://github.com/aimogga/fas-caspilot-data/actions/runs/39213379024/job/117931564938 (preview READY, Overall YELLOW, Duration 53s)",
+        "tests: scripts/nightly-audit.test.mjs; QA re-check at main 8112637: smoke 1228/1228, local pnpm audit:nightly dated report, 39s"
+      ]
     },
     {
       "id": "F-602",
