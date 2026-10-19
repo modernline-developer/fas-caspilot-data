@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { spawnSync } from 'child_process';
 import {
   worst,
@@ -26,7 +26,15 @@ import {
   evalSanity,
   checkData, evalGrants, evalRls, checkGrantsAndRls, checkMainCi, checkDeploys,
   classifyProbe, unmatchedAlertIssues, checkIngestAlerts, N8N_MARKER, checkSuppression, evalSuppression,
+  evalAgentsCommands, findingKey, plannedIssues, canClear, syncAuditIssues, evalRuntime, RUNTIME_LIMIT_MS, evalCost, checkCost,
+  readOpenRouterSpend, readCursorSpend, CURSOR_MAX_PAGES, checkCostCaps, checkAdvisors, evalAdvisors, FAS_DEV_REF, testEnv, API_KEYS, SERVICE_CREDENTIALS,
 } from './nightly-audit.mjs';
+import { readFileSync } from 'fs';
+
+// Unit tests never use real credentials: blank every audit key, so a developer shell with e.g. OPENROUTER_API_KEY exported (as the
+// cloud environment now has) can't turn an unstubbed check into a live call. Same set testEnv() strips inside the audit job.
+beforeEach(() => { for (const k of [...API_KEYS, ...SERVICE_CREDENTIALS]) vi.stubEnv(k, ''); });
+afterEach(() => { vi.unstubAllEnvs(); });
 // Every main() call stubs the suppression suite, so a test run with Supabase env set (the audit job) never builds packets against a database.
 const SUP_OK = async () => ({status: 'GREEN', findings: [], details: []});
 const GHSA_IG = {id: 'GHSA-vfj7-8cjw-p6xm', package: 'braces', reason: 'CVE-2026-93687; dev-only lint toolchain transitive dep, no patched release', reviewer: 'QA bot', expires: '2026-11-08', severity: 'high'};
@@ -40,6 +48,13 @@ describe('worst', () => {
   });
 });
 describe('generateReport', () => {
+  it('prints no heading for an empty list (no bare "Not Yet Implemented:" or "Findings:")', () => {
+    const md = generateReport({date: '2026-10-19', overall: 'GREEN', checks: {buildHealth: {status: 'GREEN', impl: ['Lint'], todo: [], findings: [], details: ['lint passed']}}});
+    expect(md).not.toContain('Not Yet Implemented');
+    expect(md).not.toContain('**Findings:**');
+    expect(md).toContain('**Implemented:** Lint');
+    expect(md).toContain('**Details:** \n- lint passed');
+  });
   it('includes template lines', () => {
     const md = generateReport({date: '2026-10-08', overall: 'GREEN', checks: {}});
     ['Overall:', 'Critical:', 'High:', 'Medium:', 'Ignored:', 'Stale:', 'Data freshness:', 'Spend:', 'Doc-drift PR:'].forEach(k => expect(md).toContain(k));
@@ -319,10 +334,11 @@ describe('main', () => {
     expect(md).toContain('Ignored: GHSA-vfj7-8cjw-p6xm (braces, high):');
     expect(md).toContain('Stale: GHSA-aaaa-bbbb-cccc (nope, high):');
   });
+  // The spawned audit runs alongside the rest of the suite (and inside the audit's own `pnpm test`), so the vitest timeout matches the spawn budget (#334).
   it('CLI entry exits non-zero for RED fixture', () => {
     const r = spawnSync(process.execPath, ['scripts/nightly-audit.mjs'], {env: {...process.env, NIGHTLY_AUDIT_FIXTURE: 'red'}, encoding: 'utf8', timeout: 15000});
     expect(r.status).not.toBe(0);
-  });
+  }, 15000);
 });
 describe('checkDocRefs', () => {
   it('returns nothing to check on 0 refs', () => {
@@ -598,7 +614,24 @@ describe('ingest alerts (F-201, synthetic)', () => {
 
 describe('checkBuild', () => {
   it('GREEN when every command passes', () => {
-    expect(checkBuild(() => '')).toEqual({status: 'GREEN', findings: [], details: ['lint passed', 'typecheck passed', 'test passed']});
+    const ok = {ok: true, ms: 0};
+    expect(checkBuild(() => '', () => 0)).toEqual({status: 'GREEN', findings: [], details: ['lint passed', 'typecheck passed', 'test passed'],
+      ran: {lint: ok, typecheck: ok, test: ok}});
+  });
+  it('runs lint, typecheck and test without any of the audit credentials', () => {
+    for (const k of [...API_KEYS, ...SERVICE_CREDENTIALS]) vi.stubEnv(k, 'synthetic');
+    const envs = [];
+    try { checkBuild((cmd, opts) => { envs.push(opts.env); return ''; }, () => 0); } finally { vi.unstubAllEnvs(); }
+    expect(envs).toHaveLength(3);
+    for (const e of envs) {
+      expect(e).toBeDefined();
+      for (const k of [...API_KEYS, ...SERVICE_CREDENTIALS]) expect(e).not.toHaveProperty(k);
+    }
+  });
+  it('records each command duration and outcome for check 6', () => {
+    let t = 0;
+    const r = checkBuild((cmd) => { t += 5000; if (cmd === 'pnpm lint') throw Object.assign(new Error('x'), {stdout: '', stderr: ''}); return ''; }, () => t);
+    expect(r.ran).toEqual({lint: {ok: false, ms: 5000}, typecheck: {ok: true, ms: 5000}, test: {ok: true, ms: 5000}});
   });
   it('names the failing test file and assertion, not the whole log', () => {
     const run = (cmd) => {
@@ -640,11 +673,305 @@ describe('F-601 check 4: suppression suite over the evidence packets', () => {
     const ok = () => ({status: 'GREEN', findings: [], details: [], ignored: [], stale: []});
     let res;
     const run = (suppression) => main({secretScan: ok, build: ok, deps: ok, harness: ok, data: async () => ({freshness: ok(), sanity: ok()}), mainCi: async () => ok(),
-      deploys: async () => ok(), alerts: async () => ok(), grantsRls: async () => ({grants: ok(), rls: ok()}), log: () => {}, suppression, emit: (r) => { res = r; return {path: 'x', exitCode: 0}; }});
+      deploys: async () => ok(), alerts: async () => ok(), grantsRls: async () => ({grants: ok(), rls: ok()}), log: () => {}, suppression, advisors: async () => ok(), emit: (r) => { res = r; return {path: 'x', exitCode: 0}; }});
     await run(async () => evalSuppression({checked: ['a'], findings: [finding('small-cell')]}));
-    expect([res.overall, res.checks.privacy.status, res.checks.privacy.impl]).toEqual(['RED', 'RED', ['Secret scan', 'RLS + view security_invoker guard', 'Suppression suite: no cell < 11 in board/export packets']]);
+    expect([res.overall, res.checks.privacy.status, res.checks.privacy.impl]).toEqual(['RED', 'RED', ['Secret scan', 'RLS + view security_invoker guard', 'Suppression suite: no cell < 11 in board/export packets', 'Supabase advisors (fas-dev)']]);
     expect(res.checks.privacy.todo).toEqual([]);
     await run(async () => ({status: 'SKIPPED', reason: 'needs env', findings: [], details: []}));
     expect([res.overall, res.checks.privacy.todo]).toEqual(['GREEN', ['Suppression suite (needs Supabase secrets)']]);
+  });
+});
+
+describe('F-601 check 6: AGENTS.md commands actually run', () => {
+  const scripts = {dev: 'x', lint: 'x', typecheck: 'x', test: 'x', 'test:db': 'x'};
+  const cmds = ['dev', 'lint', 'typecheck', 'test', 'test:db'];
+  it('reports the fast commands from their real run and the slow ones as exist-only', () => {
+    const ok = {ok: true, ms: 12000};
+    expect(evalAgentsCommands(cmds, scripts, {lint: ok, typecheck: ok, test: ok})).toEqual({findings: [], details: [
+      'pnpm lint ran clean in 12s', 'pnpm typecheck ran clean in 12s', 'pnpm test ran clean in 12s', 'Exist, not run here (need Docker/browser/server): dev, test:db']});
+  });
+  it('a failing or unrun fast command is a finding, as is a missing script', () => {
+    const r = evalAgentsCommands([...cmds, 'gone'], scripts, {lint: {ok: false, ms: 3000}, test: {ok: true, ms: 1}});
+    expect(r.findings).toEqual(['Missing commands: gone', 'AGENTS.md: pnpm lint failed (3s)', 'AGENTS.md: pnpm typecheck was not run']);
+  });
+  it('zero parsed commands is a finding', () => expect(evalAgentsCommands([], scripts).findings).toEqual(['AGENTS.md: parsed 0 commands from ## Commands']));
+  it('main hands check 5 results to check 6', async () => {
+    let got;
+    const ran = {lint: {ok: true, ms: 1}};
+    await main({secretScan: greenStub, deps: greenStub, build: () => ({...greenStub(), ran}), harness: (b) => { got = b.ran; return greenStub(); },
+      emit: () => ({path: 'x', md: '', exitCode: 0}), log: () => {}, suppression: SUP_OK});
+    expect(got).toBe(ran);
+  });
+});
+
+describe('F-601 check 7: cost from the llm_quota usage log (synthetic rows)', () => {
+  const NOW = new Date('2026-10-19T12:00:00Z');
+  const row = (start, count, kind = 'day') => ({provider: 'openrouter', window_kind: kind, window_start: start, count});
+  it('reports today vs the daily cap and month-to-date; names the env var for every part it cannot read', () => {
+    const r = evalCost([row('2026-10-19T00:00:00+00:00', 3), row('2026-10-02T00:00:00+00:00', 10), row('2026-09-30T00:00:00+00:00', 40),
+      row('2026-10-19T11:59:00+00:00', 3, 'minute')], NOW);
+    expect(r.status).toBe('GREEN');
+    expect(r.details[0]).toBe('openrouter: 3/45 LLM requests today, 13 month-to-date (llm_quota)');
+    expect(r.details).toHaveLength(1);
+  });
+  it('RED (High) at 80% of the cap', () => {
+    expect(evalCost([row('2026-10-19T00:00:00+00:00', 35)], NOW).status).toBe('GREEN');
+    expect(evalCost([row('2026-10-19T00:00:00+00:00', 36)], NOW).findings).toEqual(['openrouter: 36/45 LLM requests today, at or over 80% of the daily cap']);
+  });
+  it('checkCost queries this month of day rows, honours OPENROUTER_DAILY_LIMIT, and skips or degrades without a database', async () => {
+    let asked;
+    const r = await checkCost(async (p) => { asked = p; return [row('2026-10-19T00:00:00+00:00', 9)]; }, {OPENROUTER_DAILY_LIMIT: '10'}, NOW);
+    expect(asked).toBe('llm_quota?select=provider,window_kind,window_start,count&window_kind=eq.day&window_start=gte.2026-10-01T00:00:00Z');
+    expect(r.findings).toEqual(['openrouter: 9/10 LLM requests today, at or over 80% of the daily cap']);
+    expect((await checkCost(null)).status).toBe('SKIPPED');
+    expect((await checkCost(async () => { throw new Error('llm_quota: HTTP 500'); })).findings).toEqual(['could not query database (llm_quota: HTTP 500)']);
+  });
+  it('the report Spend line carries the cost details, not a placeholder', () => {
+    const md = generateReport({date: '2026-10-19', overall: 'GREEN', checks: {cost: {status: 'GREEN', findings: [], details: ['openrouter: 1/45 LLM requests today']}}});
+    expect(md).toContain('Spend: openrouter: 1/45 LLM requests today');
+    expect(md).not.toContain('not yet implemented');
+  });
+});
+
+describe('F-601 runtime: recorded and asserted under 10 minutes', () => {
+  it('GREEN under the limit, YELLOW at or over it', () => {
+    expect(evalRuntime(95000)).toEqual({status: 'GREEN', findings: [], details: ['Ran in 95s, under the 10-minute target']});
+    expect(evalRuntime(RUNTIME_LIMIT_MS)).toEqual({status: 'YELLOW', findings: ['audit took 600s, over the 10-minute target'], details: []});
+  });
+  it('main records the duration in the report and a slow run turns the audit YELLOW', async () => {
+    let t = 0, md = '', res;
+    await main({secretScan: greenStub, deps: greenStub, harness: greenStub, build: () => { t += 11 * 60000; return greenStub(); }, clock: () => t,
+      emit: (r) => ({path: 'x', md: md = generateReport(res = r), exitCode: 0}), log: () => {}, suppression: SUP_OK});
+    expect(res.durationMs).toBe(660000);
+    expect(res.checks.runtime.status).toBe('YELLOW');
+    expect(res.overall).not.toBe('GREEN');
+    expect(md).toContain('Duration: 660s (target under 10 min)');
+  });
+});
+
+describe('F-601 output: one GitHub issue per Medium+ finding (mocked GitHub, no network)', () => {
+  const ENV = {AUDIT_FILE_ISSUES: '1', GITHUB_TOKEN: 't', GITHUB_REPOSITORY: 'o/r', GITHUB_RUN_ID: '9'};
+  function fakeGitHub(issues = []) {
+    const calls = [];
+    let next = 100;
+    const httpFetch = async (url, init = {}) => {
+      const path = url.replace('https://api.github.com/repos/o/r/', ''), method = init.method ?? 'GET', body = init.body ? JSON.parse(init.body) : null;
+      calls.push({method, path, body});
+      let out = {};
+      if (method === 'GET') {
+        const q = new URL(`http://x/${path}`).searchParams, label = q.get('labels'), per = Number(q.get('per_page') ?? 30), page = Number(q.get('page') ?? 1);
+        out = issues.filter(i => i.state === 'open' && i.labels.some(l => l.name === label)).slice((page - 1) * per, page * per);
+      } else if (method === 'POST' && path === 'issues') {
+        out = {number: next++, state: 'open', body: body.body, labels: body.labels.map(name => ({name}))};
+        issues.push(out);
+      } else if (method === 'PATCH') Object.assign(issues.find(i => `issues/${i.number}` === path), body.state ? {state: body.state} : {});
+      return {ok: true, status: 200, json: async () => out};
+    };
+    return {issues, calls, httpFetch};
+  }
+  const res = (checks) => ({date: '2026-10-19', checks});
+  const writes = (calls) => calls.filter(c => c.method !== 'GET');
+
+  it('severity follows the report: privacy RED critical, RED high, YELLOW medium, GREEN/SKIPPED none', () => {
+    const p = plannedIssues(res({privacy: {status: 'RED', findings: ['Packet a: exact-date at x']}, buildHealth: {status: 'RED', findings: ['main CI failure @ abc1234']},
+      harnessIntegrity: {status: 'YELLOW', findings: ['2 broken doc ref(s)']}, grants: {status: 'GREEN', findings: []}, cost: {status: 'SKIPPED', findings: ['n/a']}}));
+    expect(p.map(x => [x.check, x.severity])).toEqual([['privacy', 'critical'], ['buildHealth', 'high'], ['harnessIntegrity', 'medium']]);
+  });
+  it('the key ignores counts and shas but not the check or the words', () => {
+    expect(findingKey('buildHealth', 'main CI failure @ abc1234')).toBe(findingKey('buildHealth', 'main CI failure @ 9f8e7d6'));
+    expect(findingKey('harnessIntegrity', '2 broken doc ref(s)')).toBe(findingKey('harnessIntegrity', '5 broken doc ref(s)'));
+    expect(findingKey('harnessIntegrity', 'x')).not.toBe(findingKey('buildHealth', 'x'));
+    expect(findingKey('a', 'lint failed')).not.toBe(findingKey('a', 'test failed'));
+    expect(findingKey('buildHealth', 'production deploy ERROR (dpl_ATJmTP3TuErHoQv9s4tZWQHwDrMz)')).toBe(findingKey('buildHealth', 'production deploy ERROR (dpl_6eKAHpGT8XSpQGTGQ9nx8Rn8HSK8)'));
+  });
+  it('first run opens one labeled issue per finding plus the report issue with the report as a comment', async () => {
+    const gh = fakeGitHub();
+    const checks = {privacy: {status: 'RED', findings: ['Packet a: exact-date at x']}, dataSanity: {status: 'YELLOW', findings: ['s/i 2025: 28/29 counties']}};
+    const out = await syncAuditIssues(res(checks), '# Nightly Audit — 2026-10-19', ENV, gh.httpFetch);
+    expect(out).toEqual({created: [100, 101], updated: [], closed: [], report: 102});
+    expect(gh.issues[0].labels.map(l => l.name)).toEqual(['audit', 'critical']);
+    expect(gh.issues[0].body).toContain(`<!-- audit-key: ${findingKey('privacy', 'Packet a: exact-date at x')} -->`);
+    expect(gh.issues[0].body).toContain('https://github.com/o/r/actions/runs/9');
+    expect(gh.issues[2].labels.map(l => l.name)).toEqual(['audit-report']);
+    expect(gh.calls.at(-1)).toMatchObject({method: 'POST', path: 'issues/102/comments'});
+    expect(gh.calls.at(-1).body.body).toContain('# Nightly Audit — 2026-10-19');
+  });
+  it('the same finding next night comments on the open issue instead of duplicating, and keeps human labels', async () => {
+    const gh = fakeGitHub();
+    await syncAuditIssues(res({buildHealth: {status: 'YELLOW', findings: ['main CI cancelled @ abc1234']}}), '', ENV, gh.httpFetch);
+    gh.issues[0].labels.push({name: 'triaged'});
+    gh.calls.length = 0;
+    const out = await syncAuditIssues(res({buildHealth: {status: 'RED', findings: ['main CI cancelled @ 1234abc']}}), '', ENV, gh.httpFetch);
+    expect(out).toMatchObject({created: [], updated: [100], closed: []});
+    expect(writes(gh.calls).filter(c => c.path === 'issues')).toEqual([]);
+    expect(gh.calls.find(c => c.method === 'PATCH').body.labels).toEqual(['audit', 'triaged', 'high']);
+    expect(gh.calls.find(c => c.path === 'issues/100/comments').body.body).toContain('Still present in the 2026-10-19 audit, severity high');
+  });
+  it('pages through open audit issues, so a match past the first 100 still dedupes', async () => {
+    const other = Array.from({length: 100}, (_, n) => ({number: n + 1, state: 'open', body: `<!-- audit-key: x:${n} -->`, labels: [{name: 'audit'}]}));
+    const key = findingKey('buildHealth', 'lint failed');
+    const gh = fakeGitHub([...other, {number: 500, state: 'open', body: `<!-- audit-key: ${key} -->`, labels: [{name: 'audit'}, {name: 'high'}]}]);
+    const out = await syncAuditIssues(res({buildHealth: {status: 'RED', findings: ['lint failed']}}), '', ENV, gh.httpFetch);
+    expect(out.created.filter(n => n !== out.report)).toEqual([]);
+    expect(out.updated).toEqual([500]);
+    expect(gh.calls.filter(c => c.method === 'GET' && c.path.includes('labels=audit&')).map(c => c.path.match(/&page=(\d+)/)[1])).toEqual(['1', '2']);
+  });
+  it('closes the issue when its check runs clean, but not when the check was skipped, partial or could not run', async () => {
+    for (const [check, closes] of [[{status: 'GREEN', findings: []}, true], [{status: 'SKIPPED', findings: []}, false],
+      [{status: 'GREEN', findings: [], todo: ['Deploy health (needs VERCEL_TOKEN)']}, false], [{status: 'YELLOW', findings: ['main CI: could not query (HTTP 502)']}, false]]) {
+      const gh = fakeGitHub();
+      await syncAuditIssues(res({buildHealth: {status: 'RED', findings: ['lint failed']}}), '', ENV, gh.httpFetch);
+      const out = await syncAuditIssues(res({buildHealth: check}), '', ENV, gh.httpFetch);
+      expect(out.closed).toEqual(closes ? [100] : []);
+      expect(gh.issues[0].state).toBe(closes ? 'closed' : 'open');
+      if (closes) expect(gh.calls.find(c => c.method === 'PATCH').body).toEqual({state: 'closed', state_reason: 'completed'});
+    }
+    expect(canClear(undefined)).toBe(false);
+  });
+  it('reuses the open report issue', async () => {
+    const gh = fakeGitHub();
+    await syncAuditIssues(res({}), 'r1', ENV, gh.httpFetch);
+    const out = await syncAuditIssues(res({}), 'r2', ENV, gh.httpFetch);
+    expect([out.report, gh.issues.length]).toEqual([100, 1]);
+  });
+  it('does nothing without AUDIT_FILE_ISSUES=1 or a token, and main never files issues unless the CLI asks', async () => {
+    const gh = fakeGitHub();
+    expect((await syncAuditIssues(res({}), '', {...ENV, AUDIT_FILE_ISSUES: '0'}, gh.httpFetch)).skipped).toMatch(/AUDIT_FILE_ISSUES/);
+    expect((await syncAuditIssues(res({}), '', {...ENV, GITHUB_TOKEN: ''}, gh.httpFetch)).skipped).toMatch(/GITHUB_TOKEN/);
+    expect(gh.calls).toEqual([]);
+    const logs = [];
+    await main({secretScan: greenStub, deps: greenStub, harness: greenStub, build: greenStub, emit: () => ({path: 'x', md: '', exitCode: 0}),
+      log: (l) => logs.push(l), suppression: SUP_OK});
+    expect(logs).toContain('Audit issues: skipped (not the CLI run)');
+  });
+  it('a GitHub error fails the run with a warning, not silently', async () => {
+    const logs = [];
+    const code = await main({secretScan: greenStub, deps: greenStub, harness: greenStub, build: greenStub, emit: () => ({path: 'x', md: '', exitCode: 0}),
+      log: (l) => logs.push(l), suppression: SUP_OK, issues: (r, md) => syncAuditIssues(r, md, ENV, async () => ({ok: false, status: 403}))});
+    expect(code).toBe(1);
+    expect(logs.at(-1)).toBe('::warning::Audit issues: could not sync (GET issues: HTTP 403)');
+  });
+});
+
+describe('F-601b check 7: D-009 dollar caps (mocked fetch, no network)', () => {
+  const json = (body, status = 200) => async () => ({ok: status < 400, status, json: async () => body});
+  const rec = (body) => { const calls = []; const f = async (url, init) => { calls.push({url, init}); return {ok: true, status: 200, json: async () => body(init)}; }; f.calls = calls; return f; };
+  it('unset keys: no request, SKIPPED naming the env var (Supabase plan always SKIPPED: no public endpoint)', async () => {
+    const f = async () => { throw new Error('must not fetch'); };
+    expect((await readOpenRouterSpend({}, f)).details).toEqual(['LLM spend vs $25/mo: SKIPPED, needs OPENROUTER_API_KEY']);
+    expect((await readCursorSpend({CURSOR_ADMIN_API_KEY: ''}, f)).details).toEqual(['Cursor usage vs $60 plan: SKIPPED, needs CURSOR_ADMIN_API_KEY']);
+    const c = await checkCostCaps({}, f);
+    expect(c.status).toBe('SKIPPED');
+    expect(c.details[2]).toBe('Supabase plan usage vs $60/mo: SKIPPED, the Management API has no public usage or invoice endpoint');
+    expect(c.todo).toHaveLength(2);
+    expect(canClear(c)).toBe(false);
+  });
+  it('OpenRouter: reads data.usage_monthly with the bearer key; RED at 80% of $25', async () => {
+    const f = rec(() => ({data: {label: 'x', usage: 99, usage_monthly: 19.99}}));
+    const g = await readOpenRouterSpend({OPENROUTER_API_KEY: 'k1'}, f);
+    expect(f.calls[0].url).toBe('https://openrouter.ai/api/v1/key');
+    expect(f.calls[0].init.headers.authorization).toBe('Bearer k1');
+    expect(g.status).toBe('GREEN');
+    expect(g.details[0]).toBe('LLM spend vs $25/mo: $19.99 of $25.00 (80%, OpenRouter /api/v1/key usage_monthly, this UTC month)');
+    const r = await readOpenRouterSpend({OPENROUTER_API_KEY: 'k1'}, json({data: {usage_monthly: 20}}));
+    expect(r.status).toBe('RED');
+    expect(r.findings[0]).toMatch(/\$20\.00 of \$25\.00 .*at or over 80% of the D-009 cap$/);
+  });
+  it('Cursor: stops at CURSOR_MAX_PAGES and says the total is a lower bound', async () => {
+    const f = rec(() => ({teamMemberSpend: [{spendCents: 0, overallSpendCents: 1}], totalPages: CURSOR_MAX_PAGES + 5}));
+    const r = await readCursorSpend({CURSOR_ADMIN_API_KEY: 'ck'}, f);
+    expect(f.calls).toHaveLength(CURSOR_MAX_PAGES);
+    expect(r.status).toBe('YELLOW');
+    expect(r.findings).toEqual([`Cursor spend read ${CURSOR_MAX_PAGES} of ${CURSOR_MAX_PAGES + 5} pages; the total is a lower bound`]);
+  });
+  it('Cursor: sums overallSpendCents across pages with Basic auth; RED at 80% of $60 and on any on-demand spend', async () => {
+    const pages = {1: {teamMemberSpend: [{spendCents: 0, overallSpendCents: 2000}], totalPages: 2}, 2: {teamMemberSpend: [{spendCents: 0, overallSpendCents: 2700}], totalPages: 2}};
+    const f = rec((init) => pages[JSON.parse(init.body).page]);
+    const g = await readCursorSpend({CURSOR_ADMIN_API_KEY: 'ck'}, f);
+    expect(f.calls.map(c => c.url)).toEqual(['https://api.cursor.com/teams/spend', 'https://api.cursor.com/teams/spend']);
+    expect(f.calls[0].init.method).toBe('POST');
+    expect(f.calls[0].init.headers.authorization).toBe(`Basic ${Buffer.from('ck:').toString('base64')}`);
+    expect(g.status).toBe('GREEN');
+    expect(g.details[0]).toMatch(/^Cursor usage vs \$60 plan: \$47\.00 of \$60\.00 \(78%/);
+    pages[2].teamMemberSpend[0].overallSpendCents = 2800;
+    expect((await readCursorSpend({CURSOR_ADMIN_API_KEY: 'ck'}, f)).status).toBe('RED');
+    pages[2].teamMemberSpend[0] = {spendCents: 150, overallSpendCents: 150};
+    const od = await readCursorSpend({CURSOR_ADMIN_API_KEY: 'ck'}, f);
+    expect(od.status).toBe('RED');
+    expect(od.findings).toEqual(['Cursor on-demand spend $1.50 this cycle; D-009 allows $0 on-demand']);
+  });
+  it('API error or bad shape: YELLOW "could not query", never the key, and the check cannot close issues', async () => {
+    const e = await readOpenRouterSpend({OPENROUTER_API_KEY: 'secret-k'}, json({}, 401));
+    expect(e).toEqual({status: 'YELLOW', findings: ['LLM spend vs $25/mo: could not query (HTTP 401)'], details: []});
+    expect((await readCursorSpend({CURSOR_ADMIN_API_KEY: 'ck'}, json({nope: 1}))).findings).toEqual(['Cursor usage vs $60 plan: could not query (response has no teamMemberSpend)']);
+    const c = await checkCostCaps({OPENROUTER_API_KEY: 'secret-k', CURSOR_ADMIN_API_KEY: 'ck'}, async () => { throw new Error('ECONNRESET'); });
+    expect(c.status).toBe('YELLOW');
+    expect(JSON.stringify(c)).not.toContain('secret-k');
+    expect(canClear(c)).toBe(false);
+  });
+  it('the audit\'s own test run never receives the API keys', () => {
+    expect(testEnv({PATH: '/bin', OPENROUTER_API_KEY: 'a', CURSOR_ADMIN_API_KEY: 'b', SUPABASE_ACCESS_TOKEN: 'c'})).toEqual({PATH: '/bin'});
+  });
+});
+
+describe('F-601b check 4: Supabase advisors, fas-dev only (mocked fetch, no network)', () => {
+  const TODAY = '2026-10-19';
+  const allow = JSON.parse(readFileSync('harness/advisor-allowlist.json', 'utf-8'));
+  const sd = (name) => ({name: 'authenticated_security_definer_function_executable', title: 'Signed-In Users Can Execute SECURITY DEFINER Function', level: 'WARN', metadata: {name, schema: 'public'}});
+  const leaked = {name: 'auth_leaked_password_protection', title: 'Leaked Password Protection Disabled', level: 'WARN', metadata: {type: 'auth', entity: 'Auth'}};
+  const api = (sec, perf = [], status = 200) => {
+    const calls = [];
+    const f = async (url, init) => { calls.push({url, init}); return {ok: status < 400, status, json: async () => ({lints: url.endsWith('/security') ? sec : perf})}; };
+    f.calls = calls;
+    return f;
+  };
+  it('refuses any project ref but fas-dev before any request (prod jhgkqedyflfranngnodr included)', async () => {
+    const f = api([]);
+    for (const ref of ['jhgkqedyflfranngnodr', 'dhlvtisumrvhnqbeidlt']) {
+      const r = await checkAdvisors({SUPABASE_ACCESS_TOKEN: 't'}, f, {ref});
+      expect(r.status).toBe('YELLOW');
+      expect(r.findings[0]).toContain(`refused project ref ${ref}`);
+      expect(canClear(r)).toBe(false);
+    }
+    expect((await checkAdvisors({SUPABASE_ACCESS_TOKEN: 't', SUPABASE_PROJECT_REF: 'jhgkqedyflfranngnodr'}, f)).findings[0]).toContain('refused');
+    expect(f.calls).toHaveLength(0);
+  });
+  it('SKIPPED without SUPABASE_ACCESS_TOKEN; with it reads both advisor sets for fas-dev with the bearer token', async () => {
+    expect(await checkAdvisors({}, api([]))).toMatchObject({status: 'SKIPPED', reason: 'needs SUPABASE_ACCESS_TOKEN'});
+    const f = api([sd('intake_rollback'), sd('org_settings_save'), leaked, {...leaked, name: 'x_info', level: 'INFO'}]);
+    const r = await checkAdvisors({SUPABASE_ACCESS_TOKEN: 'tok'}, f, {allow, today: TODAY});
+    expect(f.calls.map(c => c.url)).toEqual([`https://api.supabase.com/v1/projects/${FAS_DEV_REF}/advisors/security`, `https://api.supabase.com/v1/projects/${FAS_DEV_REF}/advisors/performance`]);
+    expect(f.calls[0].init.headers.authorization).toBe('Bearer tok');
+    expect(r.status).toBe('GREEN');
+    expect(r.details).toContain('security advisors: 3 WARN/ERROR lint(s)');
+  });
+  it('unlisted WARN is YELLOW, unlisted security ERROR is RED, grouped MCP form is read, expired or invalid entries are findings', () => {
+    const w = evalAdvisors({security: [sd('other_fn')]}, allow, TODAY);
+    expect(w).toMatchObject({status: 'YELLOW', findings: ['advisor security WARN authenticated_security_definer_function_executable on other_fn: Signed-In Users Can Execute SECURITY DEFINER Function']});
+    expect(evalAdvisors({security: [{name: 'rls_disabled_in_public', title: 'RLS Disabled', level: 'ERROR', metadata: {name: 't1'}}]}, allow, TODAY).status).toBe('RED');
+    expect(evalAdvisors({performance: [{name: 'unindexed_foreign_keys', title: 'FK', level: 'ERROR', metadata: {name: 't1'}}]}, allow, TODAY).status).toBe('YELLOW');
+    const grouped = {name: sd('').name, title: 't', level: 'WARN', findings: [{metadata: {name: 'intake_rollback'}}, {metadata: {name: 'new_fn'}}]};
+    expect(evalAdvisors({security: [grouped]}, allow, TODAY).findings).toEqual(['advisor security WARN authenticated_security_definer_function_executable on new_fn: t']);
+    const exp = evalAdvisors({security: [leaked]}, allow, '2027-01-01');
+    expect(exp.status).toBe('YELLOW');
+    expect(exp.findings[0]).toMatch(/auth_leaked_password_protection on Auth: allowlist entry expired 2026-12-31/);
+    expect(evalAdvisors({security: [leaked]}, [{lint: leaked.name, name: 'Auth'}], TODAY).findings[0]).toMatch(/allowlist entry 1 invalid/);
+  });
+  it('API error: YELLOW "could not query", never closes issues', async () => {
+    const r = await checkAdvisors({SUPABASE_ACCESS_TOKEN: 'tok'}, api([], [], 403), {allow, today: TODAY});
+    expect(r).toEqual({status: 'YELLOW', findings: ['advisors: could not query (HTTP 403)'], details: []});
+    expect(canClear(r)).toBe(false);
+  });
+  it('main folds advisors into privacy and the dollar caps into costCaps and the Spend line', async () => {
+    const ok = () => ({status: 'GREEN', findings: [], details: [], ignored: [], stale: []});
+    let res;
+    await main({secretScan: ok, build: ok, deps: ok, harness: ok, data: async () => ({freshness: ok(), sanity: ok()}), mainCi: async () => ok(), deploys: async () => ok(),
+      alerts: async () => ok(), grantsRls: async () => ({grants: ok(), rls: ok()}), suppression: async () => ok(), cost: async () => ok(), log: () => {},
+      advisors: async () => ({status: 'YELLOW', findings: ['advisor security WARN x on y: t'], details: []}),
+      costCaps: async () => ({status: 'GREEN', todo: [], findings: [], details: ['LLM spend vs $25/mo: $1.00 of $25.00']}),
+      emit: (r) => { res = r; return {path: 'x', md: '', exitCode: 0}; }});
+    expect(res.checks.privacy.findings).toContain('advisor security WARN x on y: t');
+    expect(res.checks.privacy.impl).toContain('Supabase advisors (fas-dev)');
+    expect(generateReport(res)).toContain('Spend: LLM spend vs $25/mo: $1.00 of $25.00');
   });
 });

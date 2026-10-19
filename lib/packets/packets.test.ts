@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { generate } from '@/lib/synthetic/generate';
+import { COUNTIES, generate } from '@/lib/synthetic/generate';
 import { MetricsQuery, type M2Row, type O1Row } from '@/lib/dashboard/metrics-query';
 import { MethodologyQuery } from '@/lib/methodology/query';
 import { NeedMapQuery } from '@/lib/need-map/query';
@@ -9,7 +9,7 @@ import { pictureCaption } from '@/lib/charts/svg';
 import { docxText, packetToDocx } from './docx';
 import { exportFilename, renderExport } from './export';
 import { aggregateTotals } from '@/lib/dashboard/aggregates';
-import { AGGREGATE_NOTE, AGGREGATE_PREFIX, buildPacket, PICTURE_SECTION, preparedFor, scopeLabel, type Packet, type PacketInput } from './model';
+import { AGGREGATE_NOTE, AGGREGATE_PREFIX, buildPacket, PICTURE_SECTION, preparedFor, scopeLabel, serviceArea, type Packet, type PacketInput } from './model';
 import { PacketQuery, parsePacketParams } from './query';
 type Rec = Record<string, unknown>;
 const s = (v: unknown) => (v == null ? null : String(v)), NOW = new Date('2024-11-01T00:00:00Z');
@@ -47,6 +47,11 @@ describe('buildPacket (F-403)', () => {
     expect(g.sections[0]?.paragraphs).toEqual(['The county need score is not available yet.']);
     expect([g.sections[1]?.paragraphs, g.sections[3]?.paragraphs[0], assertPacket(g)]).toEqual([['This quarter’s numbers are not available yet.'], 'Need score methodology is not available yet.', []]);
   });
+  it('D-043: a service list of all 29 Utah counties reads statewide in the sentence and the figure, never as 29 names', () => {
+    const p = buildPacket(input({ variant: 'board', serviceCounties: COUNTIES.map((c) => c.name) }));
+    expect([p.sections[0]?.paragraphs[1], p.sections[0]?.figures[0]?.value]).toEqual(['FAS serves all 29 Utah counties (statewide).', 'All 29 Utah counties (statewide)']);
+    expect([serviceArea(COUNTIES.slice(1).map((c) => c.name)).split(', ').length, serviceArea([]), assertPacket(p)]).toEqual([28, '', []]);
+  });
   it('carries the board pictures with a section for each, the quarter, and none without metrics', () => {
     const p = buildPacket(input());
     expect(p.period).toBe('2024-Q3');
@@ -69,14 +74,21 @@ describe('buildPacket (F-403)', () => {
     expect(inject((p) => { sec(p).source = ''; })).toEqual(['unsourced:numbers without a section source']);
     expect(inject((p) => sec(p).figures.push({ label: 'Cases', value: '12', kind: 'count', sourceLabel: 'FAS records', asOf: 'Sep 2024' }))).toEqual([]);
   });
+  it('a day-level vintage (HPSA run date) prints as its month in a county packet, so no exact date leaks', () => {
+    const hpsa = { ...pub, sources: [...pub.sources, { id: 's2', name: 'hrsa-hpsa-mh', last_success_at: '2026-10-18T06:21:31Z' }],
+      indicators: [...pub.indicators, { source_id: 's2', indicator_code: 'mh_hpsa_designated', geo_fips: '49035', value: 1, moe: null, unit: 'flag', vintage: '2026-10-18' }] };
+    const p = buildPacket(input({ need: NeedMapQuery.build(hpsa) }));
+    expect(p.sections[0]?.figures.map((f) => f.sourceLabel)).toContain('HRSA mental health shortage areas Oct 2026');
+    expect(assertPacket(p).filter((v) => v.rule === 'exact-date')).toEqual([]);
+  });
 });
 describe('PacketQuery (F-403)', () => {
   it('parses params safely; load reads the metric views with the county filter, writes export_job + audit_log for a staff actor only, and survives a failed table', async () => {
     expect([parsePacketParams({ variant: 'board', county: '49035' }), parsePacketParams({ variant: 'x', county: '12345' }), parsePacketParams({})]).toEqual([{ variant: 'board', scope: { county: '49035' } }, { variant: 'grant', scope: {} }, { variant: 'grant', scope: {} }]);
     const calls: string[] = [], inserts: Rec[] = [];
     const chain = (table: string) => {
-      const fail = table === 'need_score_config' || table === 'case';
-      const c: Record<string, unknown> = { then: (res: (v: unknown) => void, rej?: (e: unknown) => void) => (table === 'case' && rej ? rej(new Error('boom')) : res(fail ? { data: null, error: { message: 'boom' } } : { data: table === 'export_job' ? { id: 'job-1' } : [], error: null })) };
+      const served = table === 'fas_service_county', fail = table === 'need_score_config' || served;
+      const c: Record<string, unknown> = { then: (res: (v: unknown) => void, rej?: (e: unknown) => void) => (served && rej ? rej(new Error('boom')) : res(fail ? { data: null, error: { message: 'boom' } } : { data: table === 'export_job' ? { id: 'job-1' } : [], error: null })) };
       for (const k of ['select', 'gte', 'lte', 'order', 'limit', 'single']) c[k] = () => c;
       c.eq = (col: string, v: string) => { calls.push(`${table}.${col}=${v}`); return c; };
       c.insert = (row: Rec) => { inserts.push({ table, ...row }); return c; };
@@ -84,7 +96,7 @@ describe('PacketQuery (F-403)', () => {
     };
     const client = { from: (table: string) => { calls.push(table); return chain(table); } } as never;
     const p = await PacketQuery.load(client, 'grant', { county: '49035' }, new Date('2026-10-14T00:00:00Z'), { userId: 'u1', orgId: 'o1' }, 'preview');
-    expect(calls).toEqual(expect.arrayContaining(['m1_court_to_first_session.county_fips=49035', 'm4_m5_m6_episodes.county_fips=49035', 'case', 'need_score_config']));
+    expect(calls).toEqual(expect.arrayContaining(['m1_court_to_first_session.county_fips=49035', 'm4_m5_m6_episodes.county_fips=49035', 'fas_service_county', 'need_score_config']));
     expect(inserts).toEqual([{ table: 'export_job', org_id: 'o1', type: 'packet-html', params: { variant: 'grant', scope: { county: '49035' }, status: 'rendered', asOf: 'Data date not available yet' }, suppression_applied: true, created_by: 'u1' },
       { table: 'audit_log', org_id: 'o1', actor: 'u1', action: 'packet.render', entity: 'export_job', entity_id: 'job-1', details: expect.objectContaining({ variant: 'grant' }) }]);
     expect([p.scopeLabel, p.sections[0]?.paragraphs[0], assertPacket(p)]).toEqual(['Salt Lake County', 'The county need score is not available yet.', []]);

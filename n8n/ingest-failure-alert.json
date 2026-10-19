@@ -61,6 +61,127 @@
           "id": "gn2OlMUtslG8jTGi",
           "name": "GitHub account"
         }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "email-source",
+              "name": "source",
+              "value": "={{ String($('Ingest failure webhook').item.json.body.source ?? '').replace(/[\\r\\n]+/g, ' ') }}",
+              "type": "string"
+            },
+            {
+              "id": "email-error",
+              "name": "error",
+              "value": "={{ String($('Ingest failure webhook').item.json.body.error ?? '') }}",
+              "type": "string"
+            },
+            {
+              "id": "email-run",
+              "name": "run",
+              "value": "={{ $('Ingest failure webhook').item.json.body.ingestRunId ?? 'none' }}",
+              "type": "string"
+            },
+            {
+              "id": "email-at",
+              "name": "at",
+              "value": "={{ $('Ingest failure webhook').item.json.body.at }}",
+              "type": "string"
+            },
+            {
+              "id": "email-issue",
+              "name": "issue",
+              "value": "={{ $json.html_url || 'not opened (see n8n execution log)' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "alert-email-format",
+      "name": "Format email alert",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $env.ALERT_EMAIL_FROM }}",
+        "toEmail": "={{ $env.ALERT_EMAIL_TO }}",
+        "subject": "=FAS Evidence: ingest failed ({{ $json.source }})",
+        "emailFormat": "text",
+        "text": "=Ingest failed: {{ $json.source }}\nError: {{ $json.error }}\nIngest run: {{ $json.run }}\nAt: {{ $json.at }}\nIssue: {{ $json.issue }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "alert-email",
+      "name": "Send alert email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        720,
+        0
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "Cm0vSkudxS23Diz1",
+          "name": "FAS digest mail"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "authentication": "accessToken",
+        "resource": "issue",
+        "operation": "edit",
+        "owner": {
+          "__rl": true,
+          "mode": "name",
+          "value": "aimogga"
+        },
+        "repository": {
+          "__rl": true,
+          "mode": "name",
+          "value": "fas-caspilot-data"
+        },
+        "issueNumber": "={{ $('Open GitHub issue').item.json.number }}",
+        "editFields": {
+          "body": "={{ (b => `Source: ${b.source}\nAt: ${b.at}\nIngest run: ${b.ingestRunId}\nError: ${b.error}\nDelivered-by: email-failed`)($('Ingest failure webhook').item.json.body) }}",
+          "labels": [
+            {
+              "label": "ingest-alert"
+            },
+            {
+              "label": "email-failed"
+            }
+          ]
+        }
+      },
+      "id": "alert-email-failed",
+      "name": "Mark email failure on issue",
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        960,
+        160
+      ],
+      "credentials": {
+        "githubApi": {
+          "id": "gn2OlMUtslG8jTGi",
+          "name": "GitHub account"
+        }
       }
     }
   ],
@@ -70,6 +191,40 @@
         [
           {
             "node": "Open GitHub issue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Open GitHub issue": {
+      "main": [
+        [
+          {
+            "node": "Format email alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format email alert": {
+      "main": [
+        [
+          {
+            "node": "Send alert email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send alert email": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Mark email failure on issue",
             "type": "main",
             "index": 0
           }

@@ -12,7 +12,7 @@ import type { M4Result, M6Result, O1Result } from "@/lib/dashboard/metrics-query
 const empty = { data: [], error: null };
 type Chain = Promise<typeof empty> & Record<"order" | "limit" | "eq" | "gte" | "lte", () => Chain>;
 /** Every table and view read resolves to no rows; `.order/.limit` (widgets) and `.gte/.lte/.eq` (F-304 views) chain. */
-const chain = (): Chain => Object.assign(Promise.resolve(empty), { order: chain, limit: chain, eq: chain, gte: chain, lte: chain });
+const chain = (): Chain => Object.assign(Promise.resolve(empty), { order: chain, limit: chain, range: chain, eq: chain, gte: chain, lte: chain });
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ from: () => ({ select: chain }) }) }));
 const footer = { source: "FAS records", period: "Jul–Sep 2026 (Q3)", n: "= 12", asOf: "Sep 2026" };
 const page = async (params = {}) => renderToStaticMarkup(await DashboardPage({ searchParams: Promise.resolve(params) }));

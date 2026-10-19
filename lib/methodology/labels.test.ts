@@ -10,4 +10,14 @@ describe('F-210 methodology labels', () => {
     expect([indicatorCodes('uninsured'), indicatorCodes('poverty_rate')]).toEqual([['uninsured', 'uninsured_rate'], ['poverty_rate']]);
     expect(['census-sahie', 'census-saipe', 'census-acs', 'other'].map(sourceLabel)).toEqual(['Census SAHIE', 'Census SAIPE', 'Census ACS 5-year', 'other']);
   });
+
+  it('F-210 v3 (D-042): mental-health and court inputs have labels; the per-1,000 rate is shown by its filings row', () => {
+    expect(['mental_distress_rate', 'mh_hpsa_score_max', 'court_filings_juvenile_per_1000'].map(inputLabel)).toEqual([
+      { label: 'Frequent mental distress (adults)', known: true },
+      { label: 'Mental health shortage score (HRSA)', known: true },
+      { label: 'Juvenile court filings per 1,000 residents', known: true },
+    ]);
+    expect(indicatorCodes('court_filings_juvenile_per_1000')).toEqual(['court_filings_juvenile_per_1000', 'court_filings_juvenile']);
+    expect(['cdc-places', 'hrsa-hpsa-mh', 'ut_courts'].map(sourceLabel)).toEqual(['CDC PLACES', 'HRSA mental health shortage areas', 'Utah State Courts']);
+  });
 });

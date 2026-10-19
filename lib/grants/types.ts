@@ -5,6 +5,7 @@ export type Unknown = 'unknown';
 export interface OpportunityEligibility {
   applicant_types?: string[] | null; // e.g. 'nonprofits_non_higher_education_with_501c3', 'state_governments'
   applicant_eligibility_description?: string | null;
+  description?: string | null; // foundation rows (F-502): the form's eligibility notes
   is_cost_sharing?: boolean | null;
   funding_categories?: string[] | null; // e.g. 'health', 'income_security_and_social_services'
 }

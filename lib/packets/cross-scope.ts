@@ -3,6 +3,7 @@
  * statewide packet is unchanged. Rows that fail to load hide the county's M4 (fail closed). Pure apart from `load`. */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { M4_QUARTERS } from '../dashboard/filters';
+import { fetchAll } from '../db/fetch-all';
 import { lastQuarters, quarterOf, quarterRange, type DashboardMetrics } from '../dashboard/metrics-query';
 import { countyHidden } from '../metrics/suppress';
 
@@ -27,7 +28,7 @@ export const CrossScope = {
   /** Every county's episodes in M4's 12-month window ending at `period` (the rows the statewide packet counts); null on a read error. */
   async load(client: SupabaseClient, period: string): Promise<EpisodeCounty[] | null> {
     const { from } = quarterRange(lastQuarters(period, M4_QUARTERS)[0] as string), { to } = quarterRange(period);
-    const { data, error } = await client.from('m4_m5_m6_episodes').select('county_fips,discharge_status,anchor_date').gte('anchor_date', from).lte('anchor_date', to);
-    return error ? null : ((data ?? []) as EpisodeCounty[]);
+    return fetchAll<EpisodeCounty>((a, b) => client.from('m4_m5_m6_episodes').select('county_fips,discharge_status,anchor_date').gte('anchor_date', from).lte('anchor_date', to).order('episode_id').range(a, b))
+      .catch(() => null);
   },
 };

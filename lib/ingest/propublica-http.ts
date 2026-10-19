@@ -4,8 +4,19 @@ import { ProPublica, type FoundationRow, type FunderProfile } from '../../packag
 import { PublicIndicatorIngest } from '../../packages/ingest/public-indicator';
 import { RateLimiter } from './rate-limit';
 import { SahieHttp, type IngestHttpDeps } from './sahie-http';
-// synthetic placeholders; real Utah funder list is George-gated
-export const FUNDER_WATCHLIST = ['Example Family Foundation', 'Sample Community Trust', 'Demo Children Fund', 'Placeholder Mental Health Foundation', 'Test Valley Charitable Foundation'];
+/** Utah private foundations (990-PF filers) that fund children, families or behavioral health; approved by George in chat, 2026-10-18.
+ *  Looked up by EIN (exact match, no name guessing); EINs checked against ProPublica Nonprofit Explorer on 2026-10-18. Public charities (990 filers) load no rows here. */
+export const UTAH_FUNDERS: Record<string, string> = {
+  '45-3240491': 'Sorenson Legacy Foundation', '87-6118245': 'George S. and Dolores Doré Eccles Foundation', '51-0641922': 'Larry H. Miller and Gail Miller Family Foundation',
+  '20-0478665': 'Clark and Christine Ivory Foundation', '74-2639794': 'Semnani Family Foundation', '87-6155073': 'Emma Eccles Jones Foundation', '45-3203840': 'Sorenson Impact Foundation',
+  '87-0483666': 'Florence J. Gillmor Foundation', '87-6150803': 'Lawrence T. and Janet T. Dee Foundation', '23-7185855': 'Marriner S. Eccles Foundation',
+  '87-6116540': 'Ruth Eleanor and John Ernest Bamberger Memorial Foundation', '94-2759395': 'Willard L. Eccles Charitable Foundation', '84-1378232': 'B.W. Bastian Foundation',
+  '74-2425567': 'Robert Harold Burton Foundation', '13-3420599': 'Simmons Family Foundation', '87-6119190': 'Steiner Foundation', '87-6116380': 'Annie Taylor Dee Foundation',
+  '87-0480108': 'Ashton Family Foundation', '84-1393308': 'Daniels Fund',
+  // Added by George in chat, 2026-10-18; both 990-PF filers, EINs checked on ProPublica that day. Michael files via its trustee in St Paul MN; Kahlert is a Maryland foundation with a Utah office.
+  '87-6122556': 'Herbert I. and Elsa B. Michael Foundation', '52-1798711': 'Kahlert Foundation',
+};
+export const FUNDER_WATCHLIST = Object.keys(UTAH_FUNDERS);
 export type ProPublicaRunOpts = { env?: Record<string, string | undefined>; now?: Date; httpFetch?: typeof fetch; client?: SupabaseClient; funders?: string[]; limiter?: RateLimiter;
   load?: (c: SupabaseClient, s: string, sum: string, rows: FoundationRow[]) => ReturnType<typeof FoundationHistoryIngest.load>; recordFailure?: typeof PublicIndicatorIngest.recordFailure };
 export type ProPublicaRunResult = { ingestRunId: string; rowsLoaded: number; sourceId: string; funders: number; notFound: string[] }; const fail = (e: { error: { message: string } | null }, fallback: string) => { if (e.error) throw new Error(e.error.message || fallback); };

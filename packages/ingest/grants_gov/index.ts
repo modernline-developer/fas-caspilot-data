@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 
-/** Simpler.Grants.gov v1 opportunity search (docs/DATA_SOURCES.md `grants_gov`). UNVERIFIED: the sandbox cannot reach the API, so
- * the request body and FIELDS follow the public v1 schema as best known; QA confirms with one search (see PR) and trims the keys.
+/** Simpler.Grants.gov v1 opportunity search (docs/DATA_SOURCES.md `grants_gov`). The request body and FIELDS are checked against the
+ * live OpenAPI recorded in tests/fixtures/grants_gov/simpler-v1-openapi-recorded-2026-10-19.json (contract.test.ts); search results
+ * themselves need the API key, so live values are confirmed on the first keyed run.
  * Tolerant mapper (first key present wins, top-level then `summary`); fails closed when an item has no recognisable id/title. */
 export const FIELDS = {
   id: ['opportunity_id', 'legacy_opportunity_id', 'id'], title: ['opportunity_title', 'title'], funder: ['agency_name', 'agency', 'agency_code'],
@@ -27,7 +28,7 @@ export type OpportunityRow = {
 /** Default themes and filters for FAS (George confirmed the sweeps on 2026-10-15). Assistance Listings: 93.104 children's mental health,
  * 93.243 SAMHSA behavioral health, 93.556 Promoting Safe and Stable Families, 93.590 community-based child abuse prevention,
  * 93.670 child abuse and neglect discretionary, 16.540 juvenile justice (OJJDP), 16.575 crime victim assistance. Agency codes are the
- * API's top-level codes (UNVERIFIED like the rest of this module; an unknown code returns no rows, never a different program). */
+ * API's top-level codes, sent as `top_level_agency` (the recorded schema's `agency` filter takes full codes such as HHS-ACF). */
 export const DEFAULT_CONFIG: SearchConfig = { themes: ['family therapy', 'behavioral health', 'court-involved youth', 'child welfare mental health'],
   applicant_types: ['nonprofits_non_higher_education_with_501c3'], opportunity_status: ['posted', 'forecasted'], page_size: 50,
   assistance_listings: ['93.104', '93.243', '93.556', '93.590', '93.670', '16.540', '16.575'],
@@ -55,7 +56,7 @@ export class GrantsGov {
     if (config.assistance_listings?.length) out.push({ kind: 'listing', label: `listing:${config.assistance_listings.join(',')}`, filters: { ...base, assistance_listing_number: { one_of: config.assistance_listings } } });
     if (config.funding_categories?.length) {
       const filters: Raw = { ...base, funding_category: { one_of: config.funding_categories } };
-      if (config.agencies?.length) filters.agency = { one_of: config.agencies };
+      if (config.agencies?.length) filters.top_level_agency = { one_of: config.agencies };
       out.push({ kind: 'category', label: `category:${config.funding_categories.join(',')}${config.agencies?.length ? `@${config.agencies.join(',')}` : ''}`, filters });
     }
     return out;

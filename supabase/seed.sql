@@ -177,9 +177,7 @@ INSERT INTO match_result (id, org_id, opportunity_id, score, config_id, model_ve
     {"key":"effort_vs_time","label":"Effort vs time","weight":0.1,"value":1,"points":10,"max":10,"reason":"394 days to the 2027-10-31 close date, against 30 days of typical prep","source_refs":["opportunity.close_date","match_config.params.prep_days"]},
     {"key":"blocker_cap","label":"Blocker","weight":0,"value":0,"points":0,"max":0,"reason":"Score capped at 0: Only state governments may apply","source_refs":["opportunity.eligibility.applicant_types"]}
    ]');
--- DS-06a2: synthetic FAS service counties (5 fips) until FAS provides the real list.
-INSERT INTO fas_service_county (fips) VALUES ('49035'), ('49049'), ('49011'), ('49057'), ('49045')
-ON CONFLICT (fips) DO NOTHING;
+-- FAS service counties: all 29 Utah counties come from migration 20261018060000_f211_service_area_all_utah.sql (D-043), not the seed.
 -- F-508f: one synthetic failed strategy draft (local/CI only) so e2e can show the citation report; failed drafts never render as usable.
 INSERT INTO strategy_draft (id, org_id, opportunity_id, snapshot, output, citation_report, model_meta, status, created_by) VALUES
   ('50505050-5050-5050-5050-505050505053', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '10101010-1010-1010-1010-101010101012', '{"opportunity_id":"10101010-1010-1010-1010-101010101012","built_at":"2026-10-16T00:00:00Z","facts":[],"abstracts":[]}', NULL,

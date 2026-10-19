@@ -1,5 +1,6 @@
 // F-504: read the approved match_config, score open opportunities into match_result, and read them back for the panel.
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { fetchAll } from '../db/fetch-all';
 import { AwardHistoryQuery, type StoredAward, summarize } from './award-history';
 import { type FitBand, fitBand } from './band';
 import { checkEligibility, fromMatchFlags } from './eligibility';
@@ -42,9 +43,8 @@ export class MatchQuery {
     const config = { ...approved, params: { ...approved.params, evidence_loaded: await loadedEvidence(client, orgId, now).catch(() => []) } };
     const org = await loadOrgProfile(client, orgId);
     if (org === null) return { scored: 0, configId: config.id, reason: 'org profile missing' };
-    const opps = await client.from('opportunity').select(OPP_COLS).or(`close_date.is.null,close_date.gte.${today(now)}`);
-    if (opps.error) throw new Error(opps.error.message);
-    const rows = ((opps.data ?? []) as (OpportunityInput & { id: string })[]).map((o) => {
+    const opps = await fetchAll<OpportunityInput & { id: string }>((a, b) => client.from('opportunity').select(OPP_COLS).or(`close_date.is.null,close_date.gte.${today(now)}`).order('id').range(a, b));
+    const rows = opps.map((o) => {
       const e = checkEligibility(o, org, now);
       return toMatchResultRow(orgId, o.id, scoreOpportunity(o, org, e, config, now), e, now);
     });
@@ -57,12 +57,12 @@ export class MatchQuery {
   static async list(client: SupabaseClient, orgId: string, now: Date): Promise<MatchList> {
     const config = await MatchQuery.config(client);
     if (config === null) return { config: null, asOf: null, rows: [] };
-    const { data, error } = await client.from('match_result').select('id,opportunity_id,score,components,flags,computed_at,opportunity(title,funder,close_date,award_floor,award_ceiling,assistance_listing)').eq('org_id', orgId).eq('config_id', config.id);
-    if (error) throw new Error(error.message);
+    const cols = 'id,opportunity_id,score,components,flags,computed_at,opportunity(title,funder,close_date,award_floor,award_ceiling,assistance_listing)';
+    const data = await fetchAll<ResultRow>((a, b) => client.from('match_result').select(cols).eq('org_id', orgId).eq('config_id', config.id).order('id').range(a, b) as never);
     const pipe = await client.from('pipeline_status').select('opportunity_id,status').eq('org_id', orgId);
     if (pipe.error) throw new Error(pipe.error.message);
     const status = new Map(((pipe.data ?? []) as { opportunity_id: string; status: string }[]).map((p) => [p.opportunity_id, p.status]));
-    const open = ((data ?? []) as unknown as ResultRow[]).filter((r) => r.opportunity && (r.opportunity.close_date === null || r.opportunity.close_date >= today(now)));
+    const open = data.filter((r) => r.opportunity && (r.opportunity.close_date === null || r.opportunity.close_date >= today(now)));
     const awards = await MatchQuery.awardLines(client, open.map((r) => r.opportunity?.assistance_listing ?? null));
     const rows = open.map((r): MatchItem => {
       let flags: MatchFlags = { eligible: 'unknown', flags: [] };

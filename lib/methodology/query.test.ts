@@ -60,5 +60,26 @@ describe('F-210 methodology query', () => {
     const none = MethodologyQuery.build(seed(), 'production');
     expect([none?.params, none?.checked[0]?.checked, none?.flagged]).toEqual([{}, false, []]);
   });
-});
 
+  it('D-042 v3: the per-1,000 input names both stored rows; ACS is in the footer; the limits name juvenile-only, both vintages and no-HPSA = 0', () => {
+    const weights = { uninsured_rate: 0.25, mental_distress_rate: 0.25, mh_hpsa_score_max: 0.2, court_filings_juvenile_per_1000: 0.2, child_poverty_rate: 0.1 };
+    const rows: [string, string, string][] = [['sahie', 'uninsured_rate', '2023'], ['places', 'mental_distress_rate', '2023'], ['hrsa', 'mh_hpsa_score_max', '2026-10-18'],
+      ['courts', 'court_filings_juvenile', 'FY2026'], ['acs', 'total_population', '2024'], ['saipe', 'child_poverty_rate', '2024']];
+    const names: Record<string, string> = { sahie: 'census-sahie', places: 'cdc-places', hrsa: 'hrsa-hpsa-mh', courts: 'ut_courts', acs: 'census-acs', saipe: 'census-saipe' };
+    const view = MethodologyQuery.build({
+      configs: [{ version: 'v3-mental-health-draft', weights, params: { z_cap: 3, cv_flag_pct: 30 }, created_at: '2026-10-18', approved_by: ADMIN }], scores: [],
+      indicators: rows.map(([source_id, indicator_code, vintage]) => ({ source_id, indicator_code, geo_fips: '49035', value: 5, moe: null, unit: 'count', vintage })),
+      sources: Object.entries(names).map(([id, name]) => ({ id, name, last_success_at: '2026-10-18T00:00:00Z' })),
+    }, 'production');
+    expect(view?.inputs.find((r) => r.key === 'court_filings_juvenile_per_1000')).toEqual({ key: 'court_filings_juvenile_per_1000', label: 'Juvenile court filings per 1,000 residents', known: true,
+      source: 'Utah State Courts', vintage: 'FY2026', asOf: 'Oct 2026', status: 'current', also: [{ label: 'Population', source: 'Census ACS 5-year', vintage: '2024', asOf: 'Oct 2026' }] });
+    expect(view?.inputs.find((r) => r.key === 'uninsured_rate')).not.toHaveProperty('also');
+    expect(view?.footer).toBe('Public sources: Census SAHIE, CDC PLACES, HRSA mental health shortage areas, Utah State Courts, Census ACS 5-year, Census SAIPE · Need score version v3-mental-health-draft · as of Oct 2026');
+    expect(view?.limits).toEqual([
+      ['Court filings are juvenile court only.', 'Justice court is left out (mostly traffic); district-court family cases (divorce, custody, protective orders) cannot be separated yet.'],
+      ['Filings and population years can differ.', 'The per-1,000 rate divides Utah State Courts FY2026 filings by Census ACS 5-year 2024 population.'],
+      ['A county with no designated mental health shortage area counts as a shortage score of 0.', 'No designation means less shortage, so the county is still scored from its other inputs (D-042).'],
+    ]);
+    expect(MethodologyQuery.build(seed(), 'production')?.limits).toEqual([]);
+  });
+});

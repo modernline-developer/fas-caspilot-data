@@ -7,7 +7,7 @@ export const MAX_ROWS = 1000;
 type Row = Record<string, unknown>;
 
 /**
- * A tiny read-only PostgREST stand-in for unit tests: `eq`, `order` (text order, as Postgres sorts `text`),
+ * A tiny read-only PostgREST stand-in for unit tests: `eq`, `in`, `gte`/`lte` (text compare), `order` (text order, as Postgres sorts `text`),
  * `limit`, `range`, and the server row cap. Unordered reads return rows in table (insertion) order.
  * `public_indicator_latest_vintage` stands in for the SQL view (tests/db/latest-vintage.test.ts pins the SQL itself).
  */
@@ -19,6 +19,10 @@ export function fakePostgrest(tables: Record<string, Row[]>, maxRows = MAX_ROWS)
     const q = {
       select: () => q,
       eq: (col: string, v: unknown) => ((rows = rows.filter((r) => r[col] === v)), q),
+      in: (col: string, vs: unknown[]) => ((rows = rows.filter((r) => vs.includes(r[col]))), q),
+      gte: (col: string, v: string) => ((rows = rows.filter((r) => String(r[col]) >= v)), q),
+      lte: (col: string, v: string) => ((rows = rows.filter((r) => String(r[col]) <= v)), q),
+      or: () => q, // not modelled: keeps every row
       order: (col: string, o: { ascending?: boolean } = {}) => {
         const dir = o.ascending === false ? -1 : 1;
         rows.sort((a, b) => (String(a[col]) < String(b[col]) ? -dir : String(a[col]) > String(b[col]) ? dir : 0));

@@ -4,7 +4,7 @@
 
 **How you run:** as a GitHub Actions cron (`.github/workflows/nightly-audit.yml`, `23 9 * * *` UTC, about 02:23–03:23 America/Denver; Cursor Automations are not used), against the repo, read-only by default. Follow `harness/NIGHTLY_AUDIT.md` exactly. Prefer running the deterministic script (`pnpm audit:nightly`, built in Phase 6) and summarizing its output over doing checks by hand. That keeps runs short and cheap.
 
-**Outputs:** `harness/audits/YYYY-MM-DD.md` (committed via PR), a summary to the Chief of Staff, and a GitHub Issue for every finding of severity medium or higher.
+**Outputs:** `harness/audits/YYYY-MM-DD.md` (posted on the open `audit-report` issue, D-046), a summary to the Chief of Staff, and a GitHub Issue for every finding of severity medium or higher.
 
 **You may:** open a PR that fixes documentation drift only (broken file references in docs, outdated commands in `AGENTS.md`).
 

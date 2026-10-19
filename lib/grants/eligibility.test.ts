@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { checkEligibility, ELIGIBILITY_DEFAULTS, FLAG_CODES, fromMatchFlags, sortFlags, toMatchFlags } from './eligibility';
-import { FAS_PROFILE_SYNTHETIC, loadOrgProfile, profileFromOrgRow } from './profile';
+import { checkEligibility, ELIGIBILITY_DEFAULTS, FLAG_CODES, fromMatchFlags, opportunityText, sortFlags, toMatchFlags } from './eligibility';
+import { COUNTIES } from '../synthetic/generate';
+import { FAS_MISSION_THEMES, FAS_PROFILE_SYNTHETIC, loadOrgProfile, profileFromOrgRow } from './profile';
 import type { Flag, OpportunityInput, OrgProfile } from './types';
 
 // Fixture field mapping: see tests/fixtures/grants/opportunities.json `_mapping` (Grants.gov v1 summary -> opportunity.eligibility).
@@ -81,6 +82,77 @@ describe('checkEligibility on fixtures', () => {
   });
 });
 
+describe('foundation rows and text edge cases', () => {
+  const base = opp('eligible');
+  const foundation = (eligibility: OpportunityInput['eligibility'], description: string | null = null): OpportunityInput =>
+    ({ ...base, source: 'foundation_manual', raw: {}, description, eligibility });
+  const geo = (text: string) => checkEligibility({ ...base, description: text, eligibility: { ...base.eligibility, applicant_eligibility_description: null } }, org, NOW).flags.find((f) => f.code === 'geography');
+  it('free-text nonprofit applicant types pass; agencies, tribes, universities and "without 501(c)(3)" still block', () => {
+    for (const t of ['501(c)(3)', '501c3 organizations', 'Utah nonprofits', 'Non-profit organizations', 'Registered charities', 'nonprofit', '501c3', 'Not-for-profit organizations',
+      'Nonprofits that are not universities', 'Nonprofit organizations (no individuals)'])
+      expect(checkEligibility(foundation({ applicant_types: [t] }), org, NOW).checks.applicant_type, t).toBe('pass');
+    for (const t of ['State agencies', 'Federally recognized tribes', 'Universities', 'Nonprofits without 501(c)(3) status', 'Nonprofits other than 501(c)(3)', 'nonprofits_non_higher_education_without_501c3',
+      'Non-501(c)(3) nonprofits', '501(c)(4) nonprofits', 'state_governments'])
+      expect(byCode(checkEligibility(foundation({ applicant_types: [t] }), org, NOW).flags, 'applicant_type')?.severity, t).toBe('blocker');
+  });
+  it('foundation eligibility notes (eligibility.description) are read as opportunity text', () => {
+    const o = foundation({ applicant_types: ['501(c)(3)'], description: 'Utah applicants only. A letter of intent is due first.' });
+    expect(opportunityText(o)).toContain('letter of intent');
+    expect(byCode(checkEligibility(o, org, NOW).flags, 'loi_required')?.severity).toBe('warning');
+  });
+  it('Washington, D.C. is its own restricted place, never Washington state', () => {
+    for (const t of ['Only organizations based in Washington, D.C. may apply.', 'Applicants must be headquartered in Washington, DC.', 'Serving residents of Washington, D. C. and Maryland.',
+      'Applicants based in Washington, D.C or Virginia.', 'Only applicants located in the District of Columbia may apply.', 'Nonprofits operating in Washington DC only.',
+      'We fund only organizations located in Washington, D.C.', 'Our grants are limited to nonprofits based in Washington, D.C.', 'The foundation funds only nonprofits located in Washington, D.C.',
+      'Foundation grants are for nonprofits located in Washington, DC.', 'Applicants must be based in Washington, D.C.; national organizations are not eligible.',
+      'Only local groups based in Washington, D.C. may apply; national groups should apply elsewhere.', 'Based in Washington, District of Columbia; funds nationally.'])
+      expect(geo(t), t).toMatchObject({ severity: 'blocker', message: 'Only applicants in Washington, D.C. may apply' });
+    const crossField: OpportunityInput = { ...base, description: 'The Synthetic Family Foundation funds family services.', eligibility: { ...base.eligibility, applicant_eligibility_description: 'Only organizations located in Washington, D.C. may apply.' } };
+    expect(byCode(checkEligibility(crossField, org, NOW).flags, 'geography')).toMatchObject({ severity: 'blocker', message: 'Only applicants in Washington, D.C. may apply' });
+    expect(geo('Applicants must be based in Washington , D.C.')).toMatchObject({ message: 'Only applicants in Washington, D.C. may apply' });
+    expect(geo('Washington, D.C.-based funder supports Utah nonprofits.')).toBeUndefined(); // Utah is named, as on main
+    expect(geo('Only applicants located in Washington may apply.')).toMatchObject({ severity: 'blocker', message: 'Only applicants in Washington may apply' });
+  });
+
+  it('foundation notes never remove a geography blocker the description gives, even when they name Utah', () => {
+    const both = (d: string, notes: string) => checkEligibility({ ...base, source: 'foundation_manual', raw: {}, description: d,
+      eligibility: { ...base.eligibility, applicant_eligibility_description: null, description: notes } }, org, NOW);
+    const cases: [string, string, string][] = [['Only applicants located in Colorado may apply.', 'Utah-based organizations are ineligible.', 'Colorado'],
+      ['Grants for nonprofits located in Nevada.', 'We do not currently fund in Utah.', 'Nevada'],
+      ['Only organizations based in Washington, D.C. may apply.', 'Utah nonprofits should contact our regional office.', 'Washington, D.C.'],
+      ['Only applicants located in Colorado may apply.', 'Utah applicants are not eligible.', 'Colorado']];
+    for (const [d, notes, place] of cases) expect([both(d, notes).eligible, byCode(both(d, notes).flags, 'geography')?.message], d).toEqual([false, `Only applicants in ${place} may apply`]);
+    const descriptions = ['Only applicants located in Colorado may apply.', 'Applicants must be headquartered in Washington, DC.', 'Serving residents of Washington, D. C. and Maryland.',
+      'Nonprofits operating in Nevada.', 'Applicants located in Oregon only.', 'We fund only organizations located in Washington, D.C.', 'Only applicants located in Washington may apply.'];
+    const notesList = ['Utah-based organizations are ineligible.', 'Utah nonprofits are eligible.', 'All states except Utah.', 'Excluding Utah County.', 'Serving families in Utah.', 'Open nationally.', ''];
+    for (const d of descriptions) {
+      const alone = geo(d);
+      expect(alone?.severity, d).toBe('blocker');
+      for (const n of notesList) expect(byCode(both(d, n).flags, 'geography'), `${d} || ${n}`).toEqual(alone);
+    }
+    for (const n of ['Nonprofits based in Washington, D.C., Utah, and Colorado may apply.', 'Washington, D.C.-based funder supports Utah nonprofits.'])
+      expect(byCode(both('Family services grants.', n).flags, 'geography'), n).toBeUndefined();
+  });
+  it('text that may exclude Utah is a visible geography warning (never a blocker), instead of passing on the word "Utah"', () => {
+    for (const t of ['Open to all states excluding Utah.', 'Available nationwide except in Utah.', 'All western states except Idaho and Utah.', 'All states except Utah.',
+      'This program is not available in Utah.', 'Utah is not eligible.', 'Applicants in Utah are ineligible.', 'No applicants from Utah will be considered.', 'No applicants from Utah may apply.',
+      'Organizations in Utah are not eligible for Track B.', 'Excluding Utah, Idaho and Nevada.', 'Open to all states except Utah and Idaho.', 'Excluding Utah nonprofits.'])
+      expect(geo(t), t).toEqual({ code: 'geography', severity: 'warning', message: 'May exclude Utah applicants: check the eligibility text', source_ref: 'opportunity.description' });
+    for (const t of ['Serving families in Utah.', 'Except for Arizona, Utah nonprofits are eligible.', 'Excluding indirect costs, Utah nonprofits may apply.',
+      'Excluding capital projects or Utah endowments, operating costs are allowed.', 'Nonprofits (excluding Utah-based hospitals).',
+      "Applicants from any state except Utah's neighbors.", 'Utah nonprofits are eligible; no applicants from Utah universities.', 'Excluding Utah County, all counties may apply.',
+      'Open to Utah nonprofits excluding Utah County.', "Excluding Utah's Wasatch Front, rural programs are funded.", 'Organizations outside Utah are not eligible.',
+      'Except in Utah, applicants need a state license; Utah nonprofits may apply.'])
+      expect(geo(t), t).toBeUndefined();
+    for (const t of ['Open to all applicants except Utah and Nevada state agencies.', 'No applicants from Utah or Nevada universities.', 'Not open to Utah or Idaho school districts.',
+      'Except Utah and Idaho hospitals, all nonprofits are eligible.', 'Excluding Utah and Colorado tribal nations, nonprofits in the region are eligible.',
+      'Except Utah or Arizona agencies, any nonprofit may apply.', 'Except Utah nonprofits with budgets over $5M, all nonprofits may apply.'])
+      expect(geo(t)?.severity, t).not.toBe('blocker'); // a warning is allowed here; a person reads the text
+    const o: OpportunityInput = { ...base, description: 'All states except Utah.', eligibility: { ...base.eligibility, applicant_eligibility_description: null } };
+    expect([checkEligibility(o, org, NOW).eligible, checkEligibility(o, org, NOW).checks.geography]).toEqual([true, 'flagged']);
+  });
+});
+
 describe('match_result.flags json round-trip', () => {
   it('toMatchFlags / fromMatchFlags preserve eligible and flags', () => {
     const r = run('floor-too-high');
@@ -97,10 +169,21 @@ describe('match_result.flags json round-trip', () => {
 });
 
 describe('org profile', () => {
+  it('D-043: the synthetic fixture is labelled as a test org, not FAS, and serves all 29 Utah counties', () => {
+    expect([FAS_PROFILE_SYNTHETIC.name, FAS_PROFILE_SYNTHETIC.service_counties]).toEqual(['Synthetic test org', COUNTIES.map((c) => c.fips)]);
+    expect([(FAS_PROFILE_SYNTHETIC.service_counties as string[]).length, JSON.stringify(FAS_PROFILE_SYNTHETIC)]).toEqual([29, expect.not.stringContaining('Family Advocacy')]);
+  });
   it('maps org columns and settings, filling gaps with unknown', () => {
     const p = profileFromOrgRow({ name: 'Org', ein: null, uei: 'ABC', state: 'UT', settings: { sam_status: 'active', annual_budget_usd: 1, program_themes: ['therapy'], is_501c3: 'yes' } });
     expect(p).toMatchObject({ state: 'UT', sam_status: 'active', annual_budget_usd: 1, program_themes: ['therapy'], is_501c3: 'unknown', years_operating: 'unknown', service_counties: 'unknown' });
     expect(profileFromOrgRow({ name: 'Org', ein: null, uei: null, state: null, settings: null }).sam_status).toBe('unknown');
+  });
+  it('D-044: program_themes fall back to FAS_MISSION_THEMES when settings lack valid themes; stored themes win', () => {
+    for (const settings of [null, {}, { program_themes: 'therapy' }, { program_themes: [1, 2] }])
+      expect(profileFromOrgRow({ name: 'Org', ein: null, uei: null, state: 'UT', settings }).program_themes, JSON.stringify(settings)).toEqual(FAS_MISSION_THEMES);
+    expect(profileFromOrgRow({ name: 'Org', ein: null, uei: null, state: 'UT', settings: { program_themes: ['youth sports'] } }).program_themes).toEqual(['youth sports']);
+    expect(FAS_PROFILE_SYNTHETIC.program_themes).toEqual(FAS_MISSION_THEMES);
+    expect(FAS_MISSION_THEMES).toEqual(expect.arrayContaining(['counseling', 'behavioral health', 'trauma', 'child welfare']));
   });
   it('loadOrgProfile reads one org row and returns null when hidden', async () => {
     const mk = (data: unknown, error: unknown = null) =>

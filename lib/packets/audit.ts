@@ -3,6 +3,7 @@
  * the DOCX/CSV exports (`PacketQuery.load` with no actor, so nothing is written). The audit reads with the service role, which bypasses RLS, so
  * every org-owned table and metric view is filtered to one org here; public tables (need score, sources) are read as they are. */
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { fetchAll } from '../db/fetch-all';
 import { COUNTIES } from '../synthetic/generate';
 import { assertPacket, type Violation } from './assert';
 import type { PacketScope, PacketVariant } from './model';
@@ -32,9 +33,8 @@ export async function auditPackets(client: SupabaseClient, orgIds: string[], now
   const out: PacketAudit = { checked: [], findings: [] };
   for (const org of orgIds) {
     const scoped = orgScoped(client, org);
-    const cases = await scoped.from('case').select('county_fips');
-    if (cases.error) throw new Error(`case: ${cases.error.message}`);
-    const fips = new Set((cases.data as { county_fips: string | null }[]).map((c) => c.county_fips));
+    const cases = await fetchAll<{ county_fips: string | null }>((a, b) => scoped.from('case').select('county_fips').order('id').range(a, b)).catch((e: Error) => { throw new Error(`case: ${e.message}`); });
+    const fips = new Set(cases.map((c) => c.county_fips));
     const runs: [PacketVariant, PacketScope][] = [['board', {}], ['grant', {}], ...COUNTIES.filter((c) => fips.has(c.fips)).map((c): [PacketVariant, PacketScope] => ['grant', { county: c.fips }])];
     for (const [variant, scope] of runs) {
       const name = `org ${org.slice(0, 8)} · ${variant}${scope.county ? ` · ${scope.county}` : ''}`;

@@ -47,6 +47,9 @@ export const SUPPRESSION_COPY = [
 ];
 export const RELATED_PARTY_COPY = 'FAS pays its sister practice, Connections Counseling Services, for some of the therapy it funds. The share of therapy dollars going to affiliated providers is always shown with the average hourly rate for affiliated and other providers.';
 const FEWER = 'fewer than 11', HIDDEN = 'hidden';
+/** D-043: FAS serves all of Utah, so a full list reads as one phrase, never 29 names. */
+export const STATEWIDE = `All ${COUNTIES.length} Utah counties (statewide)`;
+export const serviceArea = (names: string[]): string => (COUNTIES.every((c) => names.includes(c.name)) ? STATEWIDE : names.join(', '));
 export const countyName = (fips: string | undefined): string | null => { const c = COUNTIES.find((x) => x.fips === fips); return c ? `${c.name} County` : null; };
 /** Effective scope: the board packet is always statewide; a grant packet is statewide unless a known county is given. */
 export function scopeLabel(variant: PacketVariant, scope: PacketScope): string { return (variant === 'grant' && countyName(scope.county)) || 'Statewide'; }
@@ -56,6 +59,8 @@ const shown = (v: string | null, n: number): string => v ?? (n < 11 ? FEWER : HI
 const fig = (label: string, value: string, asOf: string, src: string, kind: Figure['kind'] = 'value'): Figure => ({ label, value, kind, sourceLabel: src, asOf });
 const title = (id: string) => METRIC_CARDS.find((c) => c.id === id)?.title ?? id;
 /** Need indicators from the need-map column note `Census SAHIE 2023 · as of Oct 2026`. */
+/** A day-level vintage (HPSA's is its run date, `2026-10-18`) prints as its month: packets never show an exact date (PRIVACY_AND_COMPLIANCE). */
+export const monthVintage = (s: string): string => s.replace(/\b\d{4}-\d{2}-\d{2}\b/g, (d) => NeedMapQuery.monthYear(`${d}T12:00:00Z`));
 const splitNote = (note: string): [string, string] => { const [src, asOf] = note.split(' · as of '); return [src ?? note, asOf ?? NOT_AVAILABLE]; };
 export function needProfile(x: PacketInput): PacketSection {
   const fas = `FAS records · ${asOfNote(x.asOf)}`, rows = x.need?.rows ?? [], src = x.need?.footer ?? NOT_AVAILABLE, county = x.variant === 'grant' ? countyName(x.scope.county) : null;
@@ -64,14 +69,15 @@ export function needProfile(x: PacketInput): PacketSection {
   const row = county ? rows.find((r) => r.name === county) : undefined;
   if (county && row) {
     // DS-06b keeps the as-of month in `sources` (the column note is `<source> <vintage>`); older notes with ` · as of ` still parse.
-    const figures = (x.need?.columns ?? []).map((c) => { const [s, a] = splitNote(c.note); return fig(c.label, row.cells[c.code] ?? NOT_AVAILABLE, x.need?.sources?.find((q) => q.code === c.code)?.asOf ?? a, s); });
+    const figures = (x.need?.columns ?? []).map((c) => { const [s, a] = splitNote(c.note); return fig(c.label, row.cells[c.code] ?? NOT_AVAILABLE, x.need?.sources?.find((q) => q.code === c.code)?.asOf ?? a, monthVintage(s)); });
     const rank = row.status === 'Ranked' ? `ranks ${row.rank} Utah counties with a need score (version ${x.need?.version}, score ${row.score}; ${coverage})` : `has no published need score (${row.status})`;
     return { id: 'need-profile', title: SECTION_TITLES['need-profile'], paragraphs: [`${county} ${rank}. Public indicators for the county are listed below with their source and vintage.`], figures, source: src };
   }
   const top = rows.filter((r) => r.status === 'Ranked').slice(0, 5).map((r) => `${r.name} (rank ${r.rank})`);
   const paragraphs = [top.length ? `Highest-need Utah counties on the FAS need score (version ${x.need?.version}; ${coverage}): ${top.join(', ')}.` : 'The county need score is not available yet.'];
-  if (x.variant === 'board') paragraphs.push(x.serviceCounties.length ? `FAS service counties: ${x.serviceCounties.join(', ')}.` : 'FAS service counties are not available yet.');
-  return { id: 'need-profile', title: SECTION_TITLES['need-profile'], paragraphs, figures: x.variant === 'board' ? [fig('Service counties', x.serviceCounties.join(', ') || NOT_AVAILABLE, x.asOf, 'FAS records')] : [], source: top.length ? src : fas };
+  const area = serviceArea(x.serviceCounties);
+  if (x.variant === 'board') paragraphs.push(!x.serviceCounties.length ? 'FAS service counties are not available yet.' : area === STATEWIDE ? `FAS serves all ${COUNTIES.length} Utah counties (statewide).` : `FAS service counties: ${area}.`);
+  return { id: 'need-profile', title: SECTION_TITLES['need-profile'], paragraphs, figures: x.variant === 'board' ? [fig('Service counties', area || NOT_AVAILABLE, x.asOf, 'FAS records')] : [], source: top.length ? src : fas };
 }
 export function fasResults(x: PacketInput): PacketSection {
   const m = x.metrics, src = `FAS records · ${quarterLabel(x.period)}`, f: Figure[] = [];
@@ -91,10 +97,10 @@ export function outcomes(x: PacketInput): PacketSection {
 }
 export function methodologySources(x: PacketInput): PacketSection {
   const v = x.method, period = quarterLabel(x.period);
-  const figures = v ? v.weights.map((w) => { const i = v.inputs.find((r) => r.key === w.key); return fig(w.label, `weight ${w.weight} (${w.share})`, i?.asOf ?? NOT_AVAILABLE, `${i?.source ?? NOT_AVAILABLE} ${i?.vintage ?? ''}`.trim()); }) : [];
+  const figures = v ? v.weights.map((w) => { const i = v.inputs.find((r) => r.key === w.key); return fig(w.label, `weight ${w.weight} (${w.share})`, i?.asOf ?? NOT_AVAILABLE, monthVintage(`${i?.source ?? NOT_AVAILABLE} ${i?.vintage ?? ''}`.trim())); }) : [];
   const paragraphs = [v ? `Need score version ${v.version}, approved ${v.approvedLabel}: a weighted score of the public inputs below (weights sum to ${v.sum}).${v.synthetic ? ' Synthetic placeholder weights are in use.' : ''}` : 'Need score methodology is not available yet.',
     `FAS results cover ${period} and compare to the quarter before, except completion by income band (M4), which covers the ${windowLabel(x.period)} and is not compared. Metric definitions follow the FAS Evidence methodology (M1–M6, O1); suppression follows the rule in the suppression note.`,
-    `Sources: ${v ? v.inputs.map((i) => `${i.source} (${i.vintage}, ${asOfNote(i.asOf)})`).join('; ') : NOT_AVAILABLE}; FAS records (${asOfNote(x.asOf)}).`];
+    `Sources: ${v ? v.inputs.map((i) => `${i.source} (${monthVintage(i.vintage)}, ${asOfNote(i.asOf)})`).join('; ') : NOT_AVAILABLE}; FAS records (${asOfNote(x.asOf)}).`];
   return { id: 'methodology-sources', title: SECTION_TITLES['methodology-sources'], paragraphs, figures, source: v?.footer ?? `FAS records · ${asOfNote(x.asOf)}` };
 }
 export function relatedParty(x: PacketInput): PacketSection {
