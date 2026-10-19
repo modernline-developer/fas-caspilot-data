@@ -1,7 +1,7 @@
 {
   "_readme": "Contract for the build. All features start 'failing'. Only QA sets status to 'passing', and only with evidence links. Nobody edits acceptance criteria without George's approval.",
   "version": 1,
-  "updated": "2026-10-13",
+  "updated": "2026-10-19",
   "features": [
     {
       "id": "F-000",
@@ -53,8 +53,12 @@
         "QA re-runs 3 random sample calls"
       ],
       "human_gate": "none",
-      "status": "failing",
-      "evidence": []
+      "status": "passing",
+      "evidence": [
+        "https://github.com/aimogga/fas-caspilot-data/pull/339#issuecomment-6241763405 (QA PASS at 1c21909; merged as 4d9cbff)",
+        "15 source cards in docs/research/; ut_transparency sample call documented as blocked on BigQuery (accepted at #339)",
+        "QA status sweep 2026-10-19 at main 59dfea9, CI https://github.com/aimogga/fas-caspilot-data/actions/runs/39198485062"
+      ]
     },
     {
       "id": "F-003",
@@ -185,7 +189,8 @@
       "human_gate": "none",
       "status": "passing",
       "evidence": [
-        "Vercel project fas-caspilot-data (prj_h82wuvUsj0xky8eBSvyrnXZaUO2b, team_6gHyCrnPwAadJtOdkdgiM1WB), Git repo aimogga/fas-caspilot-data: exactly 2 env vars NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY (sb_publishable_, not service_role), both scoped preview+development only, hiddenProductionEnvCount 0; production builds canceled by Ignored Build Step (e.g. dpl_Atfw8wNfnQPkBgxikFprU57B117z on main 4c2d83a)",
+        "Vercel project fas-caspilot-data (prj_h82wuvUsj0xky8eBSvyrnXZaUO2b, team_6gHyCrnPwAadJtOdkdgiM1WB), Git repo aimogga/fas-caspilot-data: exactly 2 env vars NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY (sb_publishable_, not service_role), ",
+        "both scoped preview+development only, hiddenProductionEnvCount 0; production builds canceled by Ignored Build Step (e.g. dpl_Atfw8wNfnQPkBgxikFprU57B117z on main 4c2d83a)",
         "Supabase fas-dev zlizvzpatfyhdydfmxef (non-production; https://zlizvzpatfyhdydfmxef.supabase.co) verified read-only by QA 2026-10-10 15:10 MT: seed-103 synthetic only (org 'FAS Synthetic', 200 f103 cases, 12 'Provider NNN' providers, 3 auth users all @example.test)",
         "https://github.com/aimogga/fas-caspilot-data/pull/25 (vercel[bot] preview https://fas-caspilot-data-git-cursor-ci-pipeli-a4819f-aimoggas-projects.vercel.app, dpl_CpRggKfosCiiZQocTFdpzJnr7dJ4 READY target preview at 829dc10)",
         "https://github.com/aimogga/fas-caspilot-data/pull/27 (vercel[bot] preview https://fas-caspilot-data-git-docs-progress-checklist-aimoggas-projects.vercel.app, dpl_6LBcVFuS1w7xC9btWkk5SJBgP3uY READY target preview at cd9d849; docs-only PR also gets a preview)",
@@ -232,8 +237,10 @@
       "status": "passing",
       "evidence": [
         "https://github.com/aimogga/fas-caspilot-data/pull/86#issuecomment-6133995989 (QA PASS at 513d3b0, F-202 part 1: packages/ingest/sahie parser with recorded fixture, fail closed on partial set, census-sahie source migration; squash-merged at 2d44deb)",
-        "https://github.com/aimogga/fas-caspilot-data/pull/92#issuecomment-6134791867 (QA PASS at 6741f21, F-202 part 2: SahieHttp fetch, parse, fill, load and token-gated POST /api/ingest/sahie; inactive n8n/census-sahie.json with $env.FAS_INGEST_SAHIE_URL and no hardcoded year; squash-merged at 5f547d3)",
-        "Live end-to-end ingest on fas-dev (zlizvzpatfyhdydfmxef), recorded by QA 2026-10-12: POST at 23:46:22 UTC returned 200 with 58 rows; public_indicator uninsured_count and uninsured_rate for 2024, all 29 Utah counties, 0 nulls, source census-sahie, ingest_run ok with checksum; re-run at 23:46:31 UTC stayed at 58 rows with 0 duplicates"
+        "https://github.com/aimogga/fas-caspilot-data/pull/92#issuecomment-6134791867 (QA PASS at 6741f21, F-202 part 2: SahieHttp fetch, parse, fill, load and token-gated POST /api/ingest/sahie; inactive n8n/census-sahie.json with $env.FAS_INGEST_SAHIE_URL and no hardcoded year; ",
+        "squash-merged at 5f547d3)",
+        "Live end-to-end ingest on fas-dev (zlizvzpatfyhdydfmxef), recorded by QA 2026-10-12: POST at 23:46:22 UTC returned 200 with 58 rows; public_indicator uninsured_count and uninsured_rate for 2024, all 29 Utah counties, 0 nulls, source census-sahie, ingest_run ok with checksum; ",
+        "re-run at 23:46:31 UTC stayed at 58 rows with 0 duplicates"
       ]
     },
     {
@@ -253,8 +260,10 @@
       "human_gate": "none",
       "status": "passing",
       "evidence": [
-        "https://github.com/aimogga/fas-caspilot-data/pull/105#issuecomment-6136914016 (QA PASS at af26c70: packages/ingest/saipe fetch, parse, requireComplete (rejects, 29 counties, single vintage; mutation-checked), pinned checksum, token-gated POST /api/ingest/saipe, inactive n8n/census-saipe.json with $env only, census-saipe source migration with commercial_ok=false; squash-merged at 6f65d72)",
-        "Live end-to-end ingest on fas-dev (zlizvzpatfyhdydfmxef), recorded by QA 2026-10-13: POST at 02:31:07 UTC returned 200 with 58 rows; public_indicator poverty_count and poverty_rate for 2024, all 29 Utah counties, source census-saipe, ingest_run ok with checksum b5ef4722; re-run at 02:31:13 UTC stayed at 58 rows with 0 duplicates"
+        "https://github.com/aimogga/fas-caspilot-data/pull/105#issuecomment-6136914016 (QA PASS at af26c70: packages/ingest/saipe fetch, parse, requireComplete (rejects, 29 counties, single vintage; ",
+        "mutation-checked), pinned checksum, token-gated POST /api/ingest/saipe, inactive n8n/census-saipe.json with $env only, census-saipe source migration with commercial_ok=false; squash-merged at 6f65d72)",
+        "Live end-to-end ingest on fas-dev (zlizvzpatfyhdydfmxef), recorded by QA 2026-10-13: POST at 02:31:07 UTC returned 200 with 58 rows; public_indicator poverty_count and poverty_rate for 2024, all 29 Utah counties, source census-saipe, ingest_run ok with checksum b5ef4722; ",
+        "re-run at 02:31:13 UTC stayed at 58 rows with 0 duplicates"
       ]
     },
     {
@@ -274,7 +283,8 @@
       "human_gate": "none",
       "status": "passing",
       "evidence": [
-        "https://github.com/aimogga/fas-caspilot-data/pull/110#issuecomment-6139375306 (QA PASS at 98ff670, F-204 part 2: ACS DB integration test (29 counties, provenance source_id/vintage/ingest_run_id, not_published, idempotent), fallback-vintage test, 4/4 mutations killed; squash-merged at a54e1de). Part 1: PR #109 (packages/ingest/acs5 parser with recorded fixture, inactive n8n/census-acs.json; squash-merged at abc93bb)"
+        "https://github.com/aimogga/fas-caspilot-data/pull/110#issuecomment-6139375306 (QA PASS at 98ff670, F-204 part 2: ACS DB integration test (29 counties, provenance source_id/vintage/ingest_run_id, not_published, idempotent), fallback-vintage test, 4/4 mutations killed; ",
+        "squash-merged at a54e1de). Part 1: PR #109 (packages/ingest/acs5 parser with recorded fixture, inactive n8n/census-acs.json; squash-merged at abc93bb)"
       ]
     },
     {
@@ -292,8 +302,12 @@
         "integration: load into local DB"
       ],
       "human_gate": "none",
-      "status": "failing",
-      "evidence": []
+      "status": "passing",
+      "evidence": [
+        "https://github.com/aimogga/fas-caspilot-data/pull/313#issuecomment-6241126319 (QA PASS at 14f7516; merged as 59735a8)",
+        "tests: packages/ingest/hrsa_hpsa_mh/hrsa_hpsa_mh.test.ts, tests/db/hpsa-load.test.ts; sweep: live CSV parsed to 87 rows, 0 rejects",
+        "QA status sweep 2026-10-19 at main 59dfea9, CI https://github.com/aimogga/fas-caspilot-data/actions/runs/39198485062"
+      ]
     },
     {
       "id": "F-206",
@@ -310,8 +324,12 @@
         "integration: load into local DB"
       ],
       "human_gate": "none",
-      "status": "failing",
-      "evidence": []
+      "status": "passing",
+      "evidence": [
+        "https://github.com/aimogga/fas-caspilot-data/pull/313#issuecomment-6241126319 (QA PASS at 14f7516; merged as 59735a8)",
+        "tests: packages/ingest/cdc_places/cdc_places.test.ts, tests/db/places-load.test.ts",
+        "QA status sweep 2026-10-19 at main 59dfea9, CI https://github.com/aimogga/fas-caspilot-data/actions/runs/39198485062"
+      ]
     },
     {
       "id": "F-207",
@@ -328,8 +346,12 @@
         "integration: load into local DB"
       ],
       "human_gate": "none",
-      "status": "failing",
-      "evidence": []
+      "status": "passing",
+      "evidence": [
+        "#173 (93c8b2d) and #203 (8695fa0) merged on CI only; this sweep is the QA record",
+        "tests: packages/ingest/ut_courts/ut_courts.test.ts, tests/db/ut-courts-load.test.ts; sweep: live workbook parsed to 1,972 rows, 0 rejects",
+        "QA status sweep 2026-10-19 at main 59dfea9, CI https://github.com/aimogga/fas-caspilot-data/actions/runs/39198485062"
+      ]
     },
     {
       "id": "F-208",
@@ -346,8 +368,12 @@
         "integration: load into local DB"
       ],
       "human_gate": "none",
-      "status": "failing",
-      "evidence": []
+      "status": "passing",
+      "evidence": [
+        "https://github.com/aimogga/fas-caspilot-data/pull/313#issuecomment-6241126319 (QA PASS at 14f7516; merged as 59735a8)",
+        "tests: packages/ingest/va_vetpop/va_vetpop.test.ts, tests/db/vetpop-load.test.ts",
+        "QA status sweep 2026-10-19 at main 59dfea9, CI https://github.com/aimogga/fas-caspilot-data/actions/runs/39198485062"
+      ]
     },
     {
       "id": "F-209",
@@ -362,8 +388,12 @@
         "e2e: freshness.spec.ts screenshot"
       ],
       "human_gate": "none",
-      "status": "failing",
-      "evidence": []
+      "status": "passing",
+      "evidence": [
+        "https://github.com/aimogga/fas-caspilot-data/pull/349#issuecomment-6244265698 (QA PASS at 7978dc7; merged as 14b632e)",
+        "tests: tests/e2e/freshness.spec.ts, lib/freshness/*.test.ts, tests/db/latest-vintage.test.ts",
+        "QA status sweep 2026-10-19 at main 59dfea9, CI https://github.com/aimogga/fas-caspilot-data/actions/runs/39198485062"
+      ]
     },
     {
       "id": "F-210",
@@ -380,8 +410,13 @@
         "golden: expected ranking"
       ],
       "human_gate": "none",
-      "status": "failing",
-      "evidence": []
+      "status": "passing",
+      "evidence": [
+        "https://github.com/aimogga/fas-caspilot-data/pull/141#issuecomment-6157329643 (QA PASS at a7338c3; merged as 39b2c39)",
+        "https://github.com/aimogga/fas-caspilot-data/pull/367#issuecomment-6259396631 (QA PASS at 9ab82bf; merged as 2cf122e)",
+        "tests: lib/need-score/*.test.ts (golden tests/golden/need-score-ranking.json), tests/e2e/methodology.spec.ts",
+        "QA status sweep 2026-10-19 at main 59dfea9, CI https://github.com/aimogga/fas-caspilot-data/actions/runs/39198485062"
+      ]
     },
     {
       "id": "F-211",
@@ -396,8 +431,13 @@
         "e2e: map.spec.ts screenshot"
       ],
       "human_gate": "none",
-      "status": "failing",
-      "evidence": []
+      "status": "passing",
+      "evidence": [
+        "https://github.com/aimogga/fas-caspilot-data/pull/113#issuecomment-6139629127 (QA PASS at 192b75a; merged as f4678ca)",
+        "https://github.com/aimogga/fas-caspilot-data/pull/368#issuecomment-6259102814 (QA PASS at 40ee16f; merged as 93b1ab9)",
+        "tests: tests/e2e/map.spec.ts, lib/need-map/*.test.ts",
+        "QA status sweep 2026-10-19 at main 59dfea9, CI https://github.com/aimogga/fas-caspilot-data/actions/runs/39198485062"
+      ]
     },
     {
       "id": "F-301",
@@ -416,8 +456,12 @@
         "unit: validators"
       ],
       "human_gate": "none",
-      "status": "failing",
-      "evidence": []
+      "status": "passing",
+      "evidence": [
+        "#165 (c8f761c), #167 (6c8f9af), #170 (78c10cf) had no QA PASS; this sweep is the QA record",
+        "tests: tests/e2e/upload.spec.ts, lib/intake/csv.test.ts, mapping.test.ts, validate.test.ts, commit.test.ts, tests/db/intake-commit.test.ts",
+        "QA status sweep 2026-10-19 at main 59dfea9, CI https://github.com/aimogga/fas-caspilot-data/actions/runs/39198485062"
+      ]
     },
     {
       "id": "F-302",
@@ -433,8 +477,12 @@
         "e2e: entry-forms.spec.ts"
       ],
       "human_gate": "none",
-      "status": "failing",
-      "evidence": []
+      "status": "passing",
+      "evidence": [
+        "#169 (6c8e625) had no QA PASS; this sweep is the QA record",
+        "tests: lib/intake/entry.test.ts (all 5 entities, audit_log), tests/e2e/entry-forms.spec.ts",
+        "QA status sweep 2026-10-19 at main 59dfea9, CI https://github.com/aimogga/fas-caspilot-data/actions/runs/39198485062"
+      ]
     },
     {
       "id": "F-303",
@@ -449,8 +497,13 @@
         "e2e: aggregate.spec.ts"
       ],
       "human_gate": "none",
-      "status": "failing",
-      "evidence": []
+      "status": "passing",
+      "evidence": [
+        "https://github.com/aimogga/fas-caspilot-data/pull/315#issuecomment-6231500546 (QA PASS at 7bcb1c6; merged as 68356a5)",
+        "https://github.com/aimogga/fas-caspilot-data/pull/333#issuecomment-6236551255 (QA PASS at 5ee9085; merged as d2b688a)",
+        "tests: tests/e2e/aggregate.spec.ts, lib/intake/aggregate.test.ts, lib/packets/packets.test.ts",
+        "QA status sweep 2026-10-19 at main 59dfea9, CI https://github.com/aimogga/fas-caspilot-data/actions/runs/39198485062"
+      ]
     },
     {
       "id": "F-304",
@@ -467,8 +520,12 @@
         "unit: edge cases (missing dates, zero denominators)"
       ],
       "human_gate": "none",
-      "status": "failing",
-      "evidence": []
+      "status": "passing",
+      "evidence": [
+        "https://github.com/aimogga/fas-caspilot-data/pull/155#issuecomment-6157387145 (QA PASS at a9b4325; merged as 2820bc1)",
+        "tests: lib/metrics/compute.test.ts (exact match to tests/golden/metrics.json), tests/db/metrics-views.test.ts",
+        "QA status sweep 2026-10-19 at main 59dfea9, CI https://github.com/aimogga/fas-caspilot-data/actions/runs/39198485062"
+      ]
     },
     {
       "id": "F-305",
@@ -483,8 +540,12 @@
         "golden: outcomes fixture"
       ],
       "human_gate": "none",
-      "status": "failing",
-      "evidence": []
+      "status": "passing",
+      "evidence": [
+        "https://github.com/aimogga/fas-caspilot-data/pull/154#issuecomment-6157379582 (QA PASS at d9039ba; merged as 2820bc1)",
+        "tests: lib/metrics/outcomes.test.ts (exact match to tests/golden/outcomes.json), instruments.test.ts",
+        "QA status sweep 2026-10-19 at main 59dfea9, CI https://github.com/aimogga/fas-caspilot-data/actions/runs/39198485062"
+      ]
     },
     {
       "id": "F-306",
@@ -501,8 +562,12 @@
         "db: shared views never return cells < 11"
       ],
       "human_gate": "none",
-      "status": "failing",
-      "evidence": []
+      "status": "passing",
+      "evidence": [
+        "https://github.com/aimogga/fas-caspilot-data/pull/350#issuecomment-6244079640 (QA PASS at d2f2228; merged as 034fcb1)",
+        "tests: lib/metrics/suppress.test.ts (incl. complementary), tests/db/metrics-views.test.ts, lib/packets/cross-scope.test.ts",
+        "QA status sweep 2026-10-19 at main 59dfea9, CI https://github.com/aimogga/fas-caspilot-data/actions/runs/39198485062"
+      ]
     },
     {
       "id": "F-401",
@@ -518,8 +583,12 @@
         "e2e: team-dashboard.spec.ts screenshot"
       ],
       "human_gate": "none",
-      "status": "failing",
-      "evidence": []
+      "status": "passing",
+      "evidence": [
+        "https://github.com/aimogga/fas-caspilot-data/pull/114#issuecomment-6139262301 (QA PASS at 59663d9; merged as 0864d97); #162, #166 merged under D-037, this sweep is their QA record",
+        "tests: tests/e2e/team-dashboard.spec.ts (screenshots 375/800/1024/1440, as-of footers, axe), lib/dashboard/*.test.ts",
+        "QA status sweep 2026-10-19 at main 59dfea9, CI https://github.com/aimogga/fas-caspilot-data/actions/runs/39198485062"
+      ]
     },
     {
       "id": "F-402",
@@ -535,8 +604,12 @@
         "e2e: board-dashboard.spec.ts screenshot + print PDF"
       ],
       "human_gate": "none",
-      "status": "failing",
-      "evidence": []
+      "status": "passing",
+      "evidence": [
+        "#168 (9abe97a) merged under D-037; this sweep is the QA record",
+        "tests: tests/e2e/board-dashboard.spec.ts (screenshots, print, as-of), lib/board/*.test.ts",
+        "QA status sweep 2026-10-19 at main 59dfea9, CI https://github.com/aimogga/fas-caspilot-data/actions/runs/39198485062"
+      ]
     },
     {
       "id": "F-403",
@@ -604,8 +677,12 @@
         "e2e: foundation-import.spec.ts"
       ],
       "human_gate": "none",
-      "status": "failing",
-      "evidence": []
+      "status": "passing",
+      "evidence": [
+        "#177 (59b2f1f) had no QA PASS; this sweep is the QA record",
+        "tests: tests/e2e/foundation-import.spec.ts, lib/grants/foundation.test.ts",
+        "QA status sweep 2026-10-19 at main 59dfea9, CI https://github.com/aimogga/fas-caspilot-data/actions/runs/39198485062"
+      ]
     },
     {
       "id": "F-503",
@@ -620,8 +697,12 @@
         "unit: eligibility rules on fixtures"
       ],
       "human_gate": "none",
-      "status": "failing",
-      "evidence": []
+      "status": "passing",
+      "evidence": [
+        "https://github.com/aimogga/fas-caspilot-data/pull/366#issuecomment-6258771582 (QA PASS at 9a53e30; merged as 4079fd6)",
+        "tests: lib/grants/eligibility.test.ts, tests/e2e/match-explanation.spec.ts",
+        "QA status sweep 2026-10-19 at main 59dfea9, CI https://github.com/aimogga/fas-caspilot-data/actions/runs/39198485062"
+      ]
     },
     {
       "id": "F-504",
@@ -638,8 +719,13 @@
         "e2e: match-explanation.spec.ts"
       ],
       "human_gate": "none",
-      "status": "failing",
-      "evidence": []
+      "status": "passing",
+      "evidence": [
+        "https://github.com/aimogga/fas-caspilot-data/pull/371#issuecomment-6259385285 (QA PASS at 4c71799; merged as 5da77b9)",
+        "https://github.com/aimogga/fas-caspilot-data/pull/306#issuecomment-6228819525 (QA PASS at 50b5387; merged as a8d0ef1)",
+        "tests: lib/grants/score.test.ts, tests/e2e/match-explanation.spec.ts",
+        "QA status sweep 2026-10-19 at main 59dfea9, CI https://github.com/aimogga/fas-caspilot-data/actions/runs/39198485062"
+      ]
     },
     {
       "id": "F-505",
@@ -671,8 +757,12 @@
         "golden: summary on fixture"
       ],
       "human_gate": "none",
-      "status": "failing",
-      "evidence": []
+      "status": "passing",
+      "evidence": [
+        "#179 (56b0b46) had no QA PASS; this sweep is the QA record",
+        "tests: packages/ingest/usaspending/usaspending.test.ts, lib/grants/award-history.test.ts, tests/db/usaspending-load.test.ts; sweep: live USAspending shape matches fixture",
+        "QA status sweep 2026-10-19 at main 59dfea9, CI https://github.com/aimogga/fas-caspilot-data/actions/runs/39198485062"
+      ]
     },
     {
       "id": "F-507",
@@ -688,8 +778,13 @@
         "unit: parser fixture"
       ],
       "human_gate": "none",
-      "status": "failing",
-      "evidence": []
+      "status": "passing",
+      "evidence": [
+        "https://github.com/aimogga/fas-caspilot-data/pull/360#issuecomment-6246644388 (QA PASS at 84384bf; merged as 8a2db66)",
+        "https://github.com/aimogga/fas-caspilot-data/pull/370#issuecomment-6258770829 (QA PASS at 3b5256f; merged as 1388173)",
+        "tests: packages/ingest/propublica/propublica.test.ts, lib/grants/funder-history.test.ts",
+        "QA status sweep 2026-10-19 at main 59dfea9, CI https://github.com/aimogga/fas-caspilot-data/actions/runs/39198485062"
+      ]
     },
     {
       "id": "F-508",
@@ -724,8 +819,12 @@
         "CI eval job"
       ],
       "human_gate": "none",
-      "status": "failing",
-      "evidence": []
+      "status": "passing",
+      "evidence": [
+        "#180 (69cac88), #182 (4242d05) had no QA PASS; this sweep is the QA record",
+        "pnpm eval:grants: v1-draft n=36, precision 87.5% (bar 70%), recall 93.3%; tests: lib/grants/eval.test.ts",
+        "QA status sweep 2026-10-19 at main 59dfea9, CI https://github.com/aimogga/fas-caspilot-data/actions/runs/39198485062"
+      ]
     },
     {
       "id": "F-601",
