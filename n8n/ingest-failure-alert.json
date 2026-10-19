@@ -132,7 +132,51 @@
       ],
       "retryOnFail": true,
       "maxTries": 3,
-      "waitBetweenTries": 5000
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "authentication": "accessToken",
+        "resource": "issue",
+        "operation": "edit",
+        "owner": {
+          "__rl": true,
+          "mode": "name",
+          "value": "aimogga"
+        },
+        "repository": {
+          "__rl": true,
+          "mode": "name",
+          "value": "fas-caspilot-data"
+        },
+        "issueNumber": "={{ $('Open GitHub issue').item.json.number }}",
+        "editFields": {
+          "body": "={{ (b => `Source: ${b.source}\nAt: ${b.at}\nIngest run: ${b.ingestRunId}\nError: ${b.error}\nDelivered-by: slack-failed`)($('Ingest failure webhook').item.json.body) }}",
+          "labels": [
+            {
+              "label": "ingest-alert"
+            },
+            {
+              "label": "slack-failed"
+            }
+          ]
+        }
+      },
+      "id": "alert-slack-failed",
+      "name": "Mark Slack failure on issue",
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        960,
+        160
+      ],
+      "credentials": {
+        "githubApi": {
+          "id": "gn2OlMUtslG8jTGi",
+          "name": "GitHub account"
+        }
+      }
     }
   ],
   "connections": {
@@ -163,6 +207,18 @@
         [
           {
             "node": "Post Slack alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post Slack alert": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Mark Slack failure on issue",
             "type": "main",
             "index": 0
           }

@@ -48,6 +48,24 @@ describe('n8n ingest-failure-alert Slack path (F-201 AC2)', () => {
     expect(node('Open GitHub issue').onError).toBe('continueRegularOutput');
   });
 
+  it('a Slack post that fails every retry marks the issue, so the nightly audit sees it (Delivered-by is no longer n8n)', () => {
+    expect(slack.onError).toBe('continueErrorOutput');
+    const [ok, failed] = wf.connections['Post Slack alert']!.main;
+    expect(ok).toEqual([]);
+    expect(failed!.map((c) => c.node)).toEqual(['Mark Slack failure on issue']);
+    const mark = node('Mark Slack failure on issue');
+    expect(mark.type).toBe('n8n-nodes-base.github');
+    expect(mark.parameters).toMatchObject({ resource: 'issue', operation: 'edit', issueNumber: "={{ $('Open GitHub issue').item.json.number }}" });
+    const edit = mark.parameters.editFields as { body: string; labels: { label: string }[] };
+    expect(edit.labels.map((l) => l.label)).toEqual(['ingest-alert', 'slack-failed']);
+    const body: IngestAlertPayload = { source: 'census-saipe', status: 'error', error: 'boom', ingestRunId: 'run-synth-9', at: '2099-01-01T00:00:00.000Z' };
+    const text = edit.body.replace(/^=/, '').replace(/\{\{([\s\S]*?)\}\}/g, (_, e: string) => evalExpr(`={{${e}}}`, { body, json: {} }));
+    expect(text).toBe('Source: census-saipe\nAt: 2099-01-01T00:00:00.000Z\nIngest run: run-synth-9\nError: boom\nDelivered-by: slack-failed');
+    expect(text).not.toContain('Delivered-by: n8n');
+    const opened = String(node('Open GitHub issue').parameters.body).replace(/^=/, '');
+    expect(opened.split('\n').slice(0, 4).map((l) => l.split(':')[0])).toEqual(text.split('\n').slice(0, 4).map((l) => l.split(':')[0]));
+  });
+
   it('no n8n export holds a literal Slack webhook URL or token', () => {
     for (const f of readdirSync('n8n').filter((x) => x.endsWith('.json'))) {
       const text = readFileSync(`n8n/${f}`, 'utf8');
