@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { spawnSync } from 'child_process';
 import {
   worst,
@@ -30,6 +30,11 @@ import {
   readOpenRouterSpend, readCursorSpend, CURSOR_MAX_PAGES, checkCostCaps, checkAdvisors, evalAdvisors, FAS_DEV_REF, testEnv, API_KEYS, SERVICE_CREDENTIALS,
 } from './nightly-audit.mjs';
 import { readFileSync } from 'fs';
+
+// Unit tests never use real credentials: blank every audit key, so a developer shell with e.g. OPENROUTER_API_KEY exported (as the
+// cloud environment now has) can't turn an unstubbed check into a live call. Same set testEnv() strips inside the audit job.
+beforeEach(() => { for (const k of [...API_KEYS, ...SERVICE_CREDENTIALS]) vi.stubEnv(k, ''); });
+afterEach(() => { vi.unstubAllEnvs(); });
 // Every main() call stubs the suppression suite, so a test run with Supabase env set (the audit job) never builds packets against a database.
 const SUP_OK = async () => ({status: 'GREEN', findings: [], details: []});
 const GHSA_IG = {id: 'GHSA-vfj7-8cjw-p6xm', package: 'braces', reason: 'CVE-2026-93687; dev-only lint toolchain transitive dep, no patched release', reviewer: 'QA bot', expires: '2026-11-08', severity: 'high'};
