@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { SECTIONS, sectionFor, sectionsForRole } from "./sections";
 
 describe("DS-21 sections", () => {
-  it("groups the ten workspace pages into three sections in George's order, keeping every existing URL", () => {
+  it("groups the eleven workspace pages into three sections in George's order, keeping every existing URL", () => {
     expect(SECTIONS.map((s) => [s.label, s.tabs.map((t) => `${t.label} ${t.href}`)])).toEqual([
       ["Insights", ["County need map /need-map", "Team dashboard /dashboard"]],
       ["Data", ["Upload /staff/intake", "Enter by hand /staff/entry", "Freshness /data-freshness", "Methodology /methodology"]],
-      ["Grants", ["Matches /staff/grants/matches", "Foundation grants /staff/grants", "Applications /staff/grants/applications"]],
+      ["Grants", ["Matches /staff/grants/matches", "Foundation grants /staff/grants", "Applications /staff/grants/applications", "FAS profile /staff/grants/profile"]],
     ]);
   });
 
