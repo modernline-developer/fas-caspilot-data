@@ -646,7 +646,7 @@ export async function checkIngestAlerts(env = process.env, httpFetch = fetch, no
 }
 
 // F-601 check 7 (D-009 caps). The audit reads the llm_quota usage log (service role, F-508a2); the dollar caps are checkCostCaps below.
-const LLM_DAILY_DEFAULT = 45; // lib/llm/guard.ts DEFAULT_DAILY_LIMIT; OPENROUTER_DAILY_LIMIT overrides it, as in the app
+const LLM_DAILY_DEFAULT = 45; // the removed OpenRouter guard's daily cap; the app writes no llm_quota rows since D-003 went Gemini-only (2026-10-18)
 export function evalCost(rows, now = new Date(), cap = LLM_DAILY_DEFAULT) {
   const r = {status: 'GREEN', findings: [], details: []}, day = now.toISOString().slice(0, 10), used = {};
   for (const x of rows.filter(x => x.window_kind === 'day' && String(x.window_start).slice(0, 7) === day.slice(0, 7))) {
