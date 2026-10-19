@@ -1228,3 +1228,10 @@ Did: `checkBuild` in `scripts/nightly-audit.mjs` is exported and takes the comma
 State: lint, typecheck and unit tests green; gate vs main green. Branch `tooling/audit-build-details` off main.
 Left: if #247's audit goes red again after this merges, the report names the test.
 Decisions: none new.
+
+---
+## 2026-10-19 15:35 (UTC) — FAS Design Bot — PR #385 docs DS-27 Set your password
+Did: Added `docs/design/specs/DS-27.md` (Set your password / P0-6), copied unchanged from design handoff. Design gate for #352. Docs only; no code or real data.
+State: docs-only PR; CI and secret-scan pending.
+Left: docs QA; design review of #352 against this spec.
+Decisions: none new (open questions stay in the spec).
