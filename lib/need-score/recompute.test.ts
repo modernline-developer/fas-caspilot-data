@@ -1,25 +1,29 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { describe, expect, it } from 'vitest';
+import { MAX_ROWS } from '@/tests/fixtures/postgrest-fake';
 import { NeedScoreRecompute } from './recompute';
 
 type Call = { table: string; op: 'select' | 'upsert' | 'delete'; filters: unknown[][]; rows?: unknown; opts?: unknown };
 
-/** Chainable stand-in for the supabase-js query builder; records each call and resolves like PostgREST. */
+/** Chainable stand-in for the supabase-js query builder; records each call and resolves like PostgREST, `max_rows` cap included. */
 function fake(tables: Record<string, unknown[]>, fail?: string) {
   const calls: Call[] = [];
   const from = (table: string) => {
     const call: Call = { table, op: 'select', filters: [] };
+    let start = 0, end = Infinity;
     const q = {
       select: () => q,
       in: (...a: unknown[]) => { call.filters.push(['in', ...a]); return q; },
       eq: (...a: unknown[]) => { call.filters.push(['eq', ...a]); return q; },
       not: (...a: unknown[]) => { call.filters.push(['not', ...a]); return q; },
+      order: () => q,
+      range: (a: number, b: number) => { start = a; end = b; return q; },
       upsert: (rows: unknown, opts: unknown) => { Object.assign(call, { op: 'upsert', rows, opts }); return q; },
       delete: () => { call.op = 'delete'; return q; },
       then: (resolve: (v: unknown) => unknown) => {
         calls.push(call);
         const error = fail === `${table}:${call.op}` ? { message: `${table} ${call.op} failed` } : null;
-        return Promise.resolve({ data: call.op === 'select' ? tables[table] ?? [] : null, error }).then(resolve);
+        return Promise.resolve({ data: call.op === 'select' ? (tables[table] ?? []).slice(start, Math.min(end + 1, start + MAX_ROWS)) : null, error }).then(resolve);
       },
     };
     return q;
@@ -82,6 +86,13 @@ describe('NeedScoreRecompute.run', () => {
     expect(empty.calls.some((c) => c.op !== 'select')).toBe(false);
     const bad = fake({ ...tables, need_score_config: [cfg('v9', { poverty_rate: 50, uninsured: 50 }, '2026-10-13', 'u')] });
     await expect(NeedScoreRecompute.run(bad.client)).rejects.toThrow('sum to 1');
+  });
+
+  it('F-210: reads every public_indicator row past the 1000-row cap, page by page', async () => {
+    const noise = Array.from({ length: 2 * MAX_ROWS + 1 }, (_, i) => ind('court_filings_total', `x${i}`, i));
+    const { client, calls } = fake({ ...tables, public_indicator: [...noise, ...tables.public_indicator] });
+    expect(await NeedScoreRecompute.run(client)).toEqual({ version: 'v1', scored: 2 });
+    expect(calls.filter((c) => c.table === 'public_indicator')).toHaveLength(3);
   });
 
   it('surfaces database errors from each step', async () => {

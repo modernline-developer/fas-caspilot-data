@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { fetchAll } from '../db/fetch-all';
 import { NeedMapQuery, type ConfigRow } from '../need-map/query';
 import { COUNTIES } from '../synthetic/generate';
 import { NeedScore, type NeedIndicator, type NeedParams, type NeedWeights } from './compute';
@@ -11,10 +12,9 @@ export class NeedScoreRecompute {
     const config = NeedMapQuery.approved((configs.data ?? []) as Array<ConfigRow & { weights: NeedWeights; params?: NeedParams | null }>);
     if (config === null) return { version: null, scored: 0 };
     const codes = Object.keys(config.weights).map(NeedScore.code);
-    const indicators = await client.from('public_indicator').select('indicator_code,geo_fips,value,moe,vintage,source_id,ingest_run_id').in('indicator_code', codes);
-    if (indicators.error) throw new Error(indicators.error.message);
+    const indicators = await fetchAll<NeedIndicator>((a, b) => client.from('public_indicator').select('indicator_code,geo_fips,value,moe,vintage,source_id,ingest_run_id').in('indicator_code', codes).order('id').range(a, b));
     const fips = COUNTIES.map((c) => c.fips);
-    const scored = NeedScore.compute(config.weights, (indicators.data ?? []) as NeedIndicator[], fips, config.params ?? {});
+    const scored = NeedScore.compute(config.weights, indicators, fips, config.params ?? {});
     if (scored.length === 0) throw new Error(`need score ${config.version}: no county has every input`);
     const rows = scored.map((s) => ({ version: config.version, geo_fips: s.geo_fips, score: s.score, components: s.components }));
     const up = await client.from('need_score').upsert(rows, { onConflict: 'version,geo_fips' });

@@ -9,7 +9,7 @@ function fake(rows: (table: string) => unknown[]) {
       const call = { table, eq: [] as [string, unknown][] };
       calls.push(call);
       const q: Record<string, unknown> = {};
-      for (const m of ['gte', 'lte', 'order', 'limit', 'in', 'not', 'is', 'single', 'maybeSingle']) q[m] = () => q;
+      for (const m of ['gte', 'lte', 'order', 'limit', 'range', 'in', 'not', 'is', 'single', 'maybeSingle']) q[m] = () => q;
       q.eq = (k: string, v: unknown) => { call.eq.push([k, v]); return q; };
       q.select = () => q;
       q.then = (ok: (r: unknown) => unknown, bad?: (e: unknown) => unknown) => Promise.resolve({ data: rows(table), error: null }).then(ok, bad);

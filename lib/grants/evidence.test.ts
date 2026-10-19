@@ -18,7 +18,7 @@ function fake(result: (table: string) => { data?: unknown; count?: number; error
   const calls: Record<string, unknown[][]> = {}, upserts: unknown[] = [];
   const from = (table: string) => {
     const q: Record<string, unknown> = {}, log = (calls[table] ??= []);
-    for (const m of ['select', 'eq', 'not', 'gte', 'or', 'order', 'limit', 'in']) q[m] = (...a: unknown[]) => { log.push([m, ...a]); return q; };
+    for (const m of ['select', 'eq', 'not', 'gte', 'or', 'order', 'limit', 'range', 'in']) q[m] = (...a: unknown[]) => { log.push([m, ...a]); return q; };
     q.maybeSingle = async () => ({ error: null, ...result(table) });
     q.upsert = async (rows: unknown) => { upserts.push(rows); return { error: null }; };
     q.then = (ok: (r: unknown) => unknown) => Promise.resolve({ error: null, ...result(table) }).then(ok);

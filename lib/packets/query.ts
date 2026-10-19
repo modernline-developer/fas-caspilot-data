@@ -5,6 +5,7 @@ import { boardAsOf, boardFilters } from '../board/query';
 import { aggregateTotals, AggregatesQuery } from '../dashboard/aggregates';
 import { ALL } from '../dashboard/filters';
 import { MetricsQuery } from '../dashboard/metrics-query';
+import { fetchAll } from '../db/fetch-all';
 import { MethodologyQuery } from '../methodology/query';
 import { NeedMapQuery } from '../need-map/query';
 import { COUNTIES } from '../synthetic/generate';
@@ -27,7 +28,7 @@ export const PacketQuery = {
     const f = { ...boardFilters(now), county: variant === 'grant' && scope.county ? scope.county : ALL };
     const [loaded, need, method, cases, aggRows, grant, statewide] = await Promise.all([
       MetricsQuery.load(client, f), NeedMapQuery.load(client).catch(warn('need map')), MethodologyQuery.load(client, env).catch(warn('methodology')),
-      client.from('case').select('county_fips').then((r) => (r.error ? warn('service counties')(new Error(r.error.message)) : (r.data as { county_fips: string | null }[])), warn('service counties')),
+      fetchAll<{ county_fips: string | null }>((a, b) => client.from('case').select('county_fips').order('id').range(a, b)).catch(warn('service counties')),
       AggregatesQuery.load(client, f.period).catch(warn('aggregate totals')), // F-303c: RLS limits these to admin and staff; a board reader gets none
       variant === 'grant' && scope.opportunity ? PacketQuery.grant(client, scope.opportunity).catch(warn('opportunity')) : null,
       f.county === ALL ? null : CrossScope.load(client, f.period).catch(warn('statewide episodes')), // F-306 across exports

@@ -28,7 +28,7 @@ describe('BoardQuery (F-402)', () => {
     const calls: string[] = [];
     const chain = (table: string) => {
       const c: Record<string, unknown> = { then: (res: (v: unknown) => void) => res(table === 'geo_county' ? { data: null, error: { message: 'boom' } } : { data: [], error: null }) };
-      for (const k of ['select', 'gte', 'lte', 'eq', 'order', 'limit']) c[k] = () => c;
+      for (const k of ['select', 'gte', 'lte', 'eq', 'order', 'limit', 'range']) c[k] = () => c;
       return c;
     };
     const client = { from: (table: string) => { calls.push(table); return chain(table); } } as never;
