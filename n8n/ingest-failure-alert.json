@@ -118,7 +118,9 @@
         "subject": "=FAS Evidence: ingest failed ({{ $json.source }})",
         "emailFormat": "text",
         "text": "=Ingest failed: {{ $json.source }}\nError: {{ $json.error }}\nIngest run: {{ $json.run }}\nAt: {{ $json.at }}\nIssue: {{ $json.issue }}",
-        "options": {}
+        "options": {
+          "appendAttribution": false
+        }
       },
       "id": "alert-email",
       "name": "Send alert email",
