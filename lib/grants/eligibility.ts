@@ -37,11 +37,17 @@ const EXCLUDES_UTAH = [ // the exclusion must govern Utah itself: "except for Ar
     + `(?=\\s*(?:$|[.;:)])|\\s*,?\\s+(?:(?:and|or)\\s+)?(?:${STATES})\\b|\\s+${UT_WHO}\\b|\\s+(?:may|will|can|shall|is|are)\\b)`, 'i'),
   new RegExp(`(?:\\b${UT_WHO}\\s+(?:in|from|of)\\s+|^|[.;:!?(\\n]\\s*)utah(?:\\s+${UT_WHO})?\\s+(?:is|are)\\s+(?:not\\s+eligible|ineligible|excluded)\\b`, 'i'),
 ];
-/** "therapy" as a mission theme means counseling, not these medical compounds. */
-const MEDICAL_THERAPY = /\b(?:(?:physical|drug|occupational|respiratory|gene|radiation|speech|massage|cell)[-\s]+therap(?:y|ies)|(?:chemo|radio)therap(?:y|ies))\b/gi;
+/** Mission themes mean FAS's work (D-044), not these unrelated or medical senses of the same word. */
+const NOT_THEME: Record<string, RegExp> = {
+  therapy: /\b(?:(?:physical|drug|occupational|respiratory|gene|radiation|speech|massage|cell)[-\s]+therap(?:y|ies)|(?:chemo|radio)therap(?:y|ies))\b/gi,
+  counseling: /\b(?:legal|financial|credit|debt|career|academic|college|admissions?|genetic|employment|nutrition(?:al)?|tobacco|smoking)(?:[-\s]+\w+)?[-\s]+counseling\b/gi,
+  trauma: /\b(?:trauma[-\s]+(?:cent(?:er|re)s?|surgery|surgeons?|surgical|units?|hospitals?|care\s+systems?|registr(?:y|ies)|systems?)|traumatic\s+brain\s+injur(?:y|ies))\b/gi,
+};
 /** Case-insensitive theme hit in text; shared with the F-504 mission-fit scorer. */
-export const hasTheme = (text: string, theme: string): boolean =>
-  (theme.trim().toLowerCase() === 'therapy' ? text.replace(MEDICAL_THERAPY, '') : text).toLowerCase().includes(theme.toLowerCase());
+export const hasTheme = (text: string, theme: string): boolean => {
+  const key = theme.trim().toLowerCase(), not = NOT_THEME[key];
+  return (not ? text.replace(not, '') : text).toLowerCase().includes(key);
+};
 const flag = (code: FlagCode, severity: FlagSeverity, message: string, source_ref: string): Flag => ({ code, severity, message, source_ref });
 const unclear = (code: FlagCode, what: string, field: string): Flag => flag(code, 'info', `Could not check ${what}: ${field} missing`, field);
 const humanize = (s: string) => s.replace(/_/g, ' ');

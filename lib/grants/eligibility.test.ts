@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { checkEligibility, ELIGIBILITY_DEFAULTS, FLAG_CODES, fromMatchFlags, opportunityText, sortFlags, toMatchFlags } from './eligibility';
 import { COUNTIES } from '../synthetic/generate';
-import { FAS_PROFILE_SYNTHETIC, loadOrgProfile, profileFromOrgRow } from './profile';
+import { FAS_MISSION_THEMES, FAS_PROFILE_SYNTHETIC, loadOrgProfile, profileFromOrgRow } from './profile';
 import type { Flag, OpportunityInput, OrgProfile } from './types';
 
 // Fixture field mapping: see tests/fixtures/grants/opportunities.json `_mapping` (Grants.gov v1 summary -> opportunity.eligibility).
@@ -177,6 +177,13 @@ describe('org profile', () => {
     const p = profileFromOrgRow({ name: 'Org', ein: null, uei: 'ABC', state: 'UT', settings: { sam_status: 'active', annual_budget_usd: 1, program_themes: ['therapy'], is_501c3: 'yes' } });
     expect(p).toMatchObject({ state: 'UT', sam_status: 'active', annual_budget_usd: 1, program_themes: ['therapy'], is_501c3: 'unknown', years_operating: 'unknown', service_counties: 'unknown' });
     expect(profileFromOrgRow({ name: 'Org', ein: null, uei: null, state: null, settings: null }).sam_status).toBe('unknown');
+  });
+  it('D-044: program_themes fall back to FAS_MISSION_THEMES when settings lack valid themes; stored themes win', () => {
+    for (const settings of [null, {}, { program_themes: 'therapy' }, { program_themes: [1, 2] }])
+      expect(profileFromOrgRow({ name: 'Org', ein: null, uei: null, state: 'UT', settings }).program_themes, JSON.stringify(settings)).toEqual(FAS_MISSION_THEMES);
+    expect(profileFromOrgRow({ name: 'Org', ein: null, uei: null, state: 'UT', settings: { program_themes: ['youth sports'] } }).program_themes).toEqual(['youth sports']);
+    expect(FAS_PROFILE_SYNTHETIC.program_themes).toEqual(FAS_MISSION_THEMES);
+    expect(FAS_MISSION_THEMES).toEqual(expect.arrayContaining(['counseling', 'behavioral health', 'trauma', 'child welfare']));
   });
   it('loadOrgProfile reads one org row and returns null when hidden', async () => {
     const mk = (data: unknown, error: unknown = null) =>

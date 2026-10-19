@@ -25,7 +25,7 @@ describe('scoreOpportunity', () => {
     }
   });
   it('reasons and source_refs come only from the inputs', () => {
-    expect(part('eligible', 'mission_fit')).toMatchObject({ label: 'Mission fit', points: 30, reason: 'Matched 4 of 5 configured themes: therapy (description), mental health (description), court-involved families (eligibility description), social services (funding categories)',
+    expect(part('eligible', 'mission_fit')).toMatchObject({ label: 'Mission fit', points: 30, reason: 'Matched 4 of 11 configured themes: therapy (description), mental health (description), court-involved families (eligibility description), social services (funding categories)',
       source_refs: ['org.program_themes', 'opportunity.description', 'opportunity.eligibility.applicant_eligibility_description', 'opportunity.eligibility.funding_categories'] });
     expect([part('eligible', 'eligibility_certainty').reason, part('eligible', 'award_size_fit').reason]).toEqual(['10 of 10 eligibility checks passed, 0 flagged, 0 could not be checked', 'Award range $50,000–$200,000 fits a $600,000 annual budget']);
     expect(part('closes-soon', 'effort_vs_time')).toMatchObject({ points: 2, reason: '6 days to the 2026-10-20 close date, against 30 days of typical prep', source_refs: ['opportunity.close_date', 'match_config.params.prep_days'] });
@@ -39,7 +39,19 @@ describe('scoreOpportunity', () => {
     };
     for (const t of ['physical therapy', 'drug therapy', 'occupational therapy', 'respiratory therapy', 'gene therapy', 'physical-therapy', 'chemotherapy', 'speech therapy', 'massage therapy', 'cell therapy'])
       expect(fit(`Supports ${t} clinics.`).points, t).toBe(0);
-    expect(fit('Supports physical therapy and family therapy.').reason).toBe('Matched 1 of 5 configured themes: therapy (description)');
+    expect(fit('Supports physical therapy and family therapy.').reason).toBe('Matched 1 of 11 configured themes: therapy (description)');
+    // D-044: counseling, behavioral health, trauma and child welfare are FAS themes; unrelated "counseling" and medical "trauma" are not
+    expect(fit('Physical therapy and family counseling.')).toMatchObject({ points: 10, reason: 'Matched 1 of 11 configured themes: counseling (description)' });
+    for (const t of ['credit counseling', 'legal counseling', 'financial counseling', 'debt counseling', 'career counseling', 'academic counseling', 'college counseling', 'admissions counseling', 'genetic counseling',
+      'trauma surgery', 'trauma centers', 'traumatic brain injury',
+      // D-044 amendment (George, 2026-10-19): employment, nutrition and tobacco counseling are out; one word may sit before "counseling"
+      'employment counseling', 'nutrition counseling', 'tobacco cessation counseling', 'smoking cessation counseling', 'legal aid counseling', 'debt management counseling',
+      'trauma care systems', 'trauma registries'])
+      expect(fit(`Supports ${t} programs.`).points, t).toBe(0);
+    expect(fit('Behavioral health services for child welfare cases.').reason).toBe('Matched 2 of 11 configured themes: behavioral health (description), child welfare (description)');
+    expect(fit('Support for foster care and kinship care families.').reason).toBe('Matched 2 of 11 configured themes: foster care (description), kinship care (description)');
+    expect(fit('Housing counseling for families.').points).toBe(10);
+    expect(fit('Trauma recovery for families; credit counseling and family counseling.').reason).toBe('Matched 2 of 11 configured themes: counseling (description), trauma (description)');
   });
   it('a "may exclude Utah" geography warning costs geography points but never caps the score', () => {
     const base = opp('eligible'), o: OpportunityInput = { ...base, description: `${base.description} All states except Utah.` };
