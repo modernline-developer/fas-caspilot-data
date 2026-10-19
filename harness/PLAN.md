@@ -13,8 +13,9 @@
 | 6 Hardening & launch | Audit script, security, legal gate, real data, board launch | F-601 – F-605 | 2–3 weeks + legal | Legal opinion filed; real data loaded; board launched | George approves each step |
 
 ## Working limits
-- Cursor $60 plan with $0 on-demand (D-009); no cap on parallel cloud agents. When usage runs out, work pauses and resumes after the reset.
-- One feature per packet; target under ~400 changed lines.
+- Claude Code builds features and long coding; Copilot takes small issues (about 150 lines or fewer); Cursor Cloud Agents are no longer the default engineer and are used only for tiny, cheap jobs (D-051). There is no Cursor plan: George no longer pays for Cursor and the nightly audit dropped the Cursor $60 cap (D-048).
+- Stacked PRs are allowed, at most 3 deep, merged strictly in order (D-050).
+- One feature per packet; target under ~400 hand-written changed lines (D-012; exemptions in D-049).
 - Phases can overlap only where features don't depend on each other (e.g., F-501 can start during Phase 4).
 
 ## Earliest useful wins (show FAS quickly)

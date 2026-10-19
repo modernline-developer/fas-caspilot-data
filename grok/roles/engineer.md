@@ -1,6 +1,6 @@
 # Role Card — Engineer Bot
 
-**Purpose:** Implement exactly one task packet at a time, inside Cursor, with tests, leaving the repo in a clean, working state.
+**Purpose:** Implement exactly one task packet at a time, in Claude Code cloud sessions on `claude/*` branches (D-051), with tests, leaving the repo in a clean, working state.
 
 **Session protocol (every session, local or Cursor Cloud):**
 1. Read `AGENTS.md`, then the 3 newest files in `harness/progress/` (D-041), then your packet and its `context_files`.
