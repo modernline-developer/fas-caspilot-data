@@ -17,7 +17,7 @@ const read = (f: string) => JSON.parse(readFileSync(`n8n/${f}`, 'utf8')) as Work
 const wf = read('ingest-failure-alert.json');
 const node = (name: string) => wf.nodes.find((n) => n.name === name)!;
 const next = (name: string) => (wf.connections[name]?.main ?? []).flat().map((c) => c.node);
-const slack = node('Post Slack alert');
+const email = node('Send alert email');
 const FIFTEEN_MIN_MS = 15 * 60 * 1000;
 
 /** Evaluates an n8n `={{ ... }}` expression with stand-ins for `$()`, `$json` and `$env`. */
@@ -26,66 +26,74 @@ function evalExpr(expr: string, scope: { body: IngestAlertPayload; json: Record<
   const $ = () => ({ item: { json: { body: scope.body } } });
   return new Function('$', '$json', '$env', `return (${code});`)($, scope.json, {}) as string;
 }
+/** Fills an n8n `=` template (text with `{{ ... }}` parts). */
+const fill = (tpl: string, scope: { body: IngestAlertPayload; json: Record<string, unknown> }) =>
+  tpl.replace(/^=/, '').replace(/\{\{([\s\S]*?)\}\}/g, (_, e: string) => evalExpr(`={{${e}}}`, scope));
 
-/** Runs Format Slack alert (Set node) on the GitHub node's output, then the Slack node's body expression. */
-function slackText(body: IngestAlertPayload, github: Record<string, unknown>): string {
-  const set = node('Format Slack alert').parameters.assignments as { assignments: { name: string; value: string }[] };
+/** Runs Format email alert (Set node) on the GitHub node's output, then the email node's subject and text. */
+function emailOut(body: IngestAlertPayload, github: Record<string, unknown>): { subject: string; text: string } {
+  const set = node('Format email alert').parameters.assignments as { assignments: { name: string; value: string }[] };
   const fields = Object.fromEntries(set.assignments.map((a) => [a.name, evalExpr(a.value, { body, json: github })]));
-  return (JSON.parse(evalExpr(String(slack.parameters.jsonBody), { body, json: fields })) as { text: string }).text;
+  return { subject: fill(String(email.parameters.subject), { body, json: fields }), text: fill(String(email.parameters.text), { body, json: fields }) };
 }
 
-describe('n8n ingest-failure-alert Slack path (F-201 AC2)', () => {
-  it('posts to Slack after the GitHub issue, via $env.SLACK_ALERT_WEBHOOK_URL, and ships inactive', () => {
+describe('n8n ingest-failure-alert email path (F-201 AC2, D-047)', () => {
+  it('emails George after the GitHub issue, addresses from n8n env only, and ships inactive', () => {
     expect(wf.active).toBe(false);
     expect(next('Ingest failure webhook')).toEqual(['Open GitHub issue']);
-    expect(next('Open GitHub issue')).toEqual(['Format Slack alert']);
-    expect(next('Format Slack alert')).toEqual(['Post Slack alert']);
-    expect(slack.type).toBe('n8n-nodes-base.httpRequest');
-    expect(slack.parameters).toMatchObject({ method: 'POST', url: '={{ $env.SLACK_ALERT_WEBHOOK_URL }}', specifyBody: 'json' });
+    expect(next('Open GitHub issue')).toEqual(['Format email alert']);
+    expect(next('Format email alert')).toEqual(['Send alert email']);
+    expect(email.type).toBe('n8n-nodes-base.emailSend');
+    expect(email.parameters).toMatchObject({ toEmail: '={{ $env.ALERT_EMAIL_TO }}', fromEmail: '={{ $env.ALERT_EMAIL_FROM }}', emailFormat: 'text' });
+    expect(email.credentials?.smtp?.name).toBe('FAS alert SMTP');
+    expect(wf.nodes.some((n) => /slack/i.test(n.name) || String(n.parameters.url ?? '').includes('SLACK'))).toBe(false);
   });
 
-  it('still posts to Slack when the GitHub node fails', () => {
+  it('still emails when the GitHub node fails', () => {
     expect(node('Open GitHub issue').onError).toBe('continueRegularOutput');
   });
 
-  it('a Slack post that fails every retry marks the issue, so the nightly audit sees it (Delivered-by is no longer n8n)', () => {
-    expect(slack.onError).toBe('continueErrorOutput');
-    const [ok, failed] = wf.connections['Post Slack alert']!.main;
+  it('an email that fails every retry marks the issue, so the nightly audit sees it (Delivered-by is no longer n8n)', () => {
+    expect(email.onError).toBe('continueErrorOutput');
+    expect(email.maxTries).toBe(3);
+    const [ok, failed] = wf.connections['Send alert email']!.main;
     expect(ok).toEqual([]);
-    expect(failed!.map((c) => c.node)).toEqual(['Mark Slack failure on issue']);
-    const mark = node('Mark Slack failure on issue');
+    expect(failed!.map((c) => c.node)).toEqual(['Mark email failure on issue']);
+    const mark = node('Mark email failure on issue');
     expect(mark.type).toBe('n8n-nodes-base.github');
     expect(mark.parameters).toMatchObject({ resource: 'issue', operation: 'edit', issueNumber: "={{ $('Open GitHub issue').item.json.number }}" });
     const edit = mark.parameters.editFields as { body: string; labels: { label: string }[] };
-    expect(edit.labels.map((l) => l.label)).toEqual(['ingest-alert', 'slack-failed']);
+    expect(edit.labels.map((l) => l.label)).toEqual(['ingest-alert', 'email-failed']);
     const body: IngestAlertPayload = { source: 'census-saipe', status: 'error', error: 'boom', ingestRunId: 'run-synth-9', at: '2099-01-01T00:00:00.000Z' };
-    const text = edit.body.replace(/^=/, '').replace(/\{\{([\s\S]*?)\}\}/g, (_, e: string) => evalExpr(`={{${e}}}`, { body, json: {} }));
-    expect(text).toBe('Source: census-saipe\nAt: 2099-01-01T00:00:00.000Z\nIngest run: run-synth-9\nError: boom\nDelivered-by: slack-failed');
+    const text = fill(edit.body, { body, json: {} });
+    expect(text).toBe('Source: census-saipe\nAt: 2099-01-01T00:00:00.000Z\nIngest run: run-synth-9\nError: boom\nDelivered-by: email-failed');
     expect(text).not.toContain('Delivered-by: n8n');
     const opened = String(node('Open GitHub issue').parameters.body).replace(/^=/, '');
     expect(opened.split('\n').slice(0, 4).map((l) => l.split(':')[0])).toEqual(text.split('\n').slice(0, 4).map((l) => l.split(':')[0]));
   });
 
-  it('no n8n export holds a literal Slack webhook URL or token', () => {
+  it('no n8n export holds a Slack webhook URL or token, and the alert workflow holds no literal email address', () => {
     for (const f of readdirSync('n8n').filter((x) => x.endsWith('.json'))) {
-      const text = readFileSync(`n8n/${f}`, 'utf8');
-      expect(text, f).not.toMatch(/hooks\.slack\.com|xox[abposr]-/);
+      expect(readFileSync(`n8n/${f}`, 'utf8'), f).not.toMatch(/hooks\.slack\.com|xox[abposr]-/);
     }
+    expect(readFileSync('n8n/ingest-failure-alert.json', 'utf8')).not.toMatch(/[\w.+-]+@[\w-]+\.[\w.]+/);
   });
 
-  it('message carries source, error, run id, time and the GitHub issue link, escaped for Slack', () => {
+  it('email carries source, error, run id, time and the GitHub issue link; the subject cannot carry a line break', () => {
     const body: IngestAlertPayload = {
       source: 'census-saipe', status: 'error', error: 'upstream <503> & retry', ingestRunId: 'run-synth-9', at: '2099-01-01T00:00:00.000Z',
     };
-    const text = slackText(body, { html_url: 'https://github.com/syn/repo/issues/42' });
+    const { subject, text } = emailOut(body, { html_url: 'https://github.com/syn/repo/issues/42' });
+    expect(subject).toBe('FAS Evidence: ingest failed (census-saipe)');
     expect(text).toContain('Ingest failed: census-saipe');
-    expect(text).toContain('Error: upstream &lt;503&gt; &amp; retry');
+    expect(text).toContain('Error: upstream <503> & retry');
     expect(text).toContain('Ingest run: run-synth-9');
     expect(text).toContain('At: 2099-01-01T00:00:00.000Z');
     expect(text).toContain('Issue: https://github.com/syn/repo/issues/42');
-    const noIssue = slackText({ ...body, ingestRunId: null }, {});
-    expect(noIssue).toContain('Ingest run: none');
-    expect(noIssue).toContain('Issue: not opened');
+    const noIssue = emailOut({ ...body, ingestRunId: null }, {});
+    expect(noIssue.text).toContain('Ingest run: none');
+    expect(noIssue.text).toContain('Issue: not opened');
+    expect(emailOut({ ...body, source: 'a\r\nBcc: x' }, {}).subject).toBe('FAS Evidence: ingest failed (a Bcc: x)');
   });
 });
 
@@ -102,11 +110,12 @@ describe('15-minute alert window (F-201 AC2)', () => {
     expect(node('Ingest failure webhook').parameters.responseMode).toBe('onReceived');
   });
 
-  it("the Slack node's worst-case retries fit well inside 15 minutes", () => {
-    const timeout = (slack.parameters.options as { timeout: number }).timeout;
-    const tries = slack.maxTries ?? 1;
-    const worst = tries * timeout + (tries - 1) * (slack.waitBetweenTries ?? 0);
-    expect(worst).toBeLessThan(FIFTEEN_MIN_MS / 10);
+  it("the email node's worst-case retries fit inside 15 minutes", () => {
+    // n8n's Send Email node uses nodemailer, whose SMTP connection timeout defaults to 2 minutes; the node has no timeout option.
+    const SMTP_CONNECT_TIMEOUT_MS = 2 * 60 * 1000;
+    const tries = email.maxTries ?? 1;
+    const worst = tries * SMTP_CONNECT_TIMEOUT_MS + (tries - 1) * (email.waitBetweenTries ?? 0);
+    expect(worst).toBeLessThan(FIFTEEN_MIN_MS / 2);
   });
 
   it('a hung n8n webhook falls back to the GitHub issue after WEBHOOK_TIMEOUT_MS', async () => {

@@ -155,7 +155,7 @@ it('n8n alert workflow is inactive and opens an ingest-alert issue', () => {
   const text = readFileSync('n8n/ingest-failure-alert.json', 'utf8');
   const wf = JSON.parse(text) as { active: boolean; nodes: { type: string }[] };
   expect(wf.active).toBe(false);
-  expect(wf.nodes.map((n) => n.type)).toEqual(['n8n-nodes-base.webhook', 'n8n-nodes-base.github', 'n8n-nodes-base.set', 'n8n-nodes-base.httpRequest', 'n8n-nodes-base.github']);
+  expect(wf.nodes.map((n) => n.type)).toEqual(['n8n-nodes-base.webhook', 'n8n-nodes-base.github', 'n8n-nodes-base.set', 'n8n-nodes-base.emailSend', 'n8n-nodes-base.github']);
   expect(text).toContain('"label": "ingest-alert"');
   expect(text).toContain('$json.body.ingestRunId');
   expect(text).toContain('Delivered-by: n8n');

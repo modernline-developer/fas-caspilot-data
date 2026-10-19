@@ -69,31 +69,31 @@
         "assignments": {
           "assignments": [
             {
-              "id": "slack-source",
+              "id": "email-source",
               "name": "source",
-              "value": "={{ $('Ingest failure webhook').item.json.body.source }}",
+              "value": "={{ String($('Ingest failure webhook').item.json.body.source ?? '').replace(/[\\r\\n]+/g, ' ') }}",
               "type": "string"
             },
             {
-              "id": "slack-error",
+              "id": "email-error",
               "name": "error",
-              "value": "={{ String($('Ingest failure webhook').item.json.body.error ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}",
+              "value": "={{ String($('Ingest failure webhook').item.json.body.error ?? '') }}",
               "type": "string"
             },
             {
-              "id": "slack-run",
+              "id": "email-run",
               "name": "run",
               "value": "={{ $('Ingest failure webhook').item.json.body.ingestRunId ?? 'none' }}",
               "type": "string"
             },
             {
-              "id": "slack-at",
+              "id": "email-at",
               "name": "at",
               "value": "={{ $('Ingest failure webhook').item.json.body.at }}",
               "type": "string"
             },
             {
-              "id": "slack-issue",
+              "id": "email-issue",
               "name": "issue",
               "value": "={{ $json.html_url || 'not opened (see n8n execution log)' }}",
               "type": "string"
@@ -102,8 +102,8 @@
         },
         "options": {}
       },
-      "id": "alert-slack-format",
-      "name": "Format Slack alert",
+      "id": "alert-email-format",
+      "name": "Format email alert",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
@@ -113,23 +113,27 @@
     },
     {
       "parameters": {
-        "method": "POST",
-        "url": "={{ $env.SLACK_ALERT_WEBHOOK_URL }}",
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ text: ':rotating_light: Ingest failed: ' + $json.source + '\\nError: ' + $json.error + '\\nIngest run: ' + $json.run + '\\nAt: ' + $json.at + '\\nIssue: ' + $json.issue }) }}",
-        "options": {
-          "timeout": 10000
-        }
+        "fromEmail": "={{ $env.ALERT_EMAIL_FROM }}",
+        "toEmail": "={{ $env.ALERT_EMAIL_TO }}",
+        "subject": "=FAS Evidence: ingest failed ({{ $json.source }})",
+        "emailFormat": "text",
+        "text": "=Ingest failed: {{ $json.source }}\nError: {{ $json.error }}\nIngest run: {{ $json.run }}\nAt: {{ $json.at }}\nIssue: {{ $json.issue }}",
+        "options": {}
       },
-      "id": "alert-slack",
-      "name": "Post Slack alert",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
+      "id": "alert-email",
+      "name": "Send alert email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
       "position": [
         720,
         0
       ],
+      "credentials": {
+        "smtp": {
+          "id": "fasAlertSmtp",
+          "name": "FAS alert SMTP"
+        }
+      },
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 5000,
@@ -152,19 +156,19 @@
         },
         "issueNumber": "={{ $('Open GitHub issue').item.json.number }}",
         "editFields": {
-          "body": "={{ (b => `Source: ${b.source}\nAt: ${b.at}\nIngest run: ${b.ingestRunId}\nError: ${b.error}\nDelivered-by: slack-failed`)($('Ingest failure webhook').item.json.body) }}",
+          "body": "={{ (b => `Source: ${b.source}\nAt: ${b.at}\nIngest run: ${b.ingestRunId}\nError: ${b.error}\nDelivered-by: email-failed`)($('Ingest failure webhook').item.json.body) }}",
           "labels": [
             {
               "label": "ingest-alert"
             },
             {
-              "label": "slack-failed"
+              "label": "email-failed"
             }
           ]
         }
       },
-      "id": "alert-slack-failed",
-      "name": "Mark Slack failure on issue",
+      "id": "alert-email-failed",
+      "name": "Mark email failure on issue",
       "type": "n8n-nodes-base.github",
       "typeVersion": 1.1,
       "position": [
@@ -195,30 +199,30 @@
       "main": [
         [
           {
-            "node": "Format Slack alert",
+            "node": "Format email alert",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Format Slack alert": {
+    "Format email alert": {
       "main": [
         [
           {
-            "node": "Post Slack alert",
+            "node": "Send alert email",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Post Slack alert": {
+    "Send alert email": {
       "main": [
         [],
         [
           {
-            "node": "Mark Slack failure on issue",
+            "node": "Mark email failure on issue",
             "type": "main",
             "index": 0
           }
