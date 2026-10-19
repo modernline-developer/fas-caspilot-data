@@ -62,6 +62,31 @@ describe('org_settings_save', () => {
   });
 });
 
+describe('org_settings_save value checks (database backstop for lib/grants/profile-form.ts)', () => {
+  const bad: [string, unknown][] = [
+    ['is_501c3', 'yes'], ['sam_status', 'pending'], ['years_operating', -1], ['years_operating', 2.5], ['years_operating', 201], ['annual_budget_usd', '250000'],
+    ['annual_budget_usd', 1_000_000_001], ['program_themes', 'therapy'], ['program_themes', [1]], ['program_themes', ['']], ['program_themes', ['x'.repeat(81)]],
+    ['program_themes', Array.from({ length: 31 }, (_, i) => `theme ${i}`)], ['populations_served', ['call 801-555-0100']], ['populations_served', ['(801) 555-0100']],
+    ['populations_served', ['parent@example.test']], ['program_themes', ['ssn 123-45-6789']], ['service_counties', ['06037']], ['service_counties', [49035]],
+    // QA notes on #373 (at 059a911): blank-only and padded lines, the bare word "ssn", and a phone right after a non-ASCII letter
+    ['program_themes', ['\t\n']], ['program_themes', ['\u00a0\u3000']], ['program_themes', [`x${' '.repeat(80)}`]], ['populations_served', ['ask for SSN']], ['populations_served', ['é801-555-0100']],
+    ['program_themes', ['\ufeff']], // in JS \s, which the form trims away
+  ];
+  it.each(bad)('refuses %s = %j, names only the key, and changes nothing', async (key, value) => {
+    const was = (await settings(ORG1)).settings;
+    const { error } = await clients.staff.rpc('org_settings_save', { patch: { [key]: value } });
+    expect([error?.code, error?.message]).toEqual(['22023', `org_settings_save: invalid value for ${key}`]);
+    expect((await settings(ORG1)).settings).toEqual(was);
+  });
+  it('accepts every value the form can produce', async () => {
+    const patch = { is_501c3: false, sam_status: 'active', has_audited_financials: true, years_operating: 200, annual_budget_usd: 1_000_000_000,
+      program_themes: Array.from({ length: 30 }, (_, i) => `family therapy ${i}`), populations_served: ['low-income families', '\u001c', '801\u0085555\u00850100'], service_counties: ['49035'] }; // control characters the form keeps (QA at 7723b54)
+    expect((await clients.staff.rpc('org_settings_save', { patch })).error).toBeNull();
+    const fn = `'public.org_settings_patch_problem(jsonb)'`;
+    expect(['anon', 'authenticated'].map((r) => sql(`SELECT has_function_privilege('${r}', ${fn}, 'EXECUTE')`))).toEqual(['f', 'f']);
+  });
+});
+
 describe('org row: staff write settings only through org_settings_save', () => {
   it('a direct update by staff or a board viewer changes nothing; admin still may; the function is SECURITY DEFINER with a fixed search_path', async () => {
     for (const [a, change] of [['staff', { settings: { years_operating: 99 } }], ['staff', { uei: 'STAFFEDIT01' }], ['staff', { name: 'Renamed by staff' }], ['board_viewer', { settings: { years_operating: 99 } }]] as const) {
