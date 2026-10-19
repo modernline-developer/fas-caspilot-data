@@ -45,8 +45,8 @@ describe('strategy draft screen helpers (F-508f)', () => {
       "risks 1: copies 12 or more words in a row from another organization's award description.",
       'Tried 2 times.',
     ] });
-    expect(reportLines({ ok: false, claims: [], copied: [], rounds: 2, error: [{ provider: 'gemini', status: 429 }, { provider: 'openrouter', status: 'missing_key' }] }))
-      .toEqual(['The drafting service did not answer (gemini: 429, openrouter: missing_key).', 'Tried 2 times.']);
+    expect(reportLines({ ok: false, claims: [], copied: [], rounds: 2, error: [{ provider: 'gemini', status: 429 }] }))
+      .toEqual(['The drafting service did not answer (gemini: 429).', 'Tried 2 times.']);
     expect(toView({ status: 'DRAFT', output: {}, snapshot: {}, citation_report: {} })).toEqual({ kind: 'unreadable' });
   });
 
@@ -55,5 +55,7 @@ describe('strategy draft screen helpers (F-508f)', () => {
     expect(footerWords(base, 'u1')).toEqual({ model: 'Google Gemini · gemini-2.5-flash', generated: 'Generated Oct 16, 2026', review: 'Approved by you on Oct 17, 2026' });
     expect(footerWords({ ...base, approved_by: 'u2' }, 'u1').review).toBe('Approved by an admin on Oct 17, 2026'); expect(footerWords({ ...base, status: 'failed' }, 'u1').review).toBe('Failed drafts cannot be reviewed');
     expect(footerWords({ ...base, model_meta: null, status: 'DRAFT', approved_by: null, approved_at: null }, 'u1')).toMatchObject({ model: 'Model not recorded', review: 'Not reviewed yet: an admin approves or rejects' });
+    // A draft stored before the Gemini-only amendment (D-003, 2026-10-18) keeps its true provider label.
+    expect(footerWords({ ...base, model_meta: [{ provider: 'openrouter', model: 'google/gemma-4-31b-it:free' }] }, 'u1').model).toBe('OpenRouter · google/gemma-4-31b-it:free');
   });
 });

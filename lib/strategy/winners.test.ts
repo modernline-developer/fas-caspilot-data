@@ -101,7 +101,7 @@ describe('winner analysis (F-508d)', () => {
     const unlabeled = { ...good, patterns: [{ ...good.patterns[0]!, label: 'FACT' }] };
     expect(await analyzeWinners(input(), mockGen(unlabeled))).toMatchObject({ status: 'rejected', output: null, report: { error: 'invalid_schema' } });
     expect(await analyzeWinners(input(), mockGen({ ...good, patterns: [{ ...good.patterns[0]!, citation_ids: [] }] }))).toMatchObject({ status: 'rejected' });
-    const down = new LlmError([{ provider: 'gemini', status: 429 }, { provider: 'openrouter', status: 'timeout' }]);
+    const down = new LlmError([{ provider: 'gemini', status: 'timeout' }]);
     expect(await analyzeWinners(input(), mockGen(down))).toMatchObject({ status: 'rejected', report: { error: down.attempts } });
     const copy = await analyzeWinners(input(), mockGen(pattern(`It ran ${ABSTRACT.split(' ').slice(3, 15).join(' ')}.`, [`award_abstract:${ABS}`])));
     expect(copy).toMatchObject({ status: 'rejected', report: { copied: [expect.objectContaining({ citation_id: `award_abstract:${ABS}` })] } });

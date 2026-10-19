@@ -14,7 +14,7 @@ export type ApplicationResult =
   | { status: 'DRAFT'; sections: Section[]; validation_report: { ok: boolean; needs_edit: string[]; rounds: Record<string, number> }; model_meta: { calls: number; retried: boolean; calls_detail: LlmMeta[] } }
   | { status: 'quota'; message: string };
 
-export const QUOTA_MESSAGE = 'AI limit reached for today, try again tomorrow';
+export const QUOTA_MESSAGE = 'AI limit reached, try again later';
 export const NOT_APPROVED = 'Only an approved strategy can be used to write an application. Approve the strategy draft first.';
 export class ApplicationError extends Error { readonly name = 'ApplicationError'; }
 export const SYSTEM = [
@@ -32,10 +32,9 @@ export function buildPrompt(s: Snapshot, strategy: StrategyDraft, plan: SectionP
   return `SNAPSHOT\n${JSON.stringify({ opportunity_id: s.opportunity_id, facts: s.facts })}\n\nSTRATEGY\n${JSON.stringify(strategy.criteria_map.filter((c) => crit.has(c.criterion)))}\n\nSECTIONS\n${JSON.stringify(sections)}${retry}`;
 }
 
-/** OpenRouter out of quota (the #227 guard's reason, or its 429/402) while Gemini also failed. */
+/** Gemini answered 429: its rate limit or quota is used up (D-003: no fallback since 2026-10-18). */
 export function quotaExhausted(e: unknown): boolean {
-  return e instanceof LlmError && e.attempts.some((a) => a.provider === 'gemini') &&
-    e.attempts.some((a) => a.provider === 'openrouter' && ['openrouter_quota_exhausted', '429', '402'].includes(String(a.status)));
+  return e instanceof LlmError && e.attempts.some((a) => a.status === 429);
 }
 
 /** Pure per-section checks: cited ids resolve (same registry as strategy drafts), numbers match, length within limit, no 12-word copy. */

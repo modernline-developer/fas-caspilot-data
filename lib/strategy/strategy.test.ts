@@ -79,7 +79,7 @@ describe('strategy draft engine (F-508e)', () => {
   it('a schema violation or an adapter failure is a failed round, never a usable draft', async () => {
     const bad = await generateDraft(snap, mockGen({ ...good, status: 'FINAL' }, { ...good, criteria_map: 'x' }));
     expect(bad).toMatchObject({ status: 'failed', output: null, citation_report: { error: 'invalid_schema' } });
-    const down = new LlmError([{ provider: 'gemini', status: 'invalid_schema' }, { provider: 'openrouter', status: 429 }]);
+    const down = new LlmError([{ provider: 'gemini', status: 'invalid_schema' }]);
     expect(await generateDraft(snap, mockGen(down, down))).toMatchObject({ status: 'failed', citation_report: { error: down.attempts } });
     expect((await generateDraft(snap, mockGen(down, good))).status).toBe('DRAFT');
   });
