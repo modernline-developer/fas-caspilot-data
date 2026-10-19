@@ -365,7 +365,7 @@ export function checkDeps({run = runPnpmAudit, parse = parseAudit, ignores, toda
 
 /** The audit's own lint/typecheck/test runs get none of the audit's credentials, so no unit test can reach a live service (and an
  * unstubbed check in a test stays SKIPPED and fast instead of calling GitHub, Vercel, Supabase or n8n). */
-export const API_KEYS = ['OPENROUTER_API_KEY', 'CURSOR_ADMIN_API_KEY', 'SUPABASE_ACCESS_TOKEN'];
+export const API_KEYS = ['OPENROUTER_API_KEY', 'SUPABASE_ACCESS_TOKEN'];
 export const SERVICE_CREDENTIALS = ['SUPABASE_SERVICE_ROLE_KEY', 'GITHUB_TOKEN', 'VERCEL_TOKEN', 'INGEST_ALERT_WEBHOOK_URL', 'AUDIT_FILE_ISSUES'];
 export const testEnv = (env = process.env) => Object.fromEntries(Object.entries(env).filter(([k]) => !API_KEYS.includes(k) && !SERVICE_CREDENTIALS.includes(k)));
 export function checkBuild(run = execSync, clock = Date.now) {
@@ -670,7 +670,7 @@ export async function checkCost(rest = supabaseRest(), env = process.env, now = 
 }
 
 // F-601b check 7: D-009 dollar caps. Each reader calls its API only when its key is set; every number shown is from the API response.
-export const CAPS_USD = {llm: 25, cursor: 60, supabase: 60};
+export const CAPS_USD = {llm: 25, supabase: 60};
 const usd = (n) => `$${n.toFixed(2)}`;
 export function capPart(label, used, cap, src) {
   const line = `${label}: ${usd(used)} of ${usd(cap)} (${Math.round((used / cap) * 100)}%, ${src})`;
@@ -696,40 +696,17 @@ export async function readOpenRouterSpend(env = process.env, httpFetch = fetch) 
   } catch (e) { return errPart(label, e); }
 }
 
-/** Cursor Admin API POST https://api.cursor.com/teams/spend, Basic auth `key:` (docs: cursor.com/docs/account/teams/admin-api). Per member,
- * `overallSpendCents` is the billing cycle's total incl. included usage and `spendCents` the on-demand part. This is all team usage, not
- * Cloud Agents alone (that split needs /teams/filtered-usage-events with hostingType=CLOUD, not read here). D-009 allows $0 on-demand. */
-export const CURSOR_MAX_PAGES = 20;
-export async function readCursorSpend(env = process.env, httpFetch = fetch) {
-  const label = `Cursor usage vs $${CAPS_USD.cursor} plan`;
-  if (!env.CURSOR_ADMIN_API_KEY) return skipPart(label, 'needs CURSOR_ADMIN_API_KEY');
-  try {
-    const auth = `Basic ${Buffer.from(`${env.CURSOR_ADMIN_API_KEY}:`).toString('base64')}`;
-    let overall = 0, onDemand = 0, pages = 1;
-    for (let page = 1; page <= pages && page <= CURSOR_MAX_PAGES; page++) {
-      const j = await getJson(httpFetch, 'https://api.cursor.com/teams/spend', {method: 'POST',
-        headers: {authorization: auth, 'content-type': 'application/json'}, body: JSON.stringify({page, pageSize: 100})});
-      if (!Array.isArray(j?.teamMemberSpend)) throw new Error('response has no teamMemberSpend');
-      for (const m of j.teamMemberSpend) { overall += Number(m.overallSpendCents ?? m.spendCents) || 0; onDemand += Number(m.spendCents) || 0; }
-      pages = Number(j.totalPages) || 1;
-    }
-    const r = capPart(label, overall / 100, CAPS_USD.cursor, 'Cursor /teams/spend overallSpendCents, this billing cycle, all team usage');
-    if (onDemand > 0) { r.status = 'RED'; r.findings.push(`Cursor on-demand spend ${usd(onDemand / 100)} this cycle; D-009 allows $0 on-demand`); }
-    if (pages > CURSOR_MAX_PAGES) { r.status = worst(r.status, 'YELLOW'); r.findings.push(`Cursor spend read ${CURSOR_MAX_PAGES} of ${pages} pages; the total is a lower bound`); }
-    return r;
-  } catch (e) { return errPart(label, e); }
-}
-
 /** Supabase: the Management API (api.supabase.com/api/v1-json) has no plan usage, cost or invoice endpoint, only billing/addons (prices of
  * applied add-ons) and request counts. So this part stays SKIPPED with or without SUPABASE_ACCESS_TOKEN; nothing is estimated. */
 export const SUPABASE_PLAN_SKIP = skipPart(`Supabase plan usage vs $${CAPS_USD.supabase}/mo`, 'the Management API has no public usage or invoice endpoint');
 
 export async function checkCostCaps(env = process.env, httpFetch = fetch) {
-  const parts = [await readOpenRouterSpend(env, httpFetch), await readCursorSpend(env, httpFetch), SUPABASE_PLAN_SKIP];
+  // No Cursor reader: George dropped the Cursor plan on 2026-10-19 (D-048).
+  const parts = [await readOpenRouterSpend(env, httpFetch), SUPABASE_PLAN_SKIP];
   const ran = parts.filter(p => p.status !== 'SKIPPED');
   return {status: ran.length ? ran.reduce((s, p) => worst(s, p.status), 'GREEN') : 'SKIPPED',
     // A skipped reader cannot say a dollar finding has cleared: listing it as todo makes canClear keep that issue open.
-    todo: parts.slice(0, 2).filter(p => p.status === 'SKIPPED').map(p => p.details[0]),
+    todo: parts.slice(0, 1).filter(p => p.status === 'SKIPPED').map(p => p.details[0]),
     findings: parts.flatMap(p => p.findings), details: parts.flatMap(p => p.details)};
 }
 
