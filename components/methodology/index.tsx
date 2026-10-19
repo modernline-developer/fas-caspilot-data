@@ -71,6 +71,8 @@ export function InputsTable({ caption, rows }: { caption: string; rows: InputRow
             <td data-cell="source" className="min-w-0 break-words py-2 pr-3 align-top text-sm">
               <span className="text-xs text-muted-foreground md:hidden">{COLS[1]}: </span>
               {r.source === "—" ? <Hint text={NEVER_LOADED} className={DOTTED}>—</Hint> : <Provenance source={r.source} period={r.vintage} n="" asOf={r.asOf} detail={{ vintage: r.vintage }}>{r.source} · {r.vintage} · as of {r.asOf}</Provenance>}
+              {(r.also ?? []).map((a) => <span key={a.label} data-also={a.label}> ÷ {a.label}:{" "}
+                {a.source === "—" ? <Hint text={NEVER_LOADED} className={DOTTED}>—</Hint> : <Provenance source={a.source} period={a.vintage} n="" asOf={a.asOf} detail={{ vintage: a.vintage }}>{a.source} · {a.vintage} · as of {a.asOf}</Provenance>}</span>)}
             </td>
             <td data-cell="status" className="py-2 pr-3 align-top"><span className="text-xs text-muted-foreground md:hidden">{COLS[2]}: </span>{r.status === "current" ? <FreshnessChip status="current" /> : <NotPublished />}</td>
           </tr>
@@ -142,7 +144,8 @@ export function ReliabilitySection({ view }: { view: MethodologyView }) {
   );
 }
 
-export function LimitsSection() {
-  const items = LIMITS.map(([title, body], i) => <li key={title} data-testid={`limit-${i + 1}`}><span className="font-medium">{title}</span>{body ? <span className="text-muted-foreground"> {body}</span> : null}</li>);
+/** The fixed limits, then the ones the approved version's inputs add (D-042: juvenile filings, vintage gap, no-HPSA = 0). */
+export function LimitsSection({ extra = [] }: { extra?: readonly (readonly [string, string])[] }) {
+  const items = [...LIMITS, ...extra].map(([title, body], i) => <li key={title} data-testid={`limit-${i + 1}`}><span className="font-medium">{title}</span>{body ? <span className="text-muted-foreground"> {body}</span> : null}</li>);
   return <ol className="flex max-w-prose list-decimal flex-col gap-2 pl-5 text-sm">{items}</ol>;
 }

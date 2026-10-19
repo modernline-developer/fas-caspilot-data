@@ -43,8 +43,17 @@ const INDICATORS: Record<string, { label: string; noun?: string }> = {
   court_filings_district: { label: 'Court filings (district)', noun: 'filings' },
   court_filings_justice: { label: 'Court filings (justice)', noun: 'filings' },
   court_filings_juvenile: { label: 'Court filings (juvenile)', noun: 'filings' },
+  court_filings_juvenile_per_1000: { label: 'Juvenile court filings per 1,000 residents' },
+  mental_distress_rate: { label: 'Frequent mental distress (adults)' },
+  depression_rate: { label: 'Depression (adults)' },
+  mh_hpsa_designated: { label: 'Mental health shortage area (1 = yes)' },
+  mh_hpsa_score_max: { label: 'Mental health shortage score (HRSA)' },
+  mh_hpsa_designated_population: { label: 'Population in a mental health shortage area', noun: 'people' },
 };
-const SOURCES: Record<string, string> = { 'census-sahie': 'Census SAHIE', 'census-saipe': 'Census SAIPE', 'census-acs': 'Census ACS 5-year', ut_courts: 'Utah State Courts' };
+const SOURCES: Record<string, string> = {
+  'census-sahie': 'Census SAHIE', 'census-saipe': 'Census SAIPE', 'census-acs': 'Census ACS 5-year', ut_courts: 'Utah State Courts',
+  'cdc-places': 'CDC PLACES', 'hrsa-hpsa-mh': 'HRSA mental health shortage areas',
+};
 
 export class NeedMapQuery {
   static label(code: string): string {
