@@ -1,6 +1,6 @@
 // F-504: fit score v0 (docs/GRANT_MATCHING.md). Pure. Weights are fractions of 1 from `match_config` (D-025), shown as points of 100.
 // Every component stores a plain-English `reason` built only from the inputs and the `source_refs` it read; the panel renders those, never recomputes.
-import { opportunityText, toMatchFlags } from './eligibility';
+import { hasTheme, opportunityText, toMatchFlags } from './eligibility';
 import type { EligibilityResult, Flag, OpportunityInput, OrgProfile } from './types';
 
 // F-504b params (all optional; v0-draft sets none, so its maths is unchanged): `floor_components` names components whose genuine 0 caps the total at 0
@@ -30,7 +30,7 @@ export const SCORERS: Record<string, (c: Ctx) => Part> = {
     const fields: [string, string, string][] = [['description', 'opportunity.description', o.description ?? ''],
       ['eligibility description', 'opportunity.eligibility.applicant_eligibility_description', o.eligibility.applicant_eligibility_description ?? ''], ['funding categories', 'opportunity.eligibility.funding_categories', cats]];
     if (!fields.some(([, , text]) => text)) return cannot('mission fit', 'opportunity.description');
-    const hits = org.program_themes.flatMap((t) => { const f = fields.find(([, , text]) => text.toLowerCase().includes(t.toLowerCase())); return f ? [{ t, where: f[0], ref: f[1] }] : []; });
+    const hits = org.program_themes.flatMap((t) => { const f = fields.find(([, , text]) => hasTheme(text, t)); return f ? [{ t, where: f[0], ref: f[1] }] : []; });
     const n = org.program_themes.length;
     if (!hits.length) return { value: 0, reason: `None of the ${n} configured themes appear in the opportunity text`, source_refs: ['org.program_themes', ...fields.map((f) => f[1])] };
     return { value: Math.min(1, hits.length / (p.themes_for_full_credit ?? 3)), reason: `Matched ${hits.length} of ${n} configured themes: ${hits.map((h) => `${h.t} (${h.where})`).join(', ')}`, source_refs: ['org.program_themes', ...new Set(hits.map((h) => h.ref))] };

@@ -32,6 +32,21 @@ describe('scoreOpportunity', () => {
     expect(part('national-cost-share', 'geography')).toMatchObject({ points: 5, reason: 'National program; Utah applicants are not named' });
     expect(part('missing-eligibility', 'effort_vs_time')).toMatchObject({ points: 0, reason: 'Could not score effort vs time: opportunity.close_date missing', source_refs: ['opportunity.close_date'] });
   });
+  it('"therapy" does not match physical, drug, occupational, respiratory or gene therapy', () => {
+    const base = opp('eligible'), fit = (description: string) => {
+      const o: OpportunityInput = { ...base, description, eligibility: { ...base.eligibility, applicant_eligibility_description: null, funding_categories: [] } };
+      return scoreOpportunity(o, org, checkEligibility(o, org, NOW), config, NOW).components.find((c) => c.key === 'mission_fit')!;
+    };
+    for (const t of ['physical therapy', 'drug therapy', 'occupational therapy', 'respiratory therapy', 'gene therapy', 'physical-therapy', 'chemotherapy', 'speech therapy', 'massage therapy', 'cell therapy'])
+      expect(fit(`Supports ${t} clinics.`).points, t).toBe(0);
+    expect(fit('Supports physical therapy and family therapy.').reason).toBe('Matched 1 of 5 configured themes: therapy (description)');
+  });
+  it('a "may exclude Utah" geography warning costs geography points but never caps the score', () => {
+    const base = opp('eligible'), o: OpportunityInput = { ...base, description: `${base.description} All states except Utah.` };
+    const s = scoreOpportunity(o, org, checkEligibility(o, org, NOW), config, NOW), was = score('eligible');
+    expect([s.score > 0, s.components.some((c) => c.key === 'blocker_cap'), s.components.find((c) => c.key === 'geography')?.points]).toEqual([true, false, 0]);
+    expect(was.score - s.score).toBe(10 + 2); // geography 10 → 0; eligibility certainty 20 → 18 (9 of 10 checks pass)
+  });
   it('a blocker caps the score at 0 and explains why in its own component', () => {
     expect(score('state-only').score).toBe(0);
     expect(score('state-only').components.at(-1)).toEqual({ key: 'blocker_cap', label: 'Blocker', weight: 0, value: 0, points: 0, max: 0, reason: 'Score capped at 0: Only state governments may apply', source_refs: ['opportunity.eligibility.applicant_types'] });
