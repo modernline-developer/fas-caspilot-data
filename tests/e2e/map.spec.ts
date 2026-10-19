@@ -7,6 +7,7 @@ test.setTimeout(180_000);
 
 const ART = "/opt/cursor/artifacts/ds-06a2";
 const ART_B = "/opt/cursor/artifacts/ds-06b";
+// D-043: FAS serves all 29 Utah counties (migration 20261018060000), so `?fas=1` keeps every county; these five are spot checks.
 const FAS = ["49035", "49049", "49011", "49057", "49045"];
 
 async function signIn(page: Page, email: string) {
@@ -41,7 +42,7 @@ for (const [email, eyebrow] of [["staff@example.test", "WORKSPACE"], ["admin@exa
   });
 }
 
-test("board: the switch limits the map's panel and menu to seeded FAS counties via ?fas=1", async ({ page }) => {
+test("board: the switch sets ?fas=1 and, with all 29 counties served (D-043), keeps every county in the panel and menu", async ({ page }) => {
   await signIn(page, "board@example.test");
   for (const width of [375, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
@@ -54,9 +55,9 @@ test("board: the switch limits the map's panel and menu to seeded FAS counties v
     await toggle.click();
     await expect(page).toHaveURL(/\/need-map\?fas=1$/);
     await expect(toggle).toHaveAttribute("aria-checked", "true");
-    await expect(picker.locator("option")).toHaveCount(6);
+    await expect(picker.locator("option")).toHaveCount(30);
     await expect(page.locator("[data-slot=top-counties] li[data-fips]")).toHaveCount(5);
-    await expect(page.locator("[data-slot=top-counties] li").first()).toContainText(/Tooele County.*FAS county.*\+1\.10/);
+    await expect(page.locator("[data-slot=top-counties] li").first()).toContainText(/Rich County.*FAS county.*\+1\.40/);
     await expect(page.getByText("No FAS counties set")).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     const violations = (await new AxeBuilder({ page }).analyze()).violations.filter((v) => v.impact === "serious" || v.impact === "critical");
@@ -80,9 +81,9 @@ test("map: 29 county paths, legend copy, FAS outlines, hatch; light and dark scr
       await page.goto("/need-map");
       const map = page.locator("[data-slot=need-map]");
       await expect(map.locator("path[data-fips][tabindex='0'][role=button]")).toHaveCount(29);
-      await expect(map.locator("path[data-fas-outline]")).toHaveCount(5);
+      await expect(map.locator("path[data-fas-outline]")).toHaveCount(29);
       await expect(map.locator("path[data-bin='0']")).toHaveCount(3);
-      await expect(map.locator("path[data-fips='49009']")).toHaveAttribute("aria-label", "Daggett County, not published");
+      await expect(map.locator("path[data-fips='49009']")).toHaveAttribute("aria-label", "Daggett County, not published, FAS county");
       await expect(map.locator("path[data-fips='49011']")).toHaveAttribute("aria-label", "Davis County, rank 20 of 26, need score −0.80, FAS county");
       const legend = page.locator("[data-slot=map-legend]"), swatches = legend.locator("[data-slot=legend-ramp] [data-slot=hint-trigger]");
       for (const text of LEGEND) await expect(legend).toContainText(text);
@@ -109,9 +110,9 @@ test("map: 29 county paths, legend copy, FAS outlines, hatch; light and dark scr
   await page.goto("/need-map?fas=1");
   const map = page.locator("[data-slot=need-map]");
   await expect(map.locator("path[data-fips][tabindex='0']")).toHaveCount(29);
-  await expect(map.locator("path[data-dim='true']")).toHaveCount(24);
-  await expect(map.locator("path[data-fas-outline]")).toHaveCount(5);
-  await expect(map.locator("path[data-fips='49005']")).toHaveAttribute("aria-label", "Cache County, rank 20 of 26, need score −0.80");
+  await expect(map.locator("path[data-dim='true']")).toHaveCount(0);
+  await expect(map.locator("path[data-fas-outline]")).toHaveCount(29);
+  await expect(map.locator("path[data-fips='49005']")).toHaveAttribute("aria-label", "Cache County, rank 20 of 26, need score −0.80, FAS county");
 });
 
 test("county selection: click or ?county= selects, panel copy, top-five link, arrows move to a neighbour, Enter selects, Esc clears", async ({ page }) => {
@@ -125,7 +126,7 @@ test("county selection: click or ?county= selects, panel copy, top-five link, ar
     // DS-20a: before a pick the panel answers the page's question with the five highest-need counties.
     await expect(heading).toHaveText("Highest need");
     await expect(panel.locator("[data-slot=top-counties] li[data-fips]")).toHaveCount(5);
-    await expect(panel.locator("[data-slot=top-counties] li[data-fips]").first()).toContainText(/^1\s*Rich County\s*\+1\.40$/);
+    await expect(panel.locator("[data-slot=top-counties] li[data-fips]").first()).toContainText(/^1\s*Rich County\s*FAS county\s*\+1\.40$/);
     await expect(panel).toContainText(TOP_PROMPT);
     await page.locator("path[data-fips='49035']").click();
     await expect(page).toHaveURL(/\/need-map\?county=49035$/);
@@ -154,10 +155,10 @@ test("county selection: click or ?county= selects, panel copy, top-five link, ar
   }
   await page.goto("/need-map?fas=1");
   await expect(heading).toHaveText("Highest need among FAS counties");
-  await expect(panel.locator("[data-slot=top-counties] li[data-fips]").first()).toContainText(/Tooele County.*FAS county/);
-  await panel.locator("[data-slot=top-counties] li[data-fips='49045'] a").click();
-  await expect(page).toHaveURL(/\?county=49045&fas=1$/);
-  await expect(heading).toContainText("Tooele County");
+  await expect(panel.locator("[data-slot=top-counties] li[data-fips]").first()).toContainText(/Rich County.*FAS county/);
+  await panel.locator("[data-slot=top-counties] li[data-fips='49033'] a").click();
+  await expect(page).toHaveURL(/\?county=49033&fas=1$/);
+  await expect(heading).toContainText("Rich County");
   await page.goto("/need-map?fas=1&county=49011");
   await expect(heading).toContainText("Davis County");
   await page.getByLabel("Choose a county").selectOption("49049");
@@ -286,7 +287,7 @@ test.describe("touch", () => {
 });
 
 // DS-22: the menu and the map drive the same county panel.
-test("county picker: A to Z with (no score), FAS limits it, choosing sets ?county= and keeps fas, the placeholder clears it, map and menu stay in sync, 44 px below 1024", async ({ page }) => {
+test("county picker: A to Z with (no score), FAS keeps all 29 (D-043), choosing sets ?county= and keeps fas, the placeholder clears it, map and menu stay in sync, 44 px below 1024", async ({ page }) => {
   await signIn(page, "board@example.test");
   const picker = page.getByLabel("Choose a county"), heading = page.locator("[data-slot=county-panel]").getByRole("heading", { level: 2 });
   await page.goto("/need-map");
@@ -307,7 +308,7 @@ test("county picker: A to Z with (no score), FAS limits it, choosing sets ?count
   await expect(page).toHaveURL(/\/need-map$/);
   await expect(heading).toHaveText("Highest need");
   await page.goto("/need-map?fas=1");
-  await expect(picker.locator("option")).toHaveCount(6);
+  await expect(picker.locator("option")).toHaveCount(30);
   await picker.selectOption("49049");
   await expect(page).toHaveURL(/\?fas=1&county=49049$/);
   await picker.selectOption("");

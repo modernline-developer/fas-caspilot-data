@@ -1,14 +1,15 @@
 // F-503: FAS org profile for eligibility checks. Reads the `org` row (F-102 part 1) and fills gaps with 'unknown'.
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { COUNTIES } from '../synthetic/generate';
 import type { OrgProfile, SamStatus } from './types';
 
-// synthetic placeholder values for tests and previews; real FAS profile is George-gated
+// Synthetic test values for tests and previews, not FAS facts (the real FAS profile is George-gated). Service area: statewide Utah (D-043).
 export const FAS_PROFILE_SYNTHETIC: OrgProfile = {
-  name: 'Family Advocacy Services (synthetic)',
+  name: 'Synthetic test org',
   is_501c3: true,
   state: 'UT',
   sam_status: 'active',
-  service_counties: ['49035', '49049', '49011', '49057'],
+  service_counties: COUNTIES.map((c) => c.fips),
   annual_budget_usd: 600_000,
   populations_served: ['court-involved families', 'low-income families', 'children'],
   program_themes: ['therapy', 'mental health', 'family preservation', 'court-involved families', 'social services'],

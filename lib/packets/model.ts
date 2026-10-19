@@ -47,6 +47,9 @@ export const SUPPRESSION_COPY = [
 ];
 export const RELATED_PARTY_COPY = 'FAS pays its sister practice, Connections Counseling Services, for some of the therapy it funds. The share of therapy dollars going to affiliated providers is always shown with the average hourly rate for affiliated and other providers.';
 const FEWER = 'fewer than 11', HIDDEN = 'hidden';
+/** D-043: FAS serves all of Utah, so a full list reads as one phrase, never 29 names. */
+export const STATEWIDE = `All ${COUNTIES.length} Utah counties (statewide)`;
+export const serviceArea = (names: string[]): string => (COUNTIES.every((c) => names.includes(c.name)) ? STATEWIDE : names.join(', '));
 export const countyName = (fips: string | undefined): string | null => { const c = COUNTIES.find((x) => x.fips === fips); return c ? `${c.name} County` : null; };
 /** Effective scope: the board packet is always statewide; a grant packet is statewide unless a known county is given. */
 export function scopeLabel(variant: PacketVariant, scope: PacketScope): string { return (variant === 'grant' && countyName(scope.county)) || 'Statewide'; }
@@ -70,8 +73,9 @@ export function needProfile(x: PacketInput): PacketSection {
   }
   const top = rows.filter((r) => r.status === 'Ranked').slice(0, 5).map((r) => `${r.name} (rank ${r.rank})`);
   const paragraphs = [top.length ? `Highest-need Utah counties on the FAS need score (version ${x.need?.version}; ${coverage}): ${top.join(', ')}.` : 'The county need score is not available yet.'];
-  if (x.variant === 'board') paragraphs.push(x.serviceCounties.length ? `FAS service counties: ${x.serviceCounties.join(', ')}.` : 'FAS service counties are not available yet.');
-  return { id: 'need-profile', title: SECTION_TITLES['need-profile'], paragraphs, figures: x.variant === 'board' ? [fig('Service counties', x.serviceCounties.join(', ') || NOT_AVAILABLE, x.asOf, 'FAS records')] : [], source: top.length ? src : fas };
+  const area = serviceArea(x.serviceCounties);
+  if (x.variant === 'board') paragraphs.push(!x.serviceCounties.length ? 'FAS service counties are not available yet.' : area === STATEWIDE ? `FAS serves all ${COUNTIES.length} Utah counties (statewide).` : `FAS service counties: ${area}.`);
+  return { id: 'need-profile', title: SECTION_TITLES['need-profile'], paragraphs, figures: x.variant === 'board' ? [fig('Service counties', area || NOT_AVAILABLE, x.asOf, 'FAS records')] : [], source: top.length ? src : fas };
 }
 export function fasResults(x: PacketInput): PacketSection {
   const m = x.metrics, src = `FAS records · ${quarterLabel(x.period)}`, f: Figure[] = [];

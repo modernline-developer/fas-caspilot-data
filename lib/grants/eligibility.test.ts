@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { checkEligibility, ELIGIBILITY_DEFAULTS, FLAG_CODES, fromMatchFlags, opportunityText, sortFlags, toMatchFlags } from './eligibility';
+import { COUNTIES } from '../synthetic/generate';
 import { FAS_PROFILE_SYNTHETIC, loadOrgProfile, profileFromOrgRow } from './profile';
 import type { Flag, OpportunityInput, OrgProfile } from './types';
 
@@ -168,6 +169,10 @@ describe('match_result.flags json round-trip', () => {
 });
 
 describe('org profile', () => {
+  it('D-043: the synthetic fixture is labelled as a test org, not FAS, and serves all 29 Utah counties', () => {
+    expect([FAS_PROFILE_SYNTHETIC.name, FAS_PROFILE_SYNTHETIC.service_counties]).toEqual(['Synthetic test org', COUNTIES.map((c) => c.fips)]);
+    expect([(FAS_PROFILE_SYNTHETIC.service_counties as string[]).length, JSON.stringify(FAS_PROFILE_SYNTHETIC)]).toEqual([29, expect.not.stringContaining('Family Advocacy')]);
+  });
   it('maps org columns and settings, filling gaps with unknown', () => {
     const p = profileFromOrgRow({ name: 'Org', ein: null, uei: 'ABC', state: 'UT', settings: { sam_status: 'active', annual_budget_usd: 1, program_themes: ['therapy'], is_501c3: 'yes' } });
     expect(p).toMatchObject({ state: 'UT', sam_status: 'active', annual_budget_usd: 1, program_themes: ['therapy'], is_501c3: 'unknown', years_operating: 'unknown', service_counties: 'unknown' });

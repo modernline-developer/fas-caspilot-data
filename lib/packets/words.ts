@@ -15,7 +15,7 @@ export const PACKET_TERMS: Record<string, Term> = {
   o1_improved: { id: 'o1_improved', title: 'Families who improved', plain: 'The share of families whose score on this instrument moved in the better direction between the start and end of therapy.' },
   rate_per_hour: { id: 'rate_per_hour', title: 'Average rate per hour', plain: 'What FAS paid per hour of therapy, on average, to this group of providers this quarter.' },
   weight: { id: 'weight', title: 'Weight in the need score', plain: 'How much this public measure counts toward the county need score. Shown as a fraction of 1 and as a share of the whole.' },
-  service_counties: { id: 'service_counties', title: 'Service counties', plain: 'The Utah counties where FAS currently funds therapy, from FAS settings.' },
+  service_counties: { id: 'service_counties', title: 'Service counties', plain: 'The Utah counties where FAS funds therapy, from the FAS service-county list. FAS serves all of Utah, so this reads statewide.' },
 };
 const metricId = (label: string) => METRIC_CARDS.find((c) => c.title === label)?.id;
 const indicatorId = (label: string) => Object.values(NEED_TERMS).find((t) => t.id.startsWith('ind:') && t.title === label)?.id;

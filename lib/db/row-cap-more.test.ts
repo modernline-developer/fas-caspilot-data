@@ -40,10 +40,11 @@ describe('reads past the 1000-row cap (F-210 follow-up to #349)', () => {
     expect(data.referrals).toEqual(['court', 'school']);
   });
 
-  it('board packet: service counties include a county whose cases sit past row 1000', async () => {
+  it('board packet: service counties come from fas_service_county (D-043), not from case rows, however many there are', async () => {
     const cases = Array.from({ length: N }, (_, i) => ({ id: `c-${pad(i)}`, county_fips: i < N - 1 ? SALT_LAKE : '49053' }));
-    const packet = await PacketQuery.load(fakePostgrest({ ...rowCapTables(), case: cases }), 'board', {}, new Date('2026-10-18T12:00:00Z'));
-    expect(packet.sections.find((x) => x.id === 'need-profile')?.paragraphs).toContain('FAS service counties: Salt Lake, Washington.');
+    const served = COUNTIES.map((c) => ({ fips: c.fips }));
+    const packet = await PacketQuery.load(fakePostgrest({ ...rowCapTables(), case: cases, fas_service_county: served }), 'board', {}, new Date('2026-10-18T12:00:00Z'));
+    expect(packet.sections.find((x) => x.id === 'need-profile')?.paragraphs).toContain(`FAS serves all ${COUNTIES.length} Utah counties (statewide).`);
   });
 
   it('grant matches: the list shows every stored match_result row', async () => {

@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { parseFilters } from '../dashboard/filters';
-import { MetricsQuery, type DashboardMetrics, type Loaded, type Wired } from '../dashboard/metrics-query';
 import { fetchAll } from '../db/fetch-all';
+import { MetricsQuery, type DashboardMetrics, type Loaded, type Wired } from '../dashboard/metrics-query';
 import { AwardHistoryQuery, type AwardSummary, type SimilarAward } from '../grants/award-history';
 import { THRESHOLD } from '../metrics/suppress';
 import { NeedMapQuery } from '../need-map/query';
@@ -65,10 +65,10 @@ export const indicatorFacts = (rows: IndicatorRow[]): Fact[] => NeedMapQuery.lat
   source: { source_id: r.source_id, vintage: r.vintage, ingest_run_id: r.ingest_run_id, unit: r.unit },
 }));
 
-/** Public indicators for FAS service counties, read under the caller's RLS. */
+/** Public indicators for FAS service counties (all 29 since D-043), read under the caller's RLS; paged so the 1000-row cap never drops a vintage. */
 export async function loadServiceIndicators(client: SupabaseClient): Promise<IndicatorRow[]> {
   const fips = (must(await client.from('fas_service_county').select('fips')) as { fips: string }[]).map((r) => r.fips);
-  return fetchAll<IndicatorRow>((a, b) => client.from('public_indicator').select('id,source_id,indicator_code,geo_fips,period,value,moe,unit,vintage,ingest_run_id').in('geo_fips', fips).order('id').range(a, b));
+  return fetchAll<IndicatorRow>((from, to) => client.from('public_indicator').select('id,source_id,indicator_code,geo_fips,period,value,moe,unit,vintage,ingest_run_id').in('geo_fips', fips).order('id').range(from, to));
 }
 
 /** Pure: copies only the whitelisted fields of each input into facts (never spreads a row), then checks privacy. */
