@@ -203,3 +203,18 @@ Decision: **The n8n ingest-failure-alert workflow emails George instead of posti
 
 ### D-048 No Cursor plan, so the nightly audit drops the Cursor $60 cap (ops, F-601)
 Decision: **The nightly audit no longer checks Cursor spend.** George, 2026-10-19: "remove the cursor cap - im not paying that". He removed the `CURSOR_ADMIN_API_KEY` repository secret and added `OPENROUTER_API_KEY`. Check 7 (dollar caps) now reads only OpenRouter spend vs $25/mo, with Supabase plan usage still SKIPPED (no public endpoint); the Cursor reader, its secret in the workflow and its tests are removed. Issue #387 (Cursor HTTP 401) was closed by hand, because a skipped reader can never clear its own finding. The D-009 Cursor line is marked dropped; the other D-009 caps are unchanged. · Date: 2026-10-19
+
+### D-049 D-012 line cap exemptions (process, amends D-012)
+Decision: **Generated files, lockfiles, SQL fixtures and test snapshots do not count toward the 400 hand-written lines of D-012.** They are still listed by name in the PR body. Approved by George Mogga at 2:39 PM MT on 2026-10-19, relayed by Chief (FAS split plan). · Date: 2026-10-19
+
+### D-050 Stacked PRs, at most 3 deep (process)
+Decision: **Work too large for one PR may ship as a stack of at most 3 PRs.** Each part needs a QA PASS at its own head (D-013) and the parts merge strictly in order. After the part below merges, the next part is retargeted to `main` and updated by merging `main` in; no force-push and no rebase. Approved by George Mogga at 2:39 PM MT on 2026-10-19, relayed by Chief. · Date: 2026-10-19
+
+### D-051 Claude Code is the Engineer; Cursor Cloud Agents are retired as the default (process/tools)
+Decision: **Claude Code cloud sessions (`claude/*` branches) build all features and do the long coding. Copilot takes small issues labeled `Route: Copilot` (about 150 lines or fewer). Cursor Cloud Agents are no longer the default engineer and are used only for tiny, cheap jobs.** Queued work is tracked in issues labeled `Route: Claude` with a queue position. Approved by George Mogga at 2:39 PM MT on 2026-10-19, relayed by Chief. · Date: 2026-10-19
+
+### D-052 D-041 clarified: exactly one new progress file per PR (process, clarifies D-041)
+Decision: **Every PR adds exactly one new file under `harness/progress/`, never zero and never more than one, and edits no other entry; `harness/progress.md` stays frozen.** D-041 is otherwise unchanged. Approved by George Mogga at 2:39 PM MT on 2026-10-19, relayed by Chief. · Date: 2026-10-19
+
+### D-053 Engineer → QA → merge handoff protocol (process)
+Decision: **Handoff uses fixed PR comments.** (1) Claude marks the PR ready (not draft), 0 commits behind `main`, CI green, and comments `READY FOR QA @ <sha>`, plus `NEEDS DESIGN` when it changes UI. (2) The Engineer Supervisor pings QA (and Design when asked). (3) QA posts `QA VERDICT PASS @ <sha>` or `QA VERDICT FAIL @ <sha>`; on FAIL, Claude fixes on the same branch and comments READY again. (4) On PASS the Engineer Supervisor squash-merges and comments `MERGED @ <sha>, next: #N`. Approved by George Mogga at 2:39 PM MT on 2026-10-19, relayed by Chief. · Date: 2026-10-19
