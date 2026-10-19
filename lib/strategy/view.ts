@@ -75,7 +75,8 @@ export function footerWords(row: Pick<DraftRow, 'model_meta' | 'created_at' | 's
   const meta = (Array.isArray(row.model_meta) ? row.model_meta : []) as LlmMeta[], last = meta.at(-1);
   const day = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'America/Denver' });
   const who = row.approved_by && row.approved_by === viewer ? 'you' : 'an admin';
-  return { model: last ? `${last.provider === 'gemini' ? 'Google Gemini' : 'OpenRouter'} · ${last.model}` : 'Model not recorded',
+  // Drafts stored before D-003's Gemini-only amendment (2026-10-18) can name OpenRouter; label them truthfully.
+  return { model: last ? `${(last.provider as string) === 'openrouter' ? 'OpenRouter' : 'Google Gemini'} · ${last.model}` : 'Model not recorded',
     generated: `Generated ${day(row.created_at)}`,
     review: row.status === 'approved' && row.approved_at ? `Approved by ${who} on ${day(row.approved_at)}` : row.status === 'rejected' ? 'Rejected by an admin' : row.status === 'failed' ? 'Failed drafts cannot be reviewed' : 'Not reviewed yet: an admin approves or rejects' };
 }

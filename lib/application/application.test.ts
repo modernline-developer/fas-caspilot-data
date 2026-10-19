@@ -97,14 +97,19 @@ describe('application writer (F-508g)', () => {
     expect(startFromStrategy(row('approved')).snapshot).toBe(snapshot);
   });
 
-  it('stops with the quota message and stores nothing when OpenRouter is out of quota and Gemini is down', async () => {
-    const err = new LlmError([{ provider: 'gemini', status: 503 }, { provider: 'openrouter', status: 429 }]);
+  it('stops with the quota message and stores nothing when Gemini answers 429 (no fallback, D-003)', async () => {
+    const err = new LlmError([{ provider: 'gemini', status: 429 }]);
     expect(await writeSections(strategy, snapshot, mockGen(err))).toEqual({ status: 'quota', message: QUOTA_MESSAGE });
     const insert = vi.fn();
     const client = { from: (t: string) => (t === 'strategy_draft'
       ? { select: () => ({ eq: () => ({ single: async () => ({ data: row('approved'), error: null }) }) }) } : { insert }) } as unknown as SupabaseClient;
     expect(await createApplicationDraft(client, 's1', mockGen(err))).toEqual({ error: QUOTA_MESSAGE });
     expect(insert).not.toHaveBeenCalled();
+  });
+
+  it('any other Gemini failure is not a quota stop: the draft comes back with sections to edit', async () => {
+    const r = await writeSections(strategy, snapshot, mockGen(new LlmError([{ provider: 'gemini', status: 503 }]), new LlmError([{ provider: 'gemini', status: 'timeout' }])));
+    expect(r).toMatchObject({ status: 'DRAFT', validation_report: { ok: false } });
   });
 });
 
