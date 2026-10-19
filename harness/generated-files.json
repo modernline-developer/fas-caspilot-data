@@ -7,6 +7,7 @@
     "docs/design/reviews/index.html",
     "tests/fixtures/usaspending/award-detail-doj.json",
     "tests/fixtures/usaspending/award-detail-hhs.json",
+    "tests/fixtures/grants_gov/simpler-v1-openapi-recorded-2026-10-19.json",
     "tests/fixtures/ojp_awards/robots-ovc.txt",
     "tests/fixtures/ojp_awards/award-ovc-published.html",
     "tests/fixtures/ojp_awards/award-ojjdp-published.html",

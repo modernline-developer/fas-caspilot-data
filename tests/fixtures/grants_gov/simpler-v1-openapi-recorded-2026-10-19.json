@@ -1,0 +1,971 @@
+{
+ "_recorded": {
+  "note": "Recorded from the live Simpler.Grants.gov API, not hand-written. Trimmed to the schemas the F-501 ingest sends and parses; values are verbatim. Public federal data; no key used or stored.",
+  "source_url": "https://api.simpler.grants.gov/openapi.json",
+  "recorded_at_utc": "2026-10-19T08:25Z",
+  "api": {
+   "title": "Simpler Grants API",
+   "version": "v0"
+  },
+  "unauthenticated_search": {
+   "request": "POST https://api.simpler.grants.gov/v1/opportunities/search with {\"query\":\"mental health\",\"pagination\":{\"page_offset\":1,\"page_size\":5,\"sort_order\":[{\"order_by\":\"relevancy\",\"sort_direction\":\"descending\"}]}} and no X-API-Key",
+   "status": 401,
+   "body": {
+    "data": {},
+    "errors": [],
+    "internal_request_id": "6fa18ee5-3582-40f2-a27b-f21d66300d9e",
+    "message": "Unauthorized",
+    "status_code": 401
+   }
+  }
+ },
+ "search_operation": {
+  "path": "/v1/opportunities/search",
+  "method": "post",
+  "security": [
+   {
+    "ApiJwtAuth": []
+   },
+   {
+    "ApiUserKeyAuth": []
+   }
+  ]
+ },
+ "securitySchemes": {
+  "ApiUserKeyAuth": {
+   "in": "header",
+   "name": "X-API-Key",
+   "type": "apiKey"
+  }
+ },
+ "schemas": {
+  "OpportunitySearchRequestV1Schema": {
+   "properties": {
+    "experimental": {
+     "$ref": "#/components/schemas/ExperimentalV1Schema",
+     "type": [
+      "object"
+     ]
+    },
+    "filters": {
+     "$ref": "#/components/schemas/OpportunitySearchFilterV1Schema",
+     "type": [
+      "object"
+     ]
+    },
+    "format": {
+     "default": "json",
+     "description": "Response serialization. `json` returns the standard envelope with facet counts. `csv` returns a CSV file; pagination and sort_order match the JSON response for the same request. For a bulk export (up to 5000 rows, fixed sort by post_date descending), use `POST /v1/opportunities/search/csv` instead.",
+     "enum": [
+      "json",
+      "csv"
+     ],
+     "type": [
+      "string"
+     ]
+    },
+    "pagination": {
+     "$ref": "#/components/schemas/OpportunityPaginationV1Schema",
+     "type": [
+      "object"
+     ]
+    },
+    "query": {
+     "description": "Query string which searches against several text fields",
+     "example": "research",
+     "maxLength": 100,
+     "minLength": 1,
+     "type": "string"
+    },
+    "query_operator": {
+     "default": "AND",
+     "description": "Query operator for combining search conditions",
+     "enum": [
+      "AND",
+      "OR"
+     ],
+     "example": "OR",
+     "type": [
+      "string"
+     ]
+    }
+   },
+   "required": [
+    "pagination"
+   ],
+   "type": "object"
+  },
+  "OpportunitySearchFilterV1Schema": {
+   "properties": {
+    "agency": {
+     "$ref": "#/components/schemas/AgencyOppSearchFilterV1Schema",
+     "type": [
+      "object"
+     ]
+    },
+    "applicant_type": {
+     "$ref": "#/components/schemas/ApplicantTypeFilterV1Schema",
+     "type": [
+      "object"
+     ]
+    },
+    "assistance_listing_number": {
+     "$ref": "#/components/schemas/AssistanceListingNumberFilterV1Schema",
+     "type": [
+      "object"
+     ]
+    },
+    "award_ceiling": {
+     "$ref": "#/components/schemas/AwardCeilingFilterV1Schema",
+     "type": [
+      "object"
+     ]
+    },
+    "award_floor": {
+     "$ref": "#/components/schemas/AwardFloorFilterV1Schema",
+     "type": [
+      "object"
+     ]
+    },
+    "close_date": {
+     "$ref": "#/components/schemas/CloseDateFilterV1Schema",
+     "type": [
+      "object"
+     ]
+    },
+    "estimated_total_program_funding": {
+     "$ref": "#/components/schemas/EstimatedTotalProgramFundingFilterV1Schema",
+     "type": [
+      "object"
+     ]
+    },
+    "expected_number_of_awards": {
+     "$ref": "#/components/schemas/ExpectedNumberAwardsFilterV1Schema",
+     "type": [
+      "object"
+     ]
+    },
+    "funding_category": {
+     "$ref": "#/components/schemas/FundingCategoryFilterV1Schema",
+     "type": [
+      "object"
+     ]
+    },
+    "funding_instrument": {
+     "$ref": "#/components/schemas/FundingInstrumentFilterV1Schema",
+     "type": [
+      "object"
+     ]
+    },
+    "is_cost_sharing": {
+     "$ref": "#/components/schemas/IsCostSharingFilterV1Schema",
+     "type": [
+      "object"
+     ]
+    },
+    "opportunity_status": {
+     "$ref": "#/components/schemas/OpportunityStatusFilterV1Schema",
+     "type": [
+      "object"
+     ]
+    },
+    "post_date": {
+     "$ref": "#/components/schemas/PostDateFilterV1Schema",
+     "type": [
+      "object"
+     ]
+    },
+    "top_level_agency": {
+     "$ref": "#/components/schemas/TopLevelAgencyOppSearchFilterV1Schema",
+     "type": [
+      "object"
+     ]
+    }
+   },
+   "type": "object"
+  },
+  "OpportunityPaginationV1Schema": {
+   "properties": {
+    "page_offset": {
+     "description": "The page number to fetch, starts counting from 1",
+     "example": 1,
+     "minimum": 1,
+     "type": "integer"
+    },
+    "page_size": {
+     "description": "The size of the page to fetch",
+     "example": 25,
+     "maximum": 5000,
+     "minimum": 1,
+     "type": "integer"
+    },
+    "sort_order": {
+     "default": [
+      {
+       "order_by": "opportunity_id",
+       "sort_direction": "descending"
+      }
+     ],
+     "description": "The list of sorting rules",
+     "items": {
+      "$ref": "#/components/schemas/SortOrderOpportunityPaginationV1Schema",
+      "type": [
+       "object"
+      ]
+     },
+     "maxItems": 5,
+     "minItems": 1,
+     "type": "array"
+    }
+   },
+   "required": [
+    "page_offset",
+    "page_size"
+   ],
+   "type": "object"
+  },
+  "SortOrderOpportunityPaginationV1Schema": {
+   "properties": {
+    "order_by": {
+     "description": "The field to sort the response by",
+     "enum": [
+      "relevancy",
+      "opportunity_id",
+      "opportunity_number",
+      "opportunity_title",
+      "post_date",
+      "close_date",
+      "agency_code",
+      "agency_name",
+      "top_level_agency_name",
+      "award_floor",
+      "award_ceiling"
+     ],
+     "type": "string"
+    },
+    "sort_direction": {
+     "description": "Whether to sort the response ascending or descending",
+     "enum": [
+      "ascending",
+      "descending"
+     ],
+     "type": [
+      "string"
+     ]
+    }
+   },
+   "required": [
+    "order_by",
+    "sort_direction"
+   ],
+   "type": "object"
+  },
+  "AgencyOppSearchFilterV1Schema": {
+   "properties": {
+    "one_of": {
+     "items": {
+      "example": "USAID",
+      "minLength": 2,
+      "type": "string"
+     },
+     "minItems": 1,
+     "type": "array"
+    }
+   },
+   "type": "object"
+  },
+  "TopLevelAgencyOppSearchFilterV1Schema": {
+   "properties": {
+    "one_of": {
+     "items": {
+      "example": "USAID",
+      "minLength": 2,
+      "type": "string"
+     },
+     "minItems": 1,
+     "type": "array"
+    }
+   },
+   "type": "object"
+  },
+  "ApplicantTypeFilterV1Schema": {
+   "properties": {
+    "one_of": {
+     "items": {
+      "enum": [
+       "state_governments",
+       "county_governments",
+       "city_or_township_governments",
+       "special_district_governments",
+       "independent_school_districts",
+       "public_and_state_institutions_of_higher_education",
+       "private_institutions_of_higher_education",
+       "federally_recognized_native_american_tribal_governments",
+       "other_native_american_tribal_organizations",
+       "public_and_indian_housing_authorities",
+       "nonprofits_non_higher_education_with_501c3",
+       "nonprofits_non_higher_education_without_501c3",
+       "individuals",
+       "for_profit_organizations_other_than_small_businesses",
+       "small_businesses",
+       "other",
+       "unrestricted"
+      ],
+      "type": [
+       "string"
+      ]
+     },
+     "minItems": 1,
+     "type": "array"
+    }
+   },
+   "type": "object"
+  },
+  "AssistanceListingNumberFilterV1Schema": {
+   "properties": {
+    "one_of": {
+     "items": {
+      "example": "45.149",
+      "pattern": "^\\d{2}\\.[A-Za-z0-9]{2,3}$",
+      "type": "string"
+     },
+     "minItems": 1,
+     "type": "array"
+    }
+   },
+   "type": "object"
+  },
+  "CloseDateFilterV1Schema": {
+   "properties": {
+    "end_date": {
+     "format": "date",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "end_date_relative": {
+     "maximum": 1000000,
+     "minimum": -1000000,
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "start_date": {
+     "format": "date",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "start_date_relative": {
+     "maximum": 1000000,
+     "minimum": -1000000,
+     "type": [
+      "integer",
+      "null"
+     ]
+    }
+   },
+   "type": "object"
+  },
+  "PostDateFilterV1Schema": {
+   "properties": {
+    "end_date": {
+     "format": "date",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "end_date_relative": {
+     "maximum": 1000000,
+     "minimum": -1000000,
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "start_date": {
+     "format": "date",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "start_date_relative": {
+     "maximum": 1000000,
+     "minimum": -1000000,
+     "type": [
+      "integer",
+      "null"
+     ]
+    }
+   },
+   "type": "object"
+  },
+  "FundingCategoryFilterV1Schema": {
+   "properties": {
+    "one_of": {
+     "items": {
+      "enum": [
+       "recovery_act",
+       "agriculture",
+       "arts",
+       "business_and_commerce",
+       "community_development",
+       "consumer_protection",
+       "disaster_prevention_and_relief",
+       "education",
+       "employment_labor_and_training",
+       "energy",
+       "environment",
+       "food_and_nutrition",
+       "health",
+       "housing",
+       "humanities",
+       "infrastructure_investment_and_jobs_act",
+       "information_and_statistics",
+       "income_security_and_social_services",
+       "law_justice_and_legal_services",
+       "natural_resources",
+       "opportunity_zone_benefits",
+       "regional_development",
+       "science_technology_and_other_research_and_development",
+       "transportation",
+       "affordable_care_act",
+       "other",
+       "energy_infrastructure_and_critical_mineral_and_materials",
+       "recreation_and_tourism"
+      ],
+      "type": [
+       "string"
+      ]
+     },
+     "minItems": 1,
+     "type": "array"
+    }
+   },
+   "type": "object"
+  },
+  "OpportunityStatusFilterV1Schema": {
+   "properties": {
+    "one_of": {
+     "items": {
+      "enum": [
+       "forecasted",
+       "posted",
+       "closed",
+       "archived"
+      ],
+      "type": [
+       "string"
+      ]
+     },
+     "minItems": 1,
+     "type": "array"
+    }
+   },
+   "type": "object"
+  },
+  "OpportunitySearchResponseV1Schema": {
+   "properties": {
+    "data": {
+     "items": {
+      "$ref": "#/components/schemas/OpportunityV1Schema"
+     },
+     "type": "array"
+    },
+    "facet_counts": {
+     "$ref": "#/components/schemas/OpportunityFacetV1Schema",
+     "description": "Counts of filter/facet values in the full response",
+     "type": [
+      "object"
+     ]
+    },
+    "message": {
+     "description": "The message to return",
+     "example": "Success",
+     "type": "string"
+    },
+    "pagination_info": {
+     "$ref": "#/components/schemas/PaginationInfoSchema",
+     "description": "The pagination information for paginated endpoints",
+     "type": [
+      "object"
+     ]
+    },
+    "status_code": {
+     "description": "The HTTP status code",
+     "example": 200,
+     "type": "integer"
+    }
+   },
+   "type": "object"
+  },
+  "OpportunityV1Schema": {
+   "properties": {
+    "agency": {
+     "description": "DEPRECATED - use: agency_code",
+     "example": "US-ABC",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "agency_code": {
+     "description": "The agency who created the opportunity",
+     "example": "US-ABC",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "agency_name": {
+     "description": "The name of the agency who created the opportunity",
+     "example": "Department of Examples",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "category": {
+     "description": "The opportunity category",
+     "enum": [
+      "discretionary",
+      "mandatory",
+      "continuation",
+      "earmark",
+      "other"
+     ],
+     "example": "discretionary",
+     "type": [
+      "string",
+      "null",
+      "null"
+     ]
+    },
+    "category_explanation": {
+     "description": "Explanation of the category when the category is 'O' (other)",
+     "example": null,
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "created_at": {
+     "format": "date-time",
+     "readOnly": true,
+     "type": "string"
+    },
+    "legacy_opportunity_id": {
+     "description": "The internal legacy ID of the opportunity",
+     "example": 12345,
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "opportunity_assistance_listings": {
+     "items": {
+      "$ref": "#/components/schemas/OpportunityAssistanceListingV1Schema",
+      "type": [
+       "object"
+      ]
+     },
+     "type": "array"
+    },
+    "opportunity_id": {
+     "description": "The internal ID of the opportunity",
+     "example": "123e4567-e89b-12d3-a456-426614174000",
+     "format": "uuid",
+     "type": "string"
+    },
+    "opportunity_number": {
+     "description": "The funding opportunity number",
+     "example": "ABC-123-XYZ-001",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "opportunity_status": {
+     "description": "The current status of the opportunity",
+     "enum": [
+      "forecasted",
+      "posted",
+      "closed",
+      "archived"
+     ],
+     "example": "posted",
+     "type": [
+      "string"
+     ]
+    },
+    "opportunity_title": {
+     "description": "The title of the opportunity",
+     "example": "Research into conservation techniques",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "purpose_statement": {
+     "description": "A brief statement describing the purpose of the opportunity",
+     "example": "Support research that advances innovative climate technologies.",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "summary": {
+     "$ref": "#/components/schemas/OpportunitySummaryV1Schema",
+     "type": [
+      "object"
+     ]
+    },
+    "tagline": {
+     "description": "A short tagline for the opportunity",
+     "example": "Accelerating climate innovation",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "top_level_agency_code": {
+     "description": "The top-level (parent) agency",
+     "example": "HHS",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "top_level_agency_name": {
+     "description": "The name of the top level agency who created the oppportunity",
+     "example": "Department of Examples",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "updated_at": {
+     "format": "date-time",
+     "readOnly": true,
+     "type": "string"
+    }
+   },
+   "type": "object"
+  },
+  "OpportunitySummaryV1Schema": {
+   "properties": {
+    "additional_info_url": {
+     "description": "A URL to a website that can provide additional information about the opportunity",
+     "example": "grants.gov",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "additional_info_url_description": {
+     "description": "The text to display for the additional_info_url link",
+     "example": "Click me for more info",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "agency_contact_description": {
+     "description": "Information regarding contacting the agency who owns the opportunity",
+     "example": "For more information, reach out to Jane Smith at agency US-ABC",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "agency_email_address": {
+     "description": "The contact email of the agency who owns the opportunity",
+     "example": "fake_email@grants.gov",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "agency_email_address_description": {
+     "description": "The text for the link to the agency email address",
+     "example": "Click me to email the agency",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "applicant_eligibility_description": {
+     "description": "Additional information about the types of applicants that are eligible",
+     "example": "All types of domestic applicants are eligible to apply",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "applicant_types": {
+     "items": {
+      "enum": [
+       "state_governments",
+       "county_governments",
+       "city_or_township_governments",
+       "special_district_governments",
+       "independent_school_districts",
+       "public_and_state_institutions_of_higher_education",
+       "private_institutions_of_higher_education",
+       "federally_recognized_native_american_tribal_governments",
+       "other_native_american_tribal_organizations",
+       "public_and_indian_housing_authorities",
+       "nonprofits_non_higher_education_with_501c3",
+       "nonprofits_non_higher_education_without_501c3",
+       "individuals",
+       "for_profit_organizations_other_than_small_businesses",
+       "small_businesses",
+       "other",
+       "unrestricted"
+      ],
+      "type": [
+       "string"
+      ]
+     },
+     "type": "array"
+    },
+    "archive_date": {
+     "description": "When the opportunity will be archived",
+     "format": "date",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "award_ceiling": {
+     "description": "The maximum amount an opportunity would award",
+     "example": 100000,
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "award_floor": {
+     "description": "The minimum amount an opportunity would award",
+     "example": 10000,
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "close_date": {
+     "description": "The date that the opportunity will close - only set if is_forecast=False",
+     "format": "date",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "close_date_description": {
+     "description": "Optional details regarding the close date",
+     "example": "Proposals are due earlier than usual.",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "created_at": {
+     "description": "When the opportunity summary was created",
+     "format": "date-time",
+     "type": "string"
+    },
+    "estimated_total_program_funding": {
+     "description": "The total program funding of the opportunity in US Dollars",
+     "example": 10000000,
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "expected_number_of_awards": {
+     "description": "The number of awards the opportunity is expected to award",
+     "example": 10,
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "fiscal_year": {
+     "description": "Forecasted opportunity only. The fiscal year the project is expected to be funded and launched",
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "forecasted_award_date": {
+     "description": "Forecasted opportunity only. The date the grantor plans to award the opportunity.",
+     "format": "date",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "forecasted_close_date": {
+     "description": "Forecasted opportunity only. The date the opportunity is expected to be close once posted.",
+     "format": "date",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "forecasted_close_date_description": {
+     "description": "Forecasted opportunity only. Optional details regarding the forecasted closed date.",
+     "example": "Proposals will probably be due on this date",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "forecasted_post_date": {
+     "description": "Forecasted opportunity only. The date the opportunity is expected to be posted, and transition out of being a forecast",
+     "format": "date",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "forecasted_project_start_date": {
+     "description": "Forecasted opportunity only. The date the grantor expects the award recipient should start their project",
+     "format": "date",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "funding_categories": {
+     "items": {
+      "enum": [
+       "recovery_act",
+       "agriculture",
+       "arts",
+       "business_and_commerce",
+       "community_development",
+       "consumer_protection",
+       "disaster_prevention_and_relief",
+       "education",
+       "employment_labor_and_training",
+       "energy",
+       "environment",
+       "food_and_nutrition",
+       "health",
+       "housing",
+       "humanities",
+       "infrastructure_investment_and_jobs_act",
+       "information_and_statistics",
+       "income_security_and_social_services",
+       "law_justice_and_legal_services",
+       "natural_resources",
+       "opportunity_zone_benefits",
+       "regional_development",
+       "science_technology_and_other_research_and_development",
+       "transportation",
+       "affordable_care_act",
+       "other",
+       "energy_infrastructure_and_critical_mineral_and_materials",
+       "recreation_and_tourism"
+      ],
+      "type": [
+       "string"
+      ]
+     },
+     "type": "array"
+    },
+    "funding_category_description": {
+     "description": "Additional information about the funding category",
+     "example": "Economic Support",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "funding_instruments": {
+     "items": {
+      "enum": [
+       "cooperative_agreement",
+       "grant",
+       "procurement_contract",
+       "other"
+      ],
+      "type": [
+       "string"
+      ]
+     },
+     "type": "array"
+    },
+    "is_cost_sharing": {
+     "description": "Whether or not the opportunity has a cost sharing/matching requirement",
+     "type": [
+      "boolean",
+      "null"
+     ]
+    },
+    "is_forecast": {
+     "description": "Whether the opportunity is forecasted, that is, the information is only an estimate and not yet official",
+     "example": false,
+     "type": "boolean"
+    },
+    "post_date": {
+     "description": "The date the opportunity was posted",
+     "format": "date",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "summary_description": {
+     "description": "The summary of the opportunity",
+     "example": "This opportunity aims to unravel the mysteries of the universe.",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "updated_at": {
+     "description": "When the opportunity summary was last updated",
+     "format": "date-time",
+     "type": "string"
+    },
+    "version_number": {
+     "description": "The version number of the opportunity summary",
+     "example": 1,
+     "type": [
+      "integer",
+      "null"
+     ]
+    }
+   },
+   "type": "object"
+  },
+  "OpportunityAssistanceListingV1Schema": {
+   "properties": {
+    "assistance_listing_number": {
+     "description": "The assistance listing number, see https://sam.gov/content/assistance-listings for more detail",
+     "example": "43.012",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "program_title": {
+     "description": "The name of the program, see https://sam.gov/content/assistance-listings for more detail",
+     "example": "Space Technology",
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   },
+   "type": "object"
+  }
+ }
+}

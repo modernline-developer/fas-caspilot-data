@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG, GrantsGov } from './index';
 
 const fixture = JSON.parse(readFileSync('tests/fixtures/grants_gov/search.json', 'utf8')) as { data: unknown[] };
-describe('unit: Grants.gov parser with hand-written (UNVERIFIED) v1 fixture', () => {
+describe('unit: Grants.gov parser edge cases on a hand-written SYNTHETIC fixture (keys checked against the recorded contract in contract.test.ts)', () => {
   it('maps every opportunity column, eligibility jsonb and raw; dedupes by external_id; checksum ignores raw', () => {
     const rows = GrantsGov.parse(fixture);
     const [a, b, ...rest] = GrantsGov.dedupe(rows);
@@ -39,13 +39,13 @@ describe('unit: Grants.gov parser with hand-written (UNVERIFIED) v1 fixture', ()
     const sweeps = GrantsGov.sweeps(DEFAULT_CONFIG);
     expect(sweeps.map((s) => s.kind)).toEqual(['theme', 'theme', 'theme', 'theme', 'listing', 'category']);
     expect(sweeps[4]?.filters).toEqual(expect.objectContaining({ assistance_listing_number: { one_of: ['93.104', '93.243', '93.556', '93.590', '93.670', '16.540', '16.575'] }, close_date: { start_date_relative: 0 } }));
-    expect(sweeps[5]?.filters).toEqual(expect.objectContaining({ funding_category: { one_of: ['health', 'income_security_and_social_services', 'law_justice_and_legal_services'] }, agency: { one_of: ['HHS', 'USDOJ'] } }));
+    expect(sweeps[5]?.filters).toEqual(expect.objectContaining({ funding_category: { one_of: ['health', 'income_security_and_social_services', 'law_justice_and_legal_services'] }, top_level_agency: { one_of: ['HHS', 'USDOJ'] } }));
     const body = GrantsGov.searchBody(DEFAULT_CONFIG, sweeps[4]!);
     expect(['query' in body, body.pagination]).toEqual([false, expect.objectContaining({ sort_order: [{ order_by: 'post_date', sort_direction: 'descending' }] })]);
     const windows = GrantsGov.baseFilters({ ...DEFAULT_CONFIG, closes_after_days: 14, posted_within_days: 7 });
     expect([windows.close_date, windows.post_date]).toEqual([{ start_date_relative: 14 }, { start_date_relative: -7 }]);
     expect(GrantsGov.sweeps({ ...DEFAULT_CONFIG, themes: ['a'], assistance_listings: [], funding_categories: [], agencies: [] }).map((s) => s.label)).toEqual(['theme:a']);
-    expect(GrantsGov.sweeps({ ...DEFAULT_CONFIG, themes: [], agencies: [] })[1]?.filters).not.toHaveProperty('agency');
+    expect(GrantsGov.sweeps({ ...DEFAULT_CONFIG, themes: [], agencies: [] })[1]?.filters).not.toHaveProperty('top_level_agency');
   });
   it('dedupe keeps the first row per id and merges the sweep labels that found it', () => {
     const row = (id: string, sweeps: string[]) => ({ ...GrantsGov.parse({ data: [{ opportunity_id: id, opportunity_title: id }] })[0]!, raw: { fas_sweeps: sweeps } });
