@@ -45,7 +45,8 @@ describe('n8n ingest-failure-alert email path (F-201 AC2, D-047)', () => {
     expect(next('Format email alert')).toEqual(['Send alert email']);
     expect(email.type).toBe('n8n-nodes-base.emailSend');
     expect(email.parameters).toMatchObject({ toEmail: '={{ $env.ALERT_EMAIL_TO }}', fromEmail: '={{ $env.ALERT_EMAIL_FROM }}', emailFormat: 'text' });
-    expect(email.credentials?.smtp?.name).toBe('FAS alert SMTP');
+    // Reuses the SMTP credential George already has on n8n (the one the weekly grant digest sends with), so import links it.
+    expect(email.credentials?.smtp).toEqual(read('grants-digest-weekly.json').nodes.find((n) => n.type === 'n8n-nodes-base.emailSend')?.credentials?.smtp);
     expect(wf.nodes.some((n) => /slack/i.test(n.name) || String(n.parameters.url ?? '').includes('SLACK'))).toBe(false);
   });
 

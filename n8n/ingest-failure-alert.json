@@ -130,8 +130,8 @@
       ],
       "credentials": {
         "smtp": {
-          "id": "fasAlertSmtp",
-          "name": "FAS alert SMTP"
+          "id": "Cm0vSkudxS23Diz1",
+          "name": "FAS digest mail"
         }
       },
       "retryOnFail": true,
