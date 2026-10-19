@@ -3,6 +3,7 @@ import { writeFileSync, mkdirSync, readFileSync, existsSync, readdirSync } from 
 import { join } from 'path';
 import { register } from 'node:module';
 import { execSync } from 'child_process';
+import { createHash } from 'crypto';
 const DATE = new Date().toISOString().split('T')[0];
 export function parseAgentsCommands(md) {
   const m = md.match(/## Commands\n([\s\S]*?)(```\n([\s\S]*?)\n```|\n## )/);
@@ -120,7 +121,25 @@ export function checkDocRefs(listDocs, readFile, fileExists) {
   }
 }
 
-function checkHarnessIntegrity() {
+/** Check 6 "AGENTS.md commands still run": the fast ones are the lint/typecheck/test that check 5 just ran (one run, not two);
+ * the rest need Docker, a browser or a server, so they are only checked to exist in package.json. */
+export const FAST_COMMANDS = ['lint', 'typecheck', 'test'];
+export function evalAgentsCommands(cmds, scripts = {}, ran = {}) {
+  if (!cmds.length) return {findings: ['AGENTS.md: parsed 0 commands from ## Commands'], details: []};
+  const r = {findings: [], details: []};
+  const missing = cmds.filter(c => !scripts[c]);
+  if (missing.length) r.findings.push(`Missing commands: ${missing.join(', ')}`);
+  for (const c of FAST_COMMANDS.filter(x => cmds.includes(x) && scripts[x])) {
+    if (!ran[c]) r.findings.push(`AGENTS.md: pnpm ${c} was not run`);
+    else if (!ran[c].ok) r.findings.push(`AGENTS.md: pnpm ${c} failed (${Math.round(ran[c].ms / 1000)}s)`);
+    else r.details.push(`pnpm ${c} ran clean in ${Math.round(ran[c].ms / 1000)}s`);
+  }
+  const rest = cmds.filter(c => !FAST_COMMANDS.includes(c) && scripts[c]);
+  if (rest.length) r.details.push(`Exist, not run here (need Docker/browser/server): ${rest.join(', ')}`);
+  return r;
+}
+
+function checkHarnessIntegrity(build = {}) {
   const r = {status: 'GREEN', findings: [], details: []};
   const addYellow = (f) => { r.status = 'YELLOW'; r.findings.push(f); };
   try {
@@ -130,13 +149,9 @@ function checkHarnessIntegrity() {
     if (noEv.length) addYellow(`${noEv.length} passing feature(s) lack evidence`);
     else r.details.push(passing.length ? `All ${passing.length} passing feature(s) have evidence` : 'No passing features yet');
     const cmds = parseAgentsCommands(readFileSync('AGENTS.md', 'utf-8'));
-    if (!cmds.length) {
-      addYellow('AGENTS.md: parsed 0 commands from ## Commands');
-    } else {
-      const missing = cmds.filter(c => !JSON.parse(readFileSync('package.json', 'utf-8')).scripts?.[c]);
-      if (missing.length) addYellow(`Missing commands: ${missing.join(', ')}`);
-      else r.details.push('All AGENTS.md commands exist');
-    }
+    const ag = evalAgentsCommands(cmds, JSON.parse(readFileSync('package.json', 'utf-8')).scripts, build.ran);
+    ag.findings.forEach(addYellow);
+    r.details.push(...ag.details);
     const listDocs = () => readdirSync('docs', {recursive: true, encoding: 'utf-8'}).filter(f => f.endsWith('.md')).map(f => join('docs', f));
     const docCheck = checkDocRefs(listDocs, (p) => readFileSync(p, 'utf-8'), existsSync);
     if (docCheck.status) { r.status = worst(r.status, docCheck.status); r.findings.push(docCheck.finding); }
@@ -348,13 +363,16 @@ export function checkDeps({run = runPnpmAudit, parse = parseAudit, ignores, toda
   return r;
 }
 
-export function checkBuild(run = execSync) {
-  const r = {status: 'GREEN', findings: [], details: []};
+export function checkBuild(run = execSync, clock = Date.now) {
+  const r = {status: 'GREEN', findings: [], details: [], ran: {}};
   [['lint', 'pnpm lint'], ['typecheck', 'pnpm typecheck'], ['test', 'pnpm test']].forEach(([n, cmd]) => {
+    const t0 = clock();
     try {
       run(cmd, {stdio: 'pipe', timeout: 120000});
+      r.ran[n] = {ok: true, ms: clock() - t0};
       r.details.push(`${n} passed`);
     } catch (e) {
+      r.ran[n] = {ok: false, ms: clock() - t0};
       r.status = 'RED';
       r.findings.push(`${n} failed`);
       // Name what failed: the failing test files and assertion lines, short, never the whole log.
@@ -622,6 +640,112 @@ export async function checkIngestAlerts(env = process.env, httpFetch = fetch, no
   return r;
 }
 
+// F-601 check 7 (D-009 caps). The audit reads the llm_quota usage log (service role, F-508a2). Dollar spend and plan usage need keys
+// the audit does not hold, so those parts say SKIPPED with the env var they need; nothing is estimated.
+const LLM_DAILY_DEFAULT = 45; // lib/llm/guard.ts DEFAULT_DAILY_LIMIT; OPENROUTER_DAILY_LIMIT overrides it, as in the app
+const COST_SKIPS = ['LLM dollar spend vs $25/mo: SKIPPED, needs OPENROUTER_API_KEY (not wired yet; Gemini keys expose no usage API)',
+  'Cursor Cloud Agent usage vs $60 plan: SKIPPED, needs CURSOR_ADMIN_API_KEY', 'Supabase plan usage vs $60/mo: SKIPPED, needs SUPABASE_ACCESS_TOKEN'];
+export function evalCost(rows, now = new Date(), cap = LLM_DAILY_DEFAULT) {
+  const r = {status: 'GREEN', findings: [], details: []}, day = now.toISOString().slice(0, 10), used = {};
+  for (const x of rows.filter(x => x.window_kind === 'day' && String(x.window_start).slice(0, 7) === day.slice(0, 7))) {
+    const u = used[x.provider] ??= {today: 0, month: 0};
+    u.month += x.count;
+    if (String(x.window_start).slice(0, 10) === day) u.today += x.count;
+  }
+  for (const [p, u] of Object.entries(used)) {
+    if (u.today >= cap * 0.8) { r.status = 'RED'; r.findings.push(`${p}: ${u.today}/${cap} LLM requests today, at or over 80% of the daily cap`); }
+    r.details.push(`${p}: ${u.today}/${cap} LLM requests today, ${u.month} month-to-date (llm_quota)`);
+  }
+  if (!r.details.length) r.details.push('llm_quota: no LLM requests this month');
+  r.details.push(...COST_SKIPS);
+  return r;
+}
+export async function checkCost(rest = supabaseRest(), env = process.env, now = new Date()) {
+  if (!rest) return {status: 'SKIPPED', reason: 'needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY', findings: [], details: [...COST_SKIPS]};
+  const n = Number(env.OPENROUTER_DAILY_LIMIT), cap = Number.isInteger(n) && n > 0 ? n : LLM_DAILY_DEFAULT;
+  const month = `${now.toISOString().slice(0, 7)}-01T00:00:00Z`;
+  try { return evalCost(await rest(`llm_quota?select=provider,window_kind,window_start,count&window_kind=eq.day&window_start=gte.${month}`), now, cap); }
+  catch (e) { return {status: 'YELLOW', findings: [`could not query database (${e.message})`], details: [...COST_SKIPS]}; }
+}
+
+// F-601 output: one GitHub Issue per Medium+ finding. The key is the check plus the finding with counts and shas masked, so the
+// same finding tomorrow comments on its open issue instead of opening another; the issue closes once its check runs without it.
+const SEV_LABELS = ['critical', 'high', 'medium'];
+const KEY_RE = /<!-- audit-key: (\S+) -->/;
+export function findingKey(check, finding) {
+  const norm = String(finding).replace(/\bdpl_\w+/g, 'dpl_#').replace(/\b[0-9a-f]{7,40}\b/g, '#').replace(/\d+/g, '#');
+  return `${check}:${createHash('sha256').update(norm).digest('hex').slice(0, 12)}`;
+}
+export function plannedIssues(res) {
+  const out = new Map();
+  for (const [check, c] of Object.entries(res.checks || {})) {
+    const severity = check === 'privacy' && c.status === 'RED' ? 'critical' : c.status === 'RED' ? 'high' : c.status === 'YELLOW' ? 'medium' : null;
+    for (const f of severity ? c.findings || [] : []) {
+      const key = findingKey(check, f), cur = out.get(key);
+      if (cur) cur.findings.push(f); else out.set(key, {key, check, severity, findings: [f]});
+    }
+  }
+  return [...out.values()];
+}
+/** A check that was skipped, partly skipped (`todo`) or could not reach its data says nothing about old findings: keep them open. */
+export const canClear = (c) => Boolean(c) && c.status !== 'SKIPPED' && !c.todo?.length && !(c.findings || []).some(f => /could not/.test(f));
+
+function githubApi(env, httpFetch) {
+  return async (path, method = 'GET', body) => {
+    const res = await httpFetch(`https://api.github.com/repos/${env.GITHUB_REPOSITORY}/${path}`, {method,
+      headers: {authorization: `Bearer ${env.GITHUB_TOKEN}`, accept: 'application/vnd.github+json', 'content-type': 'application/json'},
+      ...(body ? {body: JSON.stringify(body)} : {})});
+    if (!res.ok) throw new Error(`${method} ${path.split('?')[0]}: HTTP ${res.status}`);
+    return res.json();
+  };
+}
+
+/** Files, updates and closes the finding issues, then posts the dated report on the open `audit-report` issue: the compliant form of
+ * "report via PR" (dated reports are gitignored, and a bot PR can pass neither pnpm gate nor D-013). Runs only with AUDIT_FILE_ISSUES=1. */
+export async function syncAuditIssues(res, md, env = process.env, httpFetch = fetch) {
+  if (env.AUDIT_FILE_ISSUES !== '1') return {skipped: 'AUDIT_FILE_ISSUES is not 1 (only scheduled or dispatched runs on main file issues)'};
+  if (!env.GITHUB_TOKEN || !env.GITHUB_REPOSITORY) return {skipped: 'needs GITHUB_TOKEN and GITHUB_REPOSITORY'};
+  const api = githubApi(env, httpFetch);
+  const run = env.GITHUB_RUN_ID ? `${env.GITHUB_SERVER_URL ?? 'https://github.com'}/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}` : 'local run';
+  let open = [];
+  for (let page = 1; ; page++) { // paged, so the dedupe still sees every open audit issue past the first 100
+    const batch = await api(`issues?labels=audit&state=open&per_page=100&page=${page}`);
+    open.push(...batch);
+    if (batch.length < 100) break;
+  }
+  open = open.filter(i => !i.pull_request);
+  const byKey = new Map(open.map(i => [String(i.body ?? '').match(KEY_RE)?.[1], i]).filter(([k]) => k));
+  const out = {created: [], updated: [], closed: [], report: null};
+  const planned = plannedIssues(res);
+  for (const p of planned) {
+    const title = `[audit][${p.severity}] ${p.check}: ${p.findings[0]}`.slice(0, 200), list = p.findings.map(f => `- ${f}`).join('\n');
+    const hit = byKey.get(p.key);
+    if (hit) {
+      const keep = (hit.labels || []).map(l => l.name ?? l).filter(n => !SEV_LABELS.includes(n));
+      await api(`issues/${hit.number}`, 'PATCH', {title, labels: [...new Set([...keep, 'audit', p.severity])]});
+      await api(`issues/${hit.number}/comments`, 'POST', {body: `Still present in the ${res.date} audit, severity ${p.severity} (${run}):\n${list}`});
+      out.updated.push(hit.number);
+    } else {
+      const body = `Nightly audit ${res.date} (${run}), check \`${p.check}\`, severity ${p.severity}:\n${list}\n\n`
+        + `The audit comments here while the finding stays, and closes this issue once the check runs without it.\n\n<!-- audit-key: ${p.key} -->`;
+      out.created.push((await api('issues', 'POST', {title, labels: ['audit', p.severity], body})).number);
+    }
+  }
+  const live = new Set(planned.map(p => p.key));
+  for (const [key, i] of byKey) {
+    if (live.has(key) || !canClear(res.checks?.[key.split(':')[0]])) continue;
+    await api(`issues/${i.number}/comments`, 'POST', {body: `Cleared: the ${res.date} audit ran this check without the finding (${run}).`});
+    await api(`issues/${i.number}`, 'PATCH', {state: 'closed', state_reason: 'completed'});
+    out.closed.push(i.number);
+  }
+  let rep = (await api('issues?labels=audit-report&state=open&per_page=10')).find(i => !i.pull_request);
+  rep ??= await api('issues', 'POST', {title: 'Nightly audit reports', labels: ['audit-report'],
+    body: 'One comment per nightly audit run: the dated `harness/audits/YYYY-MM-DD.md` report (NIGHTLY_AUDIT.md). Keep this issue open.'});
+  await api(`issues/${rep.number}/comments`, 'POST', {body: `${String(md ?? '').slice(0, 60000)}\n\nRun: ${run}`});
+  out.report = rep.number;
+  return out;
+}
+
 export function worst(a, b) {
   const p = {RED: 3, YELLOW: 2, GREEN: 1, SKIPPED: 0};
   return p[a] > p[b] ? a : b;
@@ -657,7 +781,8 @@ export function generateReport(res) {
   md += `Ignored: ${res.ignored?.length ? res.ignored.map(formatIgnored).join('; ') : 'none'}\n`;
   md += `Stale: ${res.stale?.length ? res.stale.map(formatIgnored).join('; ') : 'none'}\n`;
   const fr = res.checks?.dataFreshness;
-  md += `Data freshness: ${fr?.status === 'SKIPPED' || !fr ? 'skipped' : fr.details.join('; ')}\nSpend: not yet implemented\nDoc-drift PR: none\n\n`;
+  md += `Data freshness: ${fr?.status === 'SKIPPED' || !fr ? 'skipped' : fr.details.join('; ')}\nSpend: ${res.checks?.cost?.details?.join('; ') || 'skipped'}\nDoc-drift PR: none\n`;
+  md += `Duration: ${res.durationMs == null ? 'not recorded' : `${Math.round(res.durationMs / 1000)}s`} (target under ${RUNTIME_LIMIT_MS / 60000} min)\n\n`;
   
   Object.entries(res.checks || {}).forEach(([n, c]) => {
     md += `### ${n}\n**Status:** ${c.status}\n\n`;
@@ -672,7 +797,15 @@ export function generateReport(res) {
   return md + `---\nTP-0003 nightly audit\n`;
 }
 
+export const RUNTIME_LIMIT_MS = 10 * 60000;
+export function evalRuntime(ms) {
+  const s = `${Math.round(ms / 1000)}s`;
+  return ms < RUNTIME_LIMIT_MS ? {status: 'GREEN', findings: [], details: [`Ran in ${s}, under the 10-minute target`]}
+    : {status: 'YELLOW', findings: [`audit took ${s}, over the 10-minute target`], details: []};
+}
+
 export async function main(opts = {}) {
+  const clock = opts.clock || Date.now, t0 = clock();
   const date = opts.date || DATE;
   const secretScan = opts.secretScan || checkSecretScan;
   const build = opts.build || checkBuild;
@@ -714,7 +847,7 @@ export async function main(opts = {}) {
   };
   if (res.checks.buildHealth.status !== 'GREEN') res.overall = worst(res.overall, res.checks.buildHealth.status);
   
-  const har = harness();
+  const har = harness(bld);
   res.checks.harnessIntegrity = {status: har.status, impl: ['Feature evidence', 'AGENTS.md commands', 'Doc refs', 'Progress log'], findings: har.findings, details: har.details};
   if (har.status !== 'GREEN') res.overall = worst(res.overall, har.status);
   
@@ -722,10 +855,22 @@ export async function main(opts = {}) {
   res.checks.ingestAlerts = alerts;
   if (alerts.status !== 'SKIPPED') res.overall = worst(res.overall, alerts.status);
 
-  res.checks.cost = {status: 'SKIPPED', reason: 'needs CURSOR_ADMIN_API_KEY (Cloud Agent usage) and LLM provider usage key; caps in D-009', findings: [], details: []};
-  
-  const {path, exitCode} = emit(res);
+  res.checks.cost = await (opts.cost || checkCost)();
+  if (res.checks.cost.status !== 'SKIPPED') res.overall = worst(res.overall, res.checks.cost.status);
+
+  res.durationMs = clock() - t0;
+  res.checks.runtime = evalRuntime(res.durationMs);
+  res.overall = worst(res.overall, res.checks.runtime.status);
+  const {path, md, exitCode} = emit(res);
   log(`Report: ${path}`);
+  try {
+    const s = await (opts.issues || (async () => ({skipped: 'not the CLI run'})))(res, md);
+    log(s.skipped ? `Audit issues: skipped (${s.skipped})` : `Audit issues: created ${s.created.join(', ') || 'none'}; `
+      + `updated ${s.updated.join(', ') || 'none'}; closed ${s.closed.join(', ') || 'none'}; report on #${s.report}`);
+  } catch (e) {
+    log(`::warning::Audit issues: could not sync (${e.message})`);
+    return 1;
+  }
   return exitCode;
 }
 
@@ -741,7 +886,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const ok = () => ({status: 'GREEN', findings: [], details: [], ignored: [], stale: []});
   const opts = process.env.NIGHTLY_AUDIT_FIXTURE === 'red'
     ? {secretScan: ok, build: ok, harness: ok, mainCi: ok, deploys: ok, alerts: ok, grantsRls: async () => ({grants: ok(), rls: ok()}), deps: () => ({status: 'RED', findings: ['fixture'], details: [], ignored: [], stale: []})}
-    : {};
+    : {issues: syncAuditIssues};
   main(opts).then(c => process.exit(c ?? 1)).catch(e => {
     console.error('Fatal:', e);
     process.exit(1);

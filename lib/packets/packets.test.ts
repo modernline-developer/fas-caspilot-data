@@ -74,6 +74,13 @@ describe('buildPacket (F-403)', () => {
     expect(inject((p) => { sec(p).source = ''; })).toEqual(['unsourced:numbers without a section source']);
     expect(inject((p) => sec(p).figures.push({ label: 'Cases', value: '12', kind: 'count', sourceLabel: 'FAS records', asOf: 'Sep 2024' }))).toEqual([]);
   });
+  it('a day-level vintage (HPSA run date) prints as its month in a county packet, so no exact date leaks', () => {
+    const hpsa = { ...pub, sources: [...pub.sources, { id: 's2', name: 'hrsa-hpsa-mh', last_success_at: '2026-10-18T06:21:31Z' }],
+      indicators: [...pub.indicators, { source_id: 's2', indicator_code: 'mh_hpsa_designated', geo_fips: '49035', value: 1, moe: null, unit: 'flag', vintage: '2026-10-18' }] };
+    const p = buildPacket(input({ need: NeedMapQuery.build(hpsa) }));
+    expect(p.sections[0]?.figures.map((f) => f.sourceLabel)).toContain('HRSA mental health shortage areas Oct 2026');
+    expect(assertPacket(p).filter((v) => v.rule === 'exact-date')).toEqual([]);
+  });
 });
 describe('PacketQuery (F-403)', () => {
   it('parses params safely; load reads the metric views with the county filter, writes export_job + audit_log for a staff actor only, and survives a failed table', async () => {

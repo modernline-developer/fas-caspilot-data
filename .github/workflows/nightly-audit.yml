@@ -22,8 +22,14 @@ permissions:
 jobs:
   audit:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    
+    # The audit step itself is held to the 10-minute target (F-601); the rest is checkout and install.
+    timeout-minutes: 14
+    permissions:
+      contents: read
+      actions: read
+      # One issue per Medium+ finding and the report comment (F-601). Only scheduled/dispatched runs on main write.
+      issues: write
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -47,7 +53,9 @@ jobs:
       - name: Run nightly audit
         id: audit
         shell: bash
+        timeout-minutes: 10
         env:
+          AUDIT_FILE_ISSUES: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && '1' || '0' }}
           # fas-dev only (D-016); never prod.
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

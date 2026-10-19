@@ -26,6 +26,7 @@ import {
   evalSanity,
   checkData, evalGrants, evalRls, checkGrantsAndRls, checkMainCi, checkDeploys,
   classifyProbe, unmatchedAlertIssues, checkIngestAlerts, N8N_MARKER, checkSuppression, evalSuppression,
+  evalAgentsCommands, findingKey, plannedIssues, canClear, syncAuditIssues, evalRuntime, RUNTIME_LIMIT_MS, evalCost, checkCost,
 } from './nightly-audit.mjs';
 // Every main() call stubs the suppression suite, so a test run with Supabase env set (the audit job) never builds packets against a database.
 const SUP_OK = async () => ({status: 'GREEN', findings: [], details: []});
@@ -319,10 +320,11 @@ describe('main', () => {
     expect(md).toContain('Ignored: GHSA-vfj7-8cjw-p6xm (braces, high):');
     expect(md).toContain('Stale: GHSA-aaaa-bbbb-cccc (nope, high):');
   });
+  // The spawned audit runs alongside the rest of the suite (and inside the audit's own `pnpm test`), so the vitest timeout matches the spawn budget (#334).
   it('CLI entry exits non-zero for RED fixture', () => {
     const r = spawnSync(process.execPath, ['scripts/nightly-audit.mjs'], {env: {...process.env, NIGHTLY_AUDIT_FIXTURE: 'red'}, encoding: 'utf8', timeout: 15000});
     expect(r.status).not.toBe(0);
-  });
+  }, 15000);
 });
 describe('checkDocRefs', () => {
   it('returns nothing to check on 0 refs', () => {
@@ -598,7 +600,14 @@ describe('ingest alerts (F-201, synthetic)', () => {
 
 describe('checkBuild', () => {
   it('GREEN when every command passes', () => {
-    expect(checkBuild(() => '')).toEqual({status: 'GREEN', findings: [], details: ['lint passed', 'typecheck passed', 'test passed']});
+    const ok = {ok: true, ms: 0};
+    expect(checkBuild(() => '', () => 0)).toEqual({status: 'GREEN', findings: [], details: ['lint passed', 'typecheck passed', 'test passed'],
+      ran: {lint: ok, typecheck: ok, test: ok}});
+  });
+  it('records each command duration and outcome for check 6', () => {
+    let t = 0;
+    const r = checkBuild((cmd) => { t += 5000; if (cmd === 'pnpm lint') throw Object.assign(new Error('x'), {stdout: '', stderr: ''}); return ''; }, () => t);
+    expect(r.ran).toEqual({lint: {ok: false, ms: 5000}, typecheck: {ok: true, ms: 5000}, test: {ok: true, ms: 5000}});
   });
   it('names the failing test file and assertion, not the whole log', () => {
     const run = (cmd) => {
@@ -646,5 +655,176 @@ describe('F-601 check 4: suppression suite over the evidence packets', () => {
     expect(res.checks.privacy.todo).toEqual([]);
     await run(async () => ({status: 'SKIPPED', reason: 'needs env', findings: [], details: []}));
     expect([res.overall, res.checks.privacy.todo]).toEqual(['GREEN', ['Suppression suite (needs Supabase secrets)']]);
+  });
+});
+
+describe('F-601 check 6: AGENTS.md commands actually run', () => {
+  const scripts = {dev: 'x', lint: 'x', typecheck: 'x', test: 'x', 'test:db': 'x'};
+  const cmds = ['dev', 'lint', 'typecheck', 'test', 'test:db'];
+  it('reports the fast commands from their real run and the slow ones as exist-only', () => {
+    const ok = {ok: true, ms: 12000};
+    expect(evalAgentsCommands(cmds, scripts, {lint: ok, typecheck: ok, test: ok})).toEqual({findings: [], details: [
+      'pnpm lint ran clean in 12s', 'pnpm typecheck ran clean in 12s', 'pnpm test ran clean in 12s', 'Exist, not run here (need Docker/browser/server): dev, test:db']});
+  });
+  it('a failing or unrun fast command is a finding, as is a missing script', () => {
+    const r = evalAgentsCommands([...cmds, 'gone'], scripts, {lint: {ok: false, ms: 3000}, test: {ok: true, ms: 1}});
+    expect(r.findings).toEqual(['Missing commands: gone', 'AGENTS.md: pnpm lint failed (3s)', 'AGENTS.md: pnpm typecheck was not run']);
+  });
+  it('zero parsed commands is a finding', () => expect(evalAgentsCommands([], scripts).findings).toEqual(['AGENTS.md: parsed 0 commands from ## Commands']));
+  it('main hands check 5 results to check 6', async () => {
+    let got;
+    const ran = {lint: {ok: true, ms: 1}};
+    await main({secretScan: greenStub, deps: greenStub, build: () => ({...greenStub(), ran}), harness: (b) => { got = b.ran; return greenStub(); },
+      emit: () => ({path: 'x', md: '', exitCode: 0}), log: () => {}, suppression: SUP_OK});
+    expect(got).toBe(ran);
+  });
+});
+
+describe('F-601 check 7: cost from the llm_quota usage log (synthetic rows)', () => {
+  const NOW = new Date('2026-10-19T12:00:00Z');
+  const row = (start, count, kind = 'day') => ({provider: 'openrouter', window_kind: kind, window_start: start, count});
+  it('reports today vs the daily cap and month-to-date; names the env var for every part it cannot read', () => {
+    const r = evalCost([row('2026-10-19T00:00:00+00:00', 3), row('2026-10-02T00:00:00+00:00', 10), row('2026-09-30T00:00:00+00:00', 40),
+      row('2026-10-19T11:59:00+00:00', 3, 'minute')], NOW);
+    expect(r.status).toBe('GREEN');
+    expect(r.details[0]).toBe('openrouter: 3/45 LLM requests today, 13 month-to-date (llm_quota)');
+    expect(r.details.join('\n')).toMatch(/SKIPPED, needs OPENROUTER_API_KEY[\s\S]*SKIPPED, needs CURSOR_ADMIN_API_KEY[\s\S]*SKIPPED, needs SUPABASE_ACCESS_TOKEN/);
+  });
+  it('RED (High) at 80% of the cap', () => {
+    expect(evalCost([row('2026-10-19T00:00:00+00:00', 35)], NOW).status).toBe('GREEN');
+    expect(evalCost([row('2026-10-19T00:00:00+00:00', 36)], NOW).findings).toEqual(['openrouter: 36/45 LLM requests today, at or over 80% of the daily cap']);
+  });
+  it('checkCost queries this month of day rows, honours OPENROUTER_DAILY_LIMIT, and skips or degrades without a database', async () => {
+    let asked;
+    const r = await checkCost(async (p) => { asked = p; return [row('2026-10-19T00:00:00+00:00', 9)]; }, {OPENROUTER_DAILY_LIMIT: '10'}, NOW);
+    expect(asked).toBe('llm_quota?select=provider,window_kind,window_start,count&window_kind=eq.day&window_start=gte.2026-10-01T00:00:00Z');
+    expect(r.findings).toEqual(['openrouter: 9/10 LLM requests today, at or over 80% of the daily cap']);
+    expect((await checkCost(null)).status).toBe('SKIPPED');
+    expect((await checkCost(async () => { throw new Error('llm_quota: HTTP 500'); })).findings).toEqual(['could not query database (llm_quota: HTTP 500)']);
+  });
+  it('the report Spend line carries the cost details, not a placeholder', () => {
+    const md = generateReport({date: '2026-10-19', overall: 'GREEN', checks: {cost: {status: 'GREEN', findings: [], details: ['openrouter: 1/45 LLM requests today']}}});
+    expect(md).toContain('Spend: openrouter: 1/45 LLM requests today');
+    expect(md).not.toContain('not yet implemented');
+  });
+});
+
+describe('F-601 runtime: recorded and asserted under 10 minutes', () => {
+  it('GREEN under the limit, YELLOW at or over it', () => {
+    expect(evalRuntime(95000)).toEqual({status: 'GREEN', findings: [], details: ['Ran in 95s, under the 10-minute target']});
+    expect(evalRuntime(RUNTIME_LIMIT_MS)).toEqual({status: 'YELLOW', findings: ['audit took 600s, over the 10-minute target'], details: []});
+  });
+  it('main records the duration in the report and a slow run turns the audit YELLOW', async () => {
+    let t = 0, md = '', res;
+    await main({secretScan: greenStub, deps: greenStub, harness: greenStub, build: () => { t += 11 * 60000; return greenStub(); }, clock: () => t,
+      emit: (r) => ({path: 'x', md: md = generateReport(res = r), exitCode: 0}), log: () => {}, suppression: SUP_OK});
+    expect(res.durationMs).toBe(660000);
+    expect(res.checks.runtime.status).toBe('YELLOW');
+    expect(res.overall).not.toBe('GREEN');
+    expect(md).toContain('Duration: 660s (target under 10 min)');
+  });
+});
+
+describe('F-601 output: one GitHub issue per Medium+ finding (mocked GitHub, no network)', () => {
+  const ENV = {AUDIT_FILE_ISSUES: '1', GITHUB_TOKEN: 't', GITHUB_REPOSITORY: 'o/r', GITHUB_RUN_ID: '9'};
+  function fakeGitHub(issues = []) {
+    const calls = [];
+    let next = 100;
+    const httpFetch = async (url, init = {}) => {
+      const path = url.replace('https://api.github.com/repos/o/r/', ''), method = init.method ?? 'GET', body = init.body ? JSON.parse(init.body) : null;
+      calls.push({method, path, body});
+      let out = {};
+      if (method === 'GET') {
+        const q = new URL(`http://x/${path}`).searchParams, label = q.get('labels'), per = Number(q.get('per_page') ?? 30), page = Number(q.get('page') ?? 1);
+        out = issues.filter(i => i.state === 'open' && i.labels.some(l => l.name === label)).slice((page - 1) * per, page * per);
+      } else if (method === 'POST' && path === 'issues') {
+        out = {number: next++, state: 'open', body: body.body, labels: body.labels.map(name => ({name}))};
+        issues.push(out);
+      } else if (method === 'PATCH') Object.assign(issues.find(i => `issues/${i.number}` === path), body.state ? {state: body.state} : {});
+      return {ok: true, status: 200, json: async () => out};
+    };
+    return {issues, calls, httpFetch};
+  }
+  const res = (checks) => ({date: '2026-10-19', checks});
+  const writes = (calls) => calls.filter(c => c.method !== 'GET');
+
+  it('severity follows the report: privacy RED critical, RED high, YELLOW medium, GREEN/SKIPPED none', () => {
+    const p = plannedIssues(res({privacy: {status: 'RED', findings: ['Packet a: exact-date at x']}, buildHealth: {status: 'RED', findings: ['main CI failure @ abc1234']},
+      harnessIntegrity: {status: 'YELLOW', findings: ['2 broken doc ref(s)']}, grants: {status: 'GREEN', findings: []}, cost: {status: 'SKIPPED', findings: ['n/a']}}));
+    expect(p.map(x => [x.check, x.severity])).toEqual([['privacy', 'critical'], ['buildHealth', 'high'], ['harnessIntegrity', 'medium']]);
+  });
+  it('the key ignores counts and shas but not the check or the words', () => {
+    expect(findingKey('buildHealth', 'main CI failure @ abc1234')).toBe(findingKey('buildHealth', 'main CI failure @ 9f8e7d6'));
+    expect(findingKey('harnessIntegrity', '2 broken doc ref(s)')).toBe(findingKey('harnessIntegrity', '5 broken doc ref(s)'));
+    expect(findingKey('harnessIntegrity', 'x')).not.toBe(findingKey('buildHealth', 'x'));
+    expect(findingKey('a', 'lint failed')).not.toBe(findingKey('a', 'test failed'));
+    expect(findingKey('buildHealth', 'production deploy ERROR (dpl_ATJmTP3TuErHoQv9s4tZWQHwDrMz)')).toBe(findingKey('buildHealth', 'production deploy ERROR (dpl_6eKAHpGT8XSpQGTGQ9nx8Rn8HSK8)'));
+  });
+  it('first run opens one labeled issue per finding plus the report issue with the report as a comment', async () => {
+    const gh = fakeGitHub();
+    const checks = {privacy: {status: 'RED', findings: ['Packet a: exact-date at x']}, dataSanity: {status: 'YELLOW', findings: ['s/i 2025: 28/29 counties']}};
+    const out = await syncAuditIssues(res(checks), '# Nightly Audit — 2026-10-19', ENV, gh.httpFetch);
+    expect(out).toEqual({created: [100, 101], updated: [], closed: [], report: 102});
+    expect(gh.issues[0].labels.map(l => l.name)).toEqual(['audit', 'critical']);
+    expect(gh.issues[0].body).toContain(`<!-- audit-key: ${findingKey('privacy', 'Packet a: exact-date at x')} -->`);
+    expect(gh.issues[0].body).toContain('https://github.com/o/r/actions/runs/9');
+    expect(gh.issues[2].labels.map(l => l.name)).toEqual(['audit-report']);
+    expect(gh.calls.at(-1)).toMatchObject({method: 'POST', path: 'issues/102/comments'});
+    expect(gh.calls.at(-1).body.body).toContain('# Nightly Audit — 2026-10-19');
+  });
+  it('the same finding next night comments on the open issue instead of duplicating, and keeps human labels', async () => {
+    const gh = fakeGitHub();
+    await syncAuditIssues(res({buildHealth: {status: 'YELLOW', findings: ['main CI cancelled @ abc1234']}}), '', ENV, gh.httpFetch);
+    gh.issues[0].labels.push({name: 'triaged'});
+    gh.calls.length = 0;
+    const out = await syncAuditIssues(res({buildHealth: {status: 'RED', findings: ['main CI cancelled @ 1234abc']}}), '', ENV, gh.httpFetch);
+    expect(out).toMatchObject({created: [], updated: [100], closed: []});
+    expect(writes(gh.calls).filter(c => c.path === 'issues')).toEqual([]);
+    expect(gh.calls.find(c => c.method === 'PATCH').body.labels).toEqual(['audit', 'triaged', 'high']);
+    expect(gh.calls.find(c => c.path === 'issues/100/comments').body.body).toContain('Still present in the 2026-10-19 audit, severity high');
+  });
+  it('pages through open audit issues, so a match past the first 100 still dedupes', async () => {
+    const other = Array.from({length: 100}, (_, n) => ({number: n + 1, state: 'open', body: `<!-- audit-key: x:${n} -->`, labels: [{name: 'audit'}]}));
+    const key = findingKey('buildHealth', 'lint failed');
+    const gh = fakeGitHub([...other, {number: 500, state: 'open', body: `<!-- audit-key: ${key} -->`, labels: [{name: 'audit'}, {name: 'high'}]}]);
+    const out = await syncAuditIssues(res({buildHealth: {status: 'RED', findings: ['lint failed']}}), '', ENV, gh.httpFetch);
+    expect(out.created.filter(n => n !== out.report)).toEqual([]);
+    expect(out.updated).toEqual([500]);
+    expect(gh.calls.filter(c => c.method === 'GET' && c.path.includes('labels=audit&')).map(c => c.path.match(/&page=(\d+)/)[1])).toEqual(['1', '2']);
+  });
+  it('closes the issue when its check runs clean, but not when the check was skipped, partial or could not run', async () => {
+    for (const [check, closes] of [[{status: 'GREEN', findings: []}, true], [{status: 'SKIPPED', findings: []}, false],
+      [{status: 'GREEN', findings: [], todo: ['Deploy health (needs VERCEL_TOKEN)']}, false], [{status: 'YELLOW', findings: ['main CI: could not query (HTTP 502)']}, false]]) {
+      const gh = fakeGitHub();
+      await syncAuditIssues(res({buildHealth: {status: 'RED', findings: ['lint failed']}}), '', ENV, gh.httpFetch);
+      const out = await syncAuditIssues(res({buildHealth: check}), '', ENV, gh.httpFetch);
+      expect(out.closed).toEqual(closes ? [100] : []);
+      expect(gh.issues[0].state).toBe(closes ? 'closed' : 'open');
+      if (closes) expect(gh.calls.find(c => c.method === 'PATCH').body).toEqual({state: 'closed', state_reason: 'completed'});
+    }
+    expect(canClear(undefined)).toBe(false);
+  });
+  it('reuses the open report issue', async () => {
+    const gh = fakeGitHub();
+    await syncAuditIssues(res({}), 'r1', ENV, gh.httpFetch);
+    const out = await syncAuditIssues(res({}), 'r2', ENV, gh.httpFetch);
+    expect([out.report, gh.issues.length]).toEqual([100, 1]);
+  });
+  it('does nothing without AUDIT_FILE_ISSUES=1 or a token, and main never files issues unless the CLI asks', async () => {
+    const gh = fakeGitHub();
+    expect((await syncAuditIssues(res({}), '', {...ENV, AUDIT_FILE_ISSUES: '0'}, gh.httpFetch)).skipped).toMatch(/AUDIT_FILE_ISSUES/);
+    expect((await syncAuditIssues(res({}), '', {...ENV, GITHUB_TOKEN: ''}, gh.httpFetch)).skipped).toMatch(/GITHUB_TOKEN/);
+    expect(gh.calls).toEqual([]);
+    const logs = [];
+    await main({secretScan: greenStub, deps: greenStub, harness: greenStub, build: greenStub, emit: () => ({path: 'x', md: '', exitCode: 0}),
+      log: (l) => logs.push(l), suppression: SUP_OK});
+    expect(logs).toContain('Audit issues: skipped (not the CLI run)');
+  });
+  it('a GitHub error fails the run with a warning, not silently', async () => {
+    const logs = [];
+    const code = await main({secretScan: greenStub, deps: greenStub, harness: greenStub, build: greenStub, emit: () => ({path: 'x', md: '', exitCode: 0}),
+      log: (l) => logs.push(l), suppression: SUP_OK, issues: (r, md) => syncAuditIssues(r, md, ENV, async () => ({ok: false, status: 403}))});
+    expect(code).toBe(1);
+    expect(logs.at(-1)).toBe('::warning::Audit issues: could not sync (GET issues: HTTP 403)');
   });
 });

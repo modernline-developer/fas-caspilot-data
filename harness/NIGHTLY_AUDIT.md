@@ -16,7 +16,7 @@
 | 7 | Cost | Cursor Cloud Agent usage and LLM spend vs. caps | High at 80% of a cap |
 
 ## Output
-- `harness/audits/YYYY-MM-DD.md` (via PR) using the template below.
+- `harness/audits/YYYY-MM-DD.md` using the template below, posted as a comment on the open `audit-report` issue and kept as the run's artifact and job summary (D-046; not committed, `harness/audits/*` is gitignored).
 - One GitHub Issue per finding of Medium or higher, labeled `audit` + severity.
 - Summary to the Chief of Staff; Critical findings escalate immediately.
 
