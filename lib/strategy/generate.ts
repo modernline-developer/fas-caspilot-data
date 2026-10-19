@@ -29,7 +29,7 @@ export type DraftResult = { status: 'DRAFT' | 'failed'; output: StrategyDraft | 
 type Generate = typeof generateJson;
 
 /** Per-call limit for strategy drafts. A full snapshot takes Gemini 3.8 Flash past the 30 s default (F-508i bake-off, 2026-10-18).
- *  Worst case 2 rounds × 2 providers × 60 s = 240 s, inside Vercel's 300 s function limit. */
+ *  Gemini only (D-003, 2026-10-18): worst case 2 rounds × 60 s = 120 s, inside Vercel's 300 s function limit. */
 export const STRATEGY_TIMEOUT_MS = 60_000;
 
 /** Generates, validates, and regenerates once with the failures listed. A second failure is `failed` and never usable. */
