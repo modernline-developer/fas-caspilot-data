@@ -9,6 +9,8 @@ export type IngestAlertPayload = {
 /** Posts failed runs to the n8n alert webhook. Never throws: a broken alert must not mask the ingest error. */
 export class IngestAlert {
   static readonly MAX_ERROR = 300;
+  /** A hung n8n must not hold the alert past the F-201 15-minute window: abort and use the GitHub fallback. */
+  static readonly WEBHOOK_TIMEOUT_MS = 10_000;
 
   static redact(message: string, env: Record<string, string | undefined>): string {
     let out = message;
@@ -55,17 +57,25 @@ export class IngestAlert {
     if (!url) {
       return false;
     }
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), IngestAlert.WEBHOOK_TIMEOUT_MS);
     try {
-      const res = await httpFetch(url, {
-        method: 'POST',
-        headers: IngestAlert.webhookHeaders(env),
-        body: JSON.stringify(payload),
-      });
+      const res = await Promise.race([
+        httpFetch(url, {
+          method: 'POST',
+          headers: IngestAlert.webhookHeaders(env),
+          body: JSON.stringify(payload),
+          signal: abort.signal,
+        }),
+        new Promise<never>((_, reject) => abort.signal.addEventListener('abort', () => reject(new Error('timeout')))),
+      ]);
       if (res.ok && res.headers.get('cf-mitigated') !== 'challenge') {
         return true;
       }
     } catch {
       // fall through to the GitHub fallback
+    } finally {
+      clearTimeout(timer);
     }
     return IngestAlert.githubIssue(payload, env, httpFetch);
   }

@@ -48,11 +48,12 @@ export default async function MethodologyPage() {
               <Sec id="vintages" eyebrow={eyebrow.vintages!} title={h!.vintages}>
                 <p className="max-w-prose text-sm">Each input carries the vintage the source published and the date of our last successful load.</p>
                 <ul className="flex flex-col gap-2 text-sm">
-                  {view.inputs.map((r) => <li key={r.key} data-vintage={r.key} className="flex flex-wrap items-center gap-2"><span>{r.label}: {r.source} {r.vintage} · as of {r.asOf}</span>{r.status === "current" ? <FreshnessChip status="current" /> : <NotPublished />}</li>)}
+                  {view.inputs.map((r) => <li key={r.key} data-vintage={r.key} className="flex flex-wrap items-center gap-2"><span>{r.label}: {r.source} {r.vintage} · as of {r.asOf}
+                    {(r.also ?? []).map((a) => `; ${a.label}: ${a.source} ${a.vintage} · as of ${a.asOf}`).join("")}</span>{r.status === "current" ? <FreshnessChip status="current" /> : <NotPublished />}</li>)}
                 </ul>
                 {view.notPublished ? <p data-slot="not-published-count" className="text-sm text-muted-foreground"><Hint text={whyHidden("not_published")} className="underline decoration-dotted underline-offset-4">{view.notPublished}</Hint></p> : null}
               </Sec>
-              <Sec id="limits" eyebrow={eyebrow.limits!} title={h!.limits}><LimitsSection /></Sec>
+              <Sec id="limits" eyebrow={eyebrow.limits!} title={h!.limits}><LimitsSection extra={view.limits} /></Sec>
             </Stack>
           </div>
           <p data-slot="source-footer" className="text-xs font-medium tracking-wide text-muted-foreground">{view.footer}</p>

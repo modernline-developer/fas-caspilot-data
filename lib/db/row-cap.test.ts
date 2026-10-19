@@ -4,6 +4,8 @@ import { DashboardQuery } from '../dashboard/query';
 import { FreshnessPage } from '../freshness/query';
 import { MethodologyQuery } from '../methodology/query';
 import { NeedMapQuery } from '../need-map/query';
+import { indicatorFacts, loadServiceIndicators } from '../strategy/snapshot';
+import { COUNTIES } from '../synthetic/generate';
 import { fetchAll } from './fetch-all';
 
 const NOW = new Date('2026-10-18T12:00:00Z');
@@ -51,6 +53,13 @@ describe('public_indicator reads do not depend on the 1000-row cap (QA audit 202
     const saltLake = data.counties.find((c) => c.fips === SALT_LAKE);
     expect(saltLake?.cells).toMatchObject({ court_filings_total: '18 filings', court_filings_juvenile: '18 filings', uninsured_rate: '18%', single_parent_pct: '18%' });
     expect(data.counties.every((c) => Object.values(c.cells).every((v) => v !== 'Not available yet'))).toBe(true);
+  });
+
+  it('D-043: strategy drafts read every service-county indicator row once all 29 Utah counties are served', async () => {
+    const tables = rowCapTables(), rows = await loadServiceIndicators(fakePostgrest({ ...tables, fas_service_county: COUNTIES.map((c) => ({ fips: c.fips })) }));
+    expect(rows).toHaveLength(tables.public_indicator!.length);
+    const facts = indicatorFacts(rows), saltLake = facts.filter((f) => f.label.includes(`FIPS ${SALT_LAKE}`)).map((f) => f.label.split(',')[0]);
+    expect([facts.length, saltLake]).toEqual([29 * 6, ['Court filings (all courts)', 'Court filings (district)', 'Court filings (justice)', 'Court filings (juvenile)', 'Single-parent households', 'Uninsured rate']]);
   });
 
   it('F-210: methodology finds the stored input rows wherever they sit in the table', async () => {

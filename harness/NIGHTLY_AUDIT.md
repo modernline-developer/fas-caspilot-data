@@ -15,8 +15,10 @@
 | 6 | Harness integrity | Every `passing` feature has an evidence link; `AGENTS.md` commands still run; docs don't reference missing files; `progress.md` updated for every merged PR | Medium |
 | 7 | Cost | Cursor Cloud Agent usage and LLM spend vs. caps | High at 80% of a cap |
 
+**Keys (F-601b, GitHub Actions repository secrets):** each reader runs only when its secret is set and prints SKIPPED naming it otherwise. `OPENROUTER_API_KEY`: OpenRouter `GET /api/v1/key` `usage_monthly` vs $25. `CURSOR_ADMIN_API_KEY`: Cursor Admin API `POST /teams/spend` (team total for the billing cycle vs $60, plus any on-demand spend vs $0; not Cloud Agents alone). `SUPABASE_ACCESS_TOKEN`: Management API security and performance advisors for fas-dev `zlizvzpatfyhdydfmxef` only (any other ref is refused), with intended WARNs in `harness/advisor-allowlist.json` (lint, name, reason, reviewer, expires; an expired entry is a finding). Supabase plan usage stays SKIPPED: the Management API has no usage or invoice endpoint.
+
 ## Output
-- `harness/audits/YYYY-MM-DD.md` (via PR) using the template below.
+- `harness/audits/YYYY-MM-DD.md` using the template below, posted as a comment on the open `audit-report` issue and kept as the run's artifact and job summary (D-046; not committed, `harness/audits/*` is gitignored).
 - One GitHub Issue per finding of Medium or higher, labeled `audit` + severity.
 - Summary to the Chief of Staff; Critical findings escalate immediately.
 
@@ -37,3 +39,5 @@ Doc-drift PR: <link | none>
 - an open or last-24h `ingest-alert` issue lacks the body line `Delivered-by: n8n`.
 
 Discriminator: the n8n GitHub node and the app fallback (`IngestAlert.githubIssue`) both post as the same GitHub user with no app attribution and identical body lines, so author/app cannot tell them apart. Each path now writes an explicit last line: `Delivered-by: n8n` (workflow JSON) or `Delivered-by: app-fallback`. The live n8n workflow must be synced from `n8n/ingest-failure-alert.json`; until then n8n issues also count as unmatched.
+
+Email (primary path, D-047; replaces the Slack post of #376/#379): after the GitHub issue node, the workflow emails source, error, run id, time and the issue link with n8n's Send Email node, the existing n8n SMTP credential `FAS digest mail` (the one the weekly grant digest uses), to n8n env var `ALERT_EMAIL_TO` from `ALERT_EMAIL_FROM`, without n8n's attribution footer (`appendAttribution: false`) (`$env`, never a literal address; n8n needs `N8N_BLOCK_ENV_ACCESS_IN_NODE=false`). A failed GitHub node still sends the email. An email that fails every retry takes the node's error output to `Mark email failure on issue`, which rewrites the issue's last line to `Delivered-by: email-failed` and adds the `email-failed` label, so `checkIngestAlerts` goes YELLOW on it (the webhook answers on receipt, so the app cannot see an email failure; only both GitHub calls failing leaves it in the n8n execution log alone). One email per failed run, same as the issue (no streak dedup on either path). The export stays `active: false`; ops activates it after QA PASS (D-014).

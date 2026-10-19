@@ -68,6 +68,15 @@ describe('NeedMapQuery.build', () => {
     expect(NeedMapQuery.columnSource({ ...ind('1', 1), source_id: 's', indicator_code: 'court_filings_total' }, [{ id: 's', name: 'ut_courts', last_success_at: null } as never]).name).toBe('Utah State Courts');
   });
 
+  it('names the CDC PLACES and HRSA mental-health columns and sources in plain words, never raw codes (D-042)', () => {
+    const codes = ['mental_distress_rate', 'depression_rate', 'mh_hpsa_designated', 'mh_hpsa_score_max', 'mh_hpsa_designated_population', 'court_filings_juvenile_per_1000'];
+    expect(codes.map(NeedMapQuery.label)).toEqual(['Frequent mental distress (adults)', 'Depression (adults)', 'Mental health shortage area (1 = yes)',
+      'Mental health shortage score (HRSA)', 'Population in a mental health shortage area', 'Juvenile court filings per 1,000 residents']);
+    const src = (name: string) => NeedMapQuery.columnSource({ ...ind('1', 1), source_id: 's' }, [{ id: 's', name, last_success_at: null } as never]).name;
+    expect([src('cdc-places'), src('hrsa-hpsa-mh')]).toEqual(['CDC PLACES', 'HRSA mental health shortage areas']);
+    expect(NeedMapQuery.cell({ ...ind('1', 1250, '2026-10-18', 'count'), indicator_code: 'mh_hpsa_designated_population', moe: null })).toBe('1,250 people');
+  });
+
   it('notes `<source> <vintage>` per column; the footer lists used sources once and their latest success month', () => {
     expect(data.columns).toEqual([{ code: 'uninsured_rate', label: 'Uninsured rate', note: 'Census SAHIE 2024', unit: 'percent' }]);
     expect(data.sources).toEqual([{ code: 'uninsured_rate', name: 'Census SAHIE', vintage: '2024', asOf: 'Oct 2026' }]);

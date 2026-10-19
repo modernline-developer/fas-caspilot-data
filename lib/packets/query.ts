@@ -1,5 +1,5 @@
 /** F-403 packet data: the board's quarter and suppression (`MetricsQuery` with an optional county filter), the need map and methodology for the
- * profile and sources, and FAS service counties (county names only). A staff/admin render also writes an `export_job` + `audit_log` row. */
+ * profile and sources, and the FAS service area from `fas_service_county` (county names only; all 29 is worded statewide, D-043). A staff/admin render also writes an `export_job` + `audit_log` row. */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { boardAsOf, boardFilters } from '../board/query';
 import { aggregateTotals, AggregatesQuery } from '../dashboard/aggregates';
@@ -25,16 +25,17 @@ export function parsePacketParams(params: Record<string, string | string[] | und
 export const PacketQuery = {
   async load(client: SupabaseClient, variant: PacketVariant, scope: PacketScope, now: Date, actor: Actor | null = null, env = process.env.NEXT_PUBLIC_ENV): Promise<Packet> {
     const f = { ...boardFilters(now), county: variant === 'grant' && scope.county ? scope.county : ALL };
-    const [loaded, need, method, cases, aggRows, grant, statewide] = await Promise.all([
+    const [loaded, need, method, served, aggRows, grant, statewide] = await Promise.all([
       MetricsQuery.load(client, f), NeedMapQuery.load(client).catch(warn('need map')), MethodologyQuery.load(client, env).catch(warn('methodology')),
-      client.from('case').select('county_fips').then((r) => (r.error ? warn('service counties')(new Error(r.error.message)) : (r.data as { county_fips: string | null }[])), warn('service counties')),
+      // D-043: the configured service area (all 29 Utah counties), readable by every role; not the counties that happen to have cases.
+      client.from('fas_service_county').select('fips').then((r) => (r.error ? warn('service counties')(new Error(r.error.message)) : (r.data as { fips: string }[])), warn('service counties')),
       AggregatesQuery.load(client, f.period).catch(warn('aggregate totals')), // F-303c: RLS limits these to admin and staff; a board reader gets none
       variant === 'grant' && scope.opportunity ? PacketQuery.grant(client, scope.opportunity).catch(warn('opportunity')) : null,
       f.county === ALL ? null : CrossScope.load(client, f.period).catch(warn('statewide episodes')), // F-306 across exports
     ]);
     const metrics = f.county === ALL ? loaded : guardCountyM4(loaded, statewide, f.county, f.period);
-    const fips = [...new Set((cases ?? []).map((c) => c.county_fips).filter((x): x is string => !!x))];
-    const serviceCounties = COUNTIES.filter((c) => fips.includes(c.fips)).map((c) => c.name);
+    const fips = new Set((served ?? []).map((c) => c.fips));
+    const serviceCounties = COUNTIES.filter((c) => fips.has(c.fips)).map((c) => c.name);
     const kept = { ...(f.county === ALL ? {} : { county: scope.county }), ...(grant ? { opportunity: scope.opportunity } : {}) };
     const packet = buildPacket({ variant, scope: kept, now, period: f.period, asOf: boardAsOf(metrics), metrics, need, method, serviceCounties, aggregates: aggRows ? aggregateTotals(aggRows, f.county) : null, grant });
     if (actor) await PacketQuery.record(client, packet, actor).catch(warn('export_job'));

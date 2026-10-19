@@ -1,6 +1,7 @@
 /** DS-07b/c (F-401): M1–M6 from the F-304 base views and O1 from outcome_measure (F-305). Filters go to SQL, rows are bucketed by quarter here, and lib/metrics/compute.ts
  * runs on a MetricInput rebuilt from the view rows (so numbers equal the engine's); suppression comes from lib/metrics/suppress.ts only. */
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { fetchAll } from '../db/fetch-all';
 import { Metrics } from '../metrics/compute';
 import { Outcomes, type OutcomeRow } from '../metrics/outcomes';
 import { suppressCount, suppressRate, suppressTable, THRESHOLD } from '../metrics/suppress';
@@ -27,12 +28,13 @@ export type TrendValue = { period: string; value: number | null };
 export type Trends = Record<'m1' | 'm2' | 'm3' | 'm5', TrendValue[]>;
 export type DashboardMetrics = { [K in keyof typeof compute]: Loaded<ReturnType<(typeof compute)[K]>> } & { trend: TrendPoint[]; trends: Trends; filtered: boolean };
 /** View name, selected columns and the date column the quarter range applies to (in SQL; `anchor` buckets the same column here). */
+/** View, columns, date column, and the view's unique column (the total order `fetchAll` pages by). */
 const VIEWS = {
-  m1: ['m1_court_to_first_session', 'case_id,court_order_date,first_session_date', 'court_order_date'],
-  m2: ['m2_application_to_decision', 'application_id,case_id,application_date,decision_date', 'application_date'],
-  m3: ['m3_never_started', 'application_id,case_id,decision_date,started_within_window,non_start_reason', 'decision_date'],
-  eps: ['m4_m5_m6_episodes', 'episode_id,case_id,discharge_status,dollars_paid,anchor_date,income_band,provider_affiliated,rate,units', 'anchor_date'],
-  o1: ['outcome_measure', 'measure_code,baseline_score,followup_score,followup_date', 'followup_date'],
+  m1: ['m1_court_to_first_session', 'case_id,court_order_date,first_session_date', 'court_order_date', 'case_id'],
+  m2: ['m2_application_to_decision', 'application_id,case_id,application_date,decision_date', 'application_date', 'application_id'],
+  m3: ['m3_never_started', 'application_id,case_id,decision_date,started_within_window,non_start_reason', 'decision_date', 'application_id'],
+  eps: ['m4_m5_m6_episodes', 'episode_id,case_id,discharge_status,dollars_paid,anchor_date,income_band,provider_affiliated,rate,units', 'anchor_date', 'episode_id'],
+  o1: ['outcome_measure', 'measure_code,baseline_score,followup_score,followup_date', 'followup_date', 'id'],
 } as const;
 const anchor = {
   m1: (r: M1Row) => r.court_order_date, m2: (r: M2Row) => r.application_date, m3: (r: M3Row) => r.decision_date,
@@ -128,16 +130,16 @@ export class MetricsQuery {
   static async load(client: SupabaseClient, f: Filters): Promise<DashboardMetrics> {
     const to = quarterRange(f.period).to, from = quarterRange(lastQuarters(f.period, M4_QUARTERS)[0] as string).from;
     const read = async <R>(key: keyof typeof VIEWS): Promise<R[] | null> => {
-      const [view, cols, dateCol] = VIEWS[key];
+      const [view, cols, dateCol, idCol] = VIEWS[key];
       try {
         const filtered = f.county !== ALL || f.referral !== ALL, table = key === 'o1', col = (c: string) => (table ? `case.${c}` : c);
-        let q = client.from(view).select(table && filtered ? `${cols},case!inner(county_fips,referral_source)` : cols)
-          .gte(dateCol, from).lte(dateCol, to);
-        if (f.county !== ALL) q = q.eq(col('county_fips'), f.county);
-        if (f.referral !== ALL) q = q.eq(col('referral_source'), f.referral);
-        const { data, error } = await q;
-        if (error) throw new Error(error.message);
-        return (data ?? []) as unknown as R[];
+        return await fetchAll<R>((a, b) => {
+          let q = client.from(view).select(table && filtered ? `${cols},case!inner(county_fips,referral_source)` : cols)
+            .gte(dateCol, from).lte(dateCol, to);
+          if (f.county !== ALL) q = q.eq(col('county_fips'), f.county);
+          if (f.referral !== ALL) q = q.eq(col('referral_source'), f.referral);
+          return q.order(idCol).range(a, b) as unknown as PromiseLike<{ data: R[] | null; error: { message: string } | null }>;
+        });
       } catch (e) { console.error('[dashboard] metric view failed', { view, message: e instanceof Error ? e.message : 'unknown' }); return null; }
     };
     const [m1, m2, m3, eps, o1] = await Promise.all([read<M1Row>('m1'), read<M2Row>('m2'), read<M3Row>('m3'), read<EpRow>('eps'), read<O1Row>('o1')]);

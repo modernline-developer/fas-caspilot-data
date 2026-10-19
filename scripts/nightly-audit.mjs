@@ -3,6 +3,7 @@ import { writeFileSync, mkdirSync, readFileSync, existsSync, readdirSync } from 
 import { join } from 'path';
 import { register } from 'node:module';
 import { execSync } from 'child_process';
+import { createHash } from 'crypto';
 const DATE = new Date().toISOString().split('T')[0];
 export function parseAgentsCommands(md) {
   const m = md.match(/## Commands\n([\s\S]*?)(```\n([\s\S]*?)\n```|\n## )/);
@@ -120,7 +121,25 @@ export function checkDocRefs(listDocs, readFile, fileExists) {
   }
 }
 
-function checkHarnessIntegrity() {
+/** Check 6 "AGENTS.md commands still run": the fast ones are the lint/typecheck/test that check 5 just ran (one run, not two);
+ * the rest need Docker, a browser or a server, so they are only checked to exist in package.json. */
+export const FAST_COMMANDS = ['lint', 'typecheck', 'test'];
+export function evalAgentsCommands(cmds, scripts = {}, ran = {}) {
+  if (!cmds.length) return {findings: ['AGENTS.md: parsed 0 commands from ## Commands'], details: []};
+  const r = {findings: [], details: []};
+  const missing = cmds.filter(c => !scripts[c]);
+  if (missing.length) r.findings.push(`Missing commands: ${missing.join(', ')}`);
+  for (const c of FAST_COMMANDS.filter(x => cmds.includes(x) && scripts[x])) {
+    if (!ran[c]) r.findings.push(`AGENTS.md: pnpm ${c} was not run`);
+    else if (!ran[c].ok) r.findings.push(`AGENTS.md: pnpm ${c} failed (${Math.round(ran[c].ms / 1000)}s)`);
+    else r.details.push(`pnpm ${c} ran clean in ${Math.round(ran[c].ms / 1000)}s`);
+  }
+  const rest = cmds.filter(c => !FAST_COMMANDS.includes(c) && scripts[c]);
+  if (rest.length) r.details.push(`Exist, not run here (need Docker/browser/server): ${rest.join(', ')}`);
+  return r;
+}
+
+function checkHarnessIntegrity(build = {}) {
   const r = {status: 'GREEN', findings: [], details: []};
   const addYellow = (f) => { r.status = 'YELLOW'; r.findings.push(f); };
   try {
@@ -130,13 +149,9 @@ function checkHarnessIntegrity() {
     if (noEv.length) addYellow(`${noEv.length} passing feature(s) lack evidence`);
     else r.details.push(passing.length ? `All ${passing.length} passing feature(s) have evidence` : 'No passing features yet');
     const cmds = parseAgentsCommands(readFileSync('AGENTS.md', 'utf-8'));
-    if (!cmds.length) {
-      addYellow('AGENTS.md: parsed 0 commands from ## Commands');
-    } else {
-      const missing = cmds.filter(c => !JSON.parse(readFileSync('package.json', 'utf-8')).scripts?.[c]);
-      if (missing.length) addYellow(`Missing commands: ${missing.join(', ')}`);
-      else r.details.push('All AGENTS.md commands exist');
-    }
+    const ag = evalAgentsCommands(cmds, JSON.parse(readFileSync('package.json', 'utf-8')).scripts, build.ran);
+    ag.findings.forEach(addYellow);
+    r.details.push(...ag.details);
     const listDocs = () => readdirSync('docs', {recursive: true, encoding: 'utf-8'}).filter(f => f.endsWith('.md')).map(f => join('docs', f));
     const docCheck = checkDocRefs(listDocs, (p) => readFileSync(p, 'utf-8'), existsSync);
     if (docCheck.status) { r.status = worst(r.status, docCheck.status); r.findings.push(docCheck.finding); }
@@ -348,13 +363,21 @@ export function checkDeps({run = runPnpmAudit, parse = parseAudit, ignores, toda
   return r;
 }
 
-export function checkBuild(run = execSync) {
-  const r = {status: 'GREEN', findings: [], details: []};
+/** The audit's own lint/typecheck/test runs get none of the audit's credentials, so no unit test can reach a live service (and an
+ * unstubbed check in a test stays SKIPPED and fast instead of calling GitHub, Vercel, Supabase or n8n). */
+export const API_KEYS = ['OPENROUTER_API_KEY', 'CURSOR_ADMIN_API_KEY', 'SUPABASE_ACCESS_TOKEN'];
+export const SERVICE_CREDENTIALS = ['SUPABASE_SERVICE_ROLE_KEY', 'GITHUB_TOKEN', 'VERCEL_TOKEN', 'INGEST_ALERT_WEBHOOK_URL', 'AUDIT_FILE_ISSUES'];
+export const testEnv = (env = process.env) => Object.fromEntries(Object.entries(env).filter(([k]) => !API_KEYS.includes(k) && !SERVICE_CREDENTIALS.includes(k)));
+export function checkBuild(run = execSync, clock = Date.now) {
+  const r = {status: 'GREEN', findings: [], details: [], ran: {}};
   [['lint', 'pnpm lint'], ['typecheck', 'pnpm typecheck'], ['test', 'pnpm test']].forEach(([n, cmd]) => {
+    const t0 = clock();
     try {
-      run(cmd, {stdio: 'pipe', timeout: 120000});
+      run(cmd, {stdio: 'pipe', timeout: 120000, env: testEnv()});
+      r.ran[n] = {ok: true, ms: clock() - t0};
       r.details.push(`${n} passed`);
     } catch (e) {
+      r.ran[n] = {ok: false, ms: clock() - t0};
       r.status = 'RED';
       r.findings.push(`${n} failed`);
       // Name what failed: the failing test files and assertion lines, short, never the whole log.
@@ -622,6 +645,215 @@ export async function checkIngestAlerts(env = process.env, httpFetch = fetch, no
   return r;
 }
 
+// F-601 check 7 (D-009 caps). The audit reads the llm_quota usage log (service role, F-508a2); the dollar caps are checkCostCaps below.
+const LLM_DAILY_DEFAULT = 45; // lib/llm/guard.ts DEFAULT_DAILY_LIMIT; OPENROUTER_DAILY_LIMIT overrides it, as in the app
+export function evalCost(rows, now = new Date(), cap = LLM_DAILY_DEFAULT) {
+  const r = {status: 'GREEN', findings: [], details: []}, day = now.toISOString().slice(0, 10), used = {};
+  for (const x of rows.filter(x => x.window_kind === 'day' && String(x.window_start).slice(0, 7) === day.slice(0, 7))) {
+    const u = used[x.provider] ??= {today: 0, month: 0};
+    u.month += x.count;
+    if (String(x.window_start).slice(0, 10) === day) u.today += x.count;
+  }
+  for (const [p, u] of Object.entries(used)) {
+    if (u.today >= cap * 0.8) { r.status = 'RED'; r.findings.push(`${p}: ${u.today}/${cap} LLM requests today, at or over 80% of the daily cap`); }
+    r.details.push(`${p}: ${u.today}/${cap} LLM requests today, ${u.month} month-to-date (llm_quota)`);
+  }
+  if (!r.details.length) r.details.push('llm_quota: no LLM requests this month');
+  return r;
+}
+export async function checkCost(rest = supabaseRest(), env = process.env, now = new Date()) {
+  if (!rest) return {status: 'SKIPPED', reason: 'needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY', findings: [], details: []};
+  const n = Number(env.OPENROUTER_DAILY_LIMIT), cap = Number.isInteger(n) && n > 0 ? n : LLM_DAILY_DEFAULT;
+  const month = `${now.toISOString().slice(0, 7)}-01T00:00:00Z`;
+  try { return evalCost(await rest(`llm_quota?select=provider,window_kind,window_start,count&window_kind=eq.day&window_start=gte.${month}`), now, cap); }
+  catch (e) { return {status: 'YELLOW', findings: [`could not query database (${e.message})`], details: []}; }
+}
+
+// F-601b check 7: D-009 dollar caps. Each reader calls its API only when its key is set; every number shown is from the API response.
+export const CAPS_USD = {llm: 25, cursor: 60, supabase: 60};
+const usd = (n) => `$${n.toFixed(2)}`;
+export function capPart(label, used, cap, src) {
+  const line = `${label}: ${usd(used)} of ${usd(cap)} (${Math.round((used / cap) * 100)}%, ${src})`;
+  return used >= cap * 0.8 ? {status: 'RED', findings: [`${line}, at or over 80% of the D-009 cap`], details: []} : {status: 'GREEN', findings: [], details: [line]};
+}
+const skipPart = (label, why) => ({status: 'SKIPPED', findings: [], details: [`${label}: SKIPPED, ${why}`]});
+const errPart = (label, e) => ({status: 'YELLOW', findings: [`${label}: could not query (${e.message})`], details: []});
+async function getJson(httpFetch, url, init) {
+  const res = await httpFetch(url, init);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`); // status only: never echo headers or the key
+  return res.json();
+}
+
+/** OpenRouter GET https://openrouter.ai/api/v1/key (docs: openrouter.ai/docs/api/api-reference/api-keys/get-current-key). `data.usage_monthly`
+ * is the key's credit usage in USD for the current UTC month; shape confirmed by one live read-only GET on 2026-10-19. */
+export async function readOpenRouterSpend(env = process.env, httpFetch = fetch) {
+  const label = `LLM spend vs $${CAPS_USD.llm}/mo`;
+  if (!env.OPENROUTER_API_KEY) return skipPart(label, 'needs OPENROUTER_API_KEY');
+  try {
+    const d = (await getJson(httpFetch, 'https://openrouter.ai/api/v1/key', {headers: {authorization: `Bearer ${env.OPENROUTER_API_KEY}`}})).data;
+    if (typeof d?.usage_monthly !== 'number') throw new Error('response has no data.usage_monthly');
+    return capPart(label, d.usage_monthly, CAPS_USD.llm, 'OpenRouter /api/v1/key usage_monthly, this UTC month');
+  } catch (e) { return errPart(label, e); }
+}
+
+/** Cursor Admin API POST https://api.cursor.com/teams/spend, Basic auth `key:` (docs: cursor.com/docs/account/teams/admin-api). Per member,
+ * `overallSpendCents` is the billing cycle's total incl. included usage and `spendCents` the on-demand part. This is all team usage, not
+ * Cloud Agents alone (that split needs /teams/filtered-usage-events with hostingType=CLOUD, not read here). D-009 allows $0 on-demand. */
+export const CURSOR_MAX_PAGES = 20;
+export async function readCursorSpend(env = process.env, httpFetch = fetch) {
+  const label = `Cursor usage vs $${CAPS_USD.cursor} plan`;
+  if (!env.CURSOR_ADMIN_API_KEY) return skipPart(label, 'needs CURSOR_ADMIN_API_KEY');
+  try {
+    const auth = `Basic ${Buffer.from(`${env.CURSOR_ADMIN_API_KEY}:`).toString('base64')}`;
+    let overall = 0, onDemand = 0, pages = 1;
+    for (let page = 1; page <= pages && page <= CURSOR_MAX_PAGES; page++) {
+      const j = await getJson(httpFetch, 'https://api.cursor.com/teams/spend', {method: 'POST',
+        headers: {authorization: auth, 'content-type': 'application/json'}, body: JSON.stringify({page, pageSize: 100})});
+      if (!Array.isArray(j?.teamMemberSpend)) throw new Error('response has no teamMemberSpend');
+      for (const m of j.teamMemberSpend) { overall += Number(m.overallSpendCents ?? m.spendCents) || 0; onDemand += Number(m.spendCents) || 0; }
+      pages = Number(j.totalPages) || 1;
+    }
+    const r = capPart(label, overall / 100, CAPS_USD.cursor, 'Cursor /teams/spend overallSpendCents, this billing cycle, all team usage');
+    if (onDemand > 0) { r.status = 'RED'; r.findings.push(`Cursor on-demand spend ${usd(onDemand / 100)} this cycle; D-009 allows $0 on-demand`); }
+    if (pages > CURSOR_MAX_PAGES) { r.status = worst(r.status, 'YELLOW'); r.findings.push(`Cursor spend read ${CURSOR_MAX_PAGES} of ${pages} pages; the total is a lower bound`); }
+    return r;
+  } catch (e) { return errPart(label, e); }
+}
+
+/** Supabase: the Management API (api.supabase.com/api/v1-json) has no plan usage, cost or invoice endpoint, only billing/addons (prices of
+ * applied add-ons) and request counts. So this part stays SKIPPED with or without SUPABASE_ACCESS_TOKEN; nothing is estimated. */
+export const SUPABASE_PLAN_SKIP = skipPart(`Supabase plan usage vs $${CAPS_USD.supabase}/mo`, 'the Management API has no public usage or invoice endpoint');
+
+export async function checkCostCaps(env = process.env, httpFetch = fetch) {
+  const parts = [await readOpenRouterSpend(env, httpFetch), await readCursorSpend(env, httpFetch), SUPABASE_PLAN_SKIP];
+  const ran = parts.filter(p => p.status !== 'SKIPPED');
+  return {status: ran.length ? ran.reduce((s, p) => worst(s, p.status), 'GREEN') : 'SKIPPED',
+    // A skipped reader cannot say a dollar finding has cleared: listing it as todo makes canClear keep that issue open.
+    todo: parts.slice(0, 2).filter(p => p.status === 'SKIPPED').map(p => p.details[0]),
+    findings: parts.flatMap(p => p.findings), details: parts.flatMap(p => p.details)};
+}
+
+// F-601b check 4: Supabase advisors for fas-dev only (D-016). GET https://api.supabase.com/v1/projects/{ref}/advisors/{security|performance}
+// (docs: supabase.com/docs/reference/api/v1-get-security-advisors, experimental) returns {lints: [{name, title, level, metadata: {name, entity}}]};
+// the grouped form ({findings: [{metadata}]}) the Supabase MCP returns is read too. A WARN/ERROR not on the allowlist is a finding.
+export const FAS_DEV_REF = 'zlizvzpatfyhdydfmxef';
+const ADVISOR_ALLOW_FILE = 'harness/advisor-allowlist.json';
+const ALLOW_KEYS = ['lint', 'name', 'reason', 'reviewer', 'expires'];
+export function evalAdvisors(sets, allow, today = DATE) {
+  const r = {status: 'GREEN', findings: [], details: []}, used = new Set(), t = parseIsoDate(today);
+  const flag = (s, f) => { r.status = worst(r.status, s); r.findings.push(f); };
+  allow.forEach((a, i) => { if (ALLOW_KEYS.some(k => typeof a?.[k] !== 'string' || !a[k].trim()) || !parseIsoDate(a.expires)) flag('YELLOW', `advisor allowlist entry ${i + 1} invalid (needs ${ALLOW_KEYS.join(', ')})`); });
+  for (const [kind, lints] of Object.entries(sets)) {
+    let shown = 0;
+    for (const l of lints.flatMap(l => (l.findings?.length ? l.findings.map(f => ({...l, ...f})) : [l]))) {
+      if (!['WARN', 'ERROR'].includes(l.level)) continue;
+      shown++;
+      const ent = l.metadata?.name ?? l.metadata?.entity ?? '*', what = `${kind} ${l.level} ${l.name} on ${ent}`;
+      const a = allow.find(x => x?.lint === l.name && (x.name === ent || x.name === '*'));
+      if (a) used.add(a);
+      if (!a) flag(kind === 'security' && l.level === 'ERROR' ? 'RED' : 'YELLOW', `advisor ${what}: ${l.title}`);
+      else if (!(parseIsoDate(a.expires) >= t)) flag('YELLOW', `advisor ${what}: allowlist entry expired ${a.expires} (reviewer ${a.reviewer})`);
+      else r.details.push(`advisor ${what}: allowed until ${a.expires} (${a.reason})`);
+    }
+    r.details.push(`${kind} advisors: ${shown} WARN/ERROR lint(s)`);
+  }
+  const stale = allow.filter(a => !used.has(a));
+  if (stale.length) r.details.push(`allowlist entries no longer reported: ${stale.map(a => `${a.lint}/${a.name}`).join(', ')}`);
+  return r;
+}
+export async function checkAdvisors(env = process.env, httpFetch = fetch, {ref = env.SUPABASE_PROJECT_REF || FAS_DEV_REF, allow, today} = {}) {
+  if (ref !== FAS_DEV_REF) return {status: 'YELLOW', findings: [`advisors: could not run, refused project ref ${ref} (fas-dev ${FAS_DEV_REF} only)`], details: []};
+  if (!env.SUPABASE_ACCESS_TOKEN) return {status: 'SKIPPED', reason: 'needs SUPABASE_ACCESS_TOKEN', findings: [], details: []};
+  try {
+    const list = allow ?? JSON.parse(readFileSync(ADVISOR_ALLOW_FILE, 'utf-8'));
+    const sets = {};
+    for (const kind of ['security', 'performance']) {
+      const j = await getJson(httpFetch, `https://api.supabase.com/v1/projects/${FAS_DEV_REF}/advisors/${kind}`, {headers: {authorization: `Bearer ${env.SUPABASE_ACCESS_TOKEN}`}});
+      if (!Array.isArray(j?.lints)) throw new Error(`${kind}: response has no lints`);
+      sets[kind] = j.lints;
+    }
+    return evalAdvisors(sets, Array.isArray(list) ? list : [], today);
+  } catch (e) { return {status: 'YELLOW', findings: [`advisors: could not query (${e.message})`], details: []}; }
+}
+
+// F-601 output: one GitHub Issue per Medium+ finding. The key is the check plus the finding with counts and shas masked, so the
+// same finding tomorrow comments on its open issue instead of opening another; the issue closes once its check runs without it.
+const SEV_LABELS = ['critical', 'high', 'medium'];
+const KEY_RE = /<!-- audit-key: (\S+) -->/;
+export function findingKey(check, finding) {
+  const norm = String(finding).replace(/\bdpl_\w+/g, 'dpl_#').replace(/\b[0-9a-f]{7,40}\b/g, '#').replace(/\d+/g, '#');
+  return `${check}:${createHash('sha256').update(norm).digest('hex').slice(0, 12)}`;
+}
+export function plannedIssues(res) {
+  const out = new Map();
+  for (const [check, c] of Object.entries(res.checks || {})) {
+    const severity = check === 'privacy' && c.status === 'RED' ? 'critical' : c.status === 'RED' ? 'high' : c.status === 'YELLOW' ? 'medium' : null;
+    for (const f of severity ? c.findings || [] : []) {
+      const key = findingKey(check, f), cur = out.get(key);
+      if (cur) cur.findings.push(f); else out.set(key, {key, check, severity, findings: [f]});
+    }
+  }
+  return [...out.values()];
+}
+/** A check that was skipped, partly skipped (`todo`) or could not reach its data says nothing about old findings: keep them open. */
+export const canClear = (c) => Boolean(c) && c.status !== 'SKIPPED' && !c.todo?.length && !(c.findings || []).some(f => /could not/.test(f));
+
+function githubApi(env, httpFetch) {
+  return async (path, method = 'GET', body) => {
+    const res = await httpFetch(`https://api.github.com/repos/${env.GITHUB_REPOSITORY}/${path}`, {method,
+      headers: {authorization: `Bearer ${env.GITHUB_TOKEN}`, accept: 'application/vnd.github+json', 'content-type': 'application/json'},
+      ...(body ? {body: JSON.stringify(body)} : {})});
+    if (!res.ok) throw new Error(`${method} ${path.split('?')[0]}: HTTP ${res.status}`);
+    return res.json();
+  };
+}
+
+/** Files, updates and closes the finding issues, then posts the dated report on the open `audit-report` issue: the compliant form of
+ * "report via PR" (dated reports are gitignored, and a bot PR can pass neither pnpm gate nor D-013). Runs only with AUDIT_FILE_ISSUES=1. */
+export async function syncAuditIssues(res, md, env = process.env, httpFetch = fetch) {
+  if (env.AUDIT_FILE_ISSUES !== '1') return {skipped: 'AUDIT_FILE_ISSUES is not 1 (only scheduled or dispatched runs on main file issues)'};
+  if (!env.GITHUB_TOKEN || !env.GITHUB_REPOSITORY) return {skipped: 'needs GITHUB_TOKEN and GITHUB_REPOSITORY'};
+  const api = githubApi(env, httpFetch);
+  const run = env.GITHUB_RUN_ID ? `${env.GITHUB_SERVER_URL ?? 'https://github.com'}/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}` : 'local run';
+  let open = [];
+  for (let page = 1; ; page++) { // paged, so the dedupe still sees every open audit issue past the first 100
+    const batch = await api(`issues?labels=audit&state=open&per_page=100&page=${page}`);
+    open.push(...batch);
+    if (batch.length < 100) break;
+  }
+  open = open.filter(i => !i.pull_request);
+  const byKey = new Map(open.map(i => [String(i.body ?? '').match(KEY_RE)?.[1], i]).filter(([k]) => k));
+  const out = {created: [], updated: [], closed: [], report: null};
+  const planned = plannedIssues(res);
+  for (const p of planned) {
+    const title = `[audit][${p.severity}] ${p.check}: ${p.findings[0]}`.slice(0, 200), list = p.findings.map(f => `- ${f}`).join('\n');
+    const hit = byKey.get(p.key);
+    if (hit) {
+      const keep = (hit.labels || []).map(l => l.name ?? l).filter(n => !SEV_LABELS.includes(n));
+      await api(`issues/${hit.number}`, 'PATCH', {title, labels: [...new Set([...keep, 'audit', p.severity])]});
+      await api(`issues/${hit.number}/comments`, 'POST', {body: `Still present in the ${res.date} audit, severity ${p.severity} (${run}):\n${list}`});
+      out.updated.push(hit.number);
+    } else {
+      const body = `Nightly audit ${res.date} (${run}), check \`${p.check}\`, severity ${p.severity}:\n${list}\n\n`
+        + `The audit comments here while the finding stays, and closes this issue once the check runs without it.\n\n<!-- audit-key: ${p.key} -->`;
+      out.created.push((await api('issues', 'POST', {title, labels: ['audit', p.severity], body})).number);
+    }
+  }
+  const live = new Set(planned.map(p => p.key));
+  for (const [key, i] of byKey) {
+    if (live.has(key) || !canClear(res.checks?.[key.split(':')[0]])) continue;
+    await api(`issues/${i.number}/comments`, 'POST', {body: `Cleared: the ${res.date} audit ran this check without the finding (${run}).`});
+    await api(`issues/${i.number}`, 'PATCH', {state: 'closed', state_reason: 'completed'});
+    out.closed.push(i.number);
+  }
+  let rep = (await api('issues?labels=audit-report&state=open&per_page=10')).find(i => !i.pull_request);
+  rep ??= await api('issues', 'POST', {title: 'Nightly audit reports', labels: ['audit-report'],
+    body: 'One comment per nightly audit run: the dated `harness/audits/YYYY-MM-DD.md` report (NIGHTLY_AUDIT.md). Keep this issue open.'});
+  await api(`issues/${rep.number}/comments`, 'POST', {body: `${String(md ?? '').slice(0, 60000)}\n\nRun: ${run}`});
+  out.report = rep.number;
+  return out;
+}
+
 export function worst(a, b) {
   const p = {RED: 3, YELLOW: 2, GREEN: 1, SKIPPED: 0};
   return p[a] > p[b] ? a : b;
@@ -657,12 +889,13 @@ export function generateReport(res) {
   md += `Ignored: ${res.ignored?.length ? res.ignored.map(formatIgnored).join('; ') : 'none'}\n`;
   md += `Stale: ${res.stale?.length ? res.stale.map(formatIgnored).join('; ') : 'none'}\n`;
   const fr = res.checks?.dataFreshness;
-  md += `Data freshness: ${fr?.status === 'SKIPPED' || !fr ? 'skipped' : fr.details.join('; ')}\nSpend: not yet implemented\nDoc-drift PR: none\n\n`;
+  md += `Data freshness: ${fr?.status === 'SKIPPED' || !fr ? 'skipped' : fr.details.join('; ')}\nSpend: ${[...(res.checks?.cost?.details ?? []), ...(res.checks?.costCaps?.details ?? []), ...(res.checks?.costCaps?.findings ?? [])].join('; ') || 'skipped'}\nDoc-drift PR: none\n`;
+  md += `Duration: ${res.durationMs == null ? 'not recorded' : `${Math.round(res.durationMs / 1000)}s`} (target under ${RUNTIME_LIMIT_MS / 60000} min)\n\n`;
   
   Object.entries(res.checks || {}).forEach(([n, c]) => {
     md += `### ${n}\n**Status:** ${c.status}\n\n`;
     ['reason', 'impl', 'todo', 'findings', 'details'].forEach(k => {
-      if (c[k]?.length || c[k]) {
+      if (Array.isArray(c[k]) ? c[k].length : c[k]) { // an empty list prints no heading
         md += `**${k === 'impl' ? 'Implemented' : k === 'todo' ? 'Not Yet Implemented' : k.charAt(0).toUpperCase() + k.slice(1)}:** `;
         md += k === 'findings' || k === 'details' ? '\n' + c[k].map(x => `- ${x}`).join('\n') + '\n\n' : k === 'reason' ? c[k] + '\n\n' : c[k].join(', ') + '\n\n';
       }
@@ -672,7 +905,15 @@ export function generateReport(res) {
   return md + `---\nTP-0003 nightly audit\n`;
 }
 
+export const RUNTIME_LIMIT_MS = 10 * 60000;
+export function evalRuntime(ms) {
+  const s = `${Math.round(ms / 1000)}s`;
+  return ms < RUNTIME_LIMIT_MS ? {status: 'GREEN', findings: [], details: [`Ran in ${s}, under the 10-minute target`]}
+    : {status: 'YELLOW', findings: [`audit took ${s}, over the 10-minute target`], details: []};
+}
+
 export async function main(opts = {}) {
+  const clock = opts.clock || Date.now, t0 = clock();
   const date = opts.date || DATE;
   const secretScan = opts.secretScan || checkSecretScan;
   const build = opts.build || checkBuild;
@@ -691,14 +932,16 @@ export async function main(opts = {}) {
   res.checks.grants = grants;
   if (grants.status !== 'SKIPPED') res.overall = worst(res.overall, grants.status);
 
-  const sec = secretScan(), sup = await (opts.suppression || checkSuppression)();
-  const priv = [rls, sup].reduce((s, c) => worst(s, c.status === 'SKIPPED' ? 'GREEN' : c.status), sec.status);
+  const sec = secretScan(), sup = await (opts.suppression || checkSuppression)(), adv = await (opts.advisors || checkAdvisors)();
+  const priv = [rls, sup, adv].reduce((s, c) => worst(s, c.status === 'SKIPPED' ? 'GREEN' : c.status), sec.status);
   res.checks.privacy = {
     status: priv,
-    impl: ['Secret scan', ...(rls.status === 'SKIPPED' ? [] : ['RLS + view security_invoker guard']), ...(sup.status === 'SKIPPED' ? [] : ['Suppression suite: no cell < 11 in board/export packets'])],
-    todo: [...(sup.status === 'SKIPPED' ? ['Suppression suite (needs Supabase secrets)'] : []), ...(rls.status === 'SKIPPED' ? ['RLS (needs Supabase secrets)'] : [])],
-    findings: [...sec.findings, ...rls.findings, ...sup.findings],
-    details: [...sec.details, ...rls.details, ...sup.details]
+    impl: ['Secret scan', ...(rls.status === 'SKIPPED' ? [] : ['RLS + view security_invoker guard']), ...(sup.status === 'SKIPPED' ? [] : ['Suppression suite: no cell < 11 in board/export packets']),
+      ...(adv.status === 'SKIPPED' ? [] : ['Supabase advisors (fas-dev)'])],
+    todo: [...(sup.status === 'SKIPPED' ? ['Suppression suite (needs Supabase secrets)'] : []), ...(rls.status === 'SKIPPED' ? ['RLS (needs Supabase secrets)'] : []),
+      ...(adv.status === 'SKIPPED' ? ['Supabase advisors (needs SUPABASE_ACCESS_TOKEN)'] : [])],
+    findings: [...sec.findings, ...rls.findings, ...sup.findings, ...adv.findings],
+    details: [...sec.details, ...rls.details, ...sup.details, ...adv.details]
   };
   if (priv !== 'GREEN') res.overall = worst(res.overall, priv);
   
@@ -714,7 +957,7 @@ export async function main(opts = {}) {
   };
   if (res.checks.buildHealth.status !== 'GREEN') res.overall = worst(res.overall, res.checks.buildHealth.status);
   
-  const har = harness();
+  const har = harness(bld);
   res.checks.harnessIntegrity = {status: har.status, impl: ['Feature evidence', 'AGENTS.md commands', 'Doc refs', 'Progress log'], findings: har.findings, details: har.details};
   if (har.status !== 'GREEN') res.overall = worst(res.overall, har.status);
   
@@ -722,10 +965,24 @@ export async function main(opts = {}) {
   res.checks.ingestAlerts = alerts;
   if (alerts.status !== 'SKIPPED') res.overall = worst(res.overall, alerts.status);
 
-  res.checks.cost = {status: 'SKIPPED', reason: 'needs CURSOR_ADMIN_API_KEY (Cloud Agent usage) and LLM provider usage key; caps in D-009', findings: [], details: []};
-  
-  const {path, exitCode} = emit(res);
+  res.checks.cost = await (opts.cost || checkCost)();
+  if (res.checks.cost.status !== 'SKIPPED') res.overall = worst(res.overall, res.checks.cost.status);
+  res.checks.costCaps = await (opts.costCaps || checkCostCaps)();
+  if (res.checks.costCaps.status !== 'SKIPPED') res.overall = worst(res.overall, res.checks.costCaps.status);
+
+  res.durationMs = clock() - t0;
+  res.checks.runtime = evalRuntime(res.durationMs);
+  res.overall = worst(res.overall, res.checks.runtime.status);
+  const {path, md, exitCode} = emit(res);
   log(`Report: ${path}`);
+  try {
+    const s = await (opts.issues || (async () => ({skipped: 'not the CLI run'})))(res, md);
+    log(s.skipped ? `Audit issues: skipped (${s.skipped})` : `Audit issues: created ${s.created.join(', ') || 'none'}; `
+      + `updated ${s.updated.join(', ') || 'none'}; closed ${s.closed.join(', ') || 'none'}; report on #${s.report}`);
+  } catch (e) {
+    log(`::warning::Audit issues: could not sync (${e.message})`);
+    return 1;
+  }
   return exitCode;
 }
 
@@ -740,8 +997,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   }
   const ok = () => ({status: 'GREEN', findings: [], details: [], ignored: [], stale: []});
   const opts = process.env.NIGHTLY_AUDIT_FIXTURE === 'red'
-    ? {secretScan: ok, build: ok, harness: ok, mainCi: ok, deploys: ok, alerts: ok, grantsRls: async () => ({grants: ok(), rls: ok()}), deps: () => ({status: 'RED', findings: ['fixture'], details: [], ignored: [], stale: []})}
-    : {};
+    ? {secretScan: ok, build: ok, harness: ok, mainCi: ok, deploys: ok, alerts: ok, advisors: ok, costCaps: ok, grantsRls: async () => ({grants: ok(), rls: ok()}), deps: () => ({status: 'RED', findings: ['fixture'], details: [], ignored: [], stale: []})}
+    : {issues: syncAuditIssues};
   main(opts).then(c => process.exit(c ?? 1)).catch(e => {
     console.error('Fatal:', e);
     process.exit(1);

@@ -1,0 +1,23 @@
+[
+  {
+    "lint": "authenticated_security_definer_function_executable",
+    "name": "intake_rollback",
+    "reason": "intended SECURITY DEFINER RPC: raises forbidden unless the caller is admin or staff with an org (F-301 migration 20261014031200)",
+    "reviewer": "Engineer F-601b, QA to confirm",
+    "expires": "2027-01-15"
+  },
+  {
+    "lint": "authenticated_security_definer_function_executable",
+    "name": "org_settings_save",
+    "reason": "intended SECURITY DEFINER RPC: checks the caller's role and org itself and accepts only profile keys (F-503 migrations 20261019003000, 20261019023000)",
+    "reviewer": "Engineer F-601b, QA to confirm",
+    "expires": "2027-01-15"
+  },
+  {
+    "lint": "auth_leaked_password_protection",
+    "name": "Auth",
+    "reason": "leaked-password protection needs the Supabase Pro plan (D-009); turn on once fas-dev is on Pro",
+    "reviewer": "Engineer F-601b, QA to confirm",
+    "expires": "2026-12-31"
+  }
+]

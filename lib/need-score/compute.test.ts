@@ -40,6 +40,17 @@ describe('golden: expected ranking', () => {
       expect(NeedScore.compute(v2.weights, missing, golden.fips).map((s) => s.geo_fips)).toEqual(['49001', '49005', '49007']);
     }
   });
+
+  it('v3-mental-health-draft (D-042): no-HPSA 49001 counts as 0, per-1,000 uses the newest filings and population, and it ranks differently from v2', () => {
+    const v3 = golden.versions['v3-mental-health-draft'];
+    const scored = NeedScore.compute(v3.weights, golden.indicators, golden.fips);
+    const c = scored.find((s) => s.geo_fips === '49001')?.components;
+    expect(c?.mh_hpsa_score_max).toMatchObject({ value: 0, vintage: '2026-10-18', ingest_run_id: 'run-hpsa', inputs: [{ code: 'mh_hpsa_designated', value: 0 }] });
+    expect(c?.court_filings_juvenile_per_1000).toMatchObject({ value: 6, vintage: 'FY2026', inputs: [{ code: 'court_filings_juvenile', value: 30, vintage: 'FY2026' }, { code: 'total_population', value: 5000, vintage: '2024' }] });
+    expect(v3.ranking).not.toEqual(golden.versions['v2-draft-five-input'].ranking);
+    const noHrsa = golden.indicators.filter((r) => !(r.geo_fips === '49001' && r.indicator_code.startsWith('mh_hpsa_')));
+    expect(NeedScore.compute(v3.weights, noHrsa, golden.fips).map((s) => s.geo_fips)).toEqual(['49003', '49005', '49007']);
+  });
 });
 
 describe('NeedScore.compute', () => {

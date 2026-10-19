@@ -169,6 +169,8 @@ let seq = 0;
 describe('rls', () => {
   beforeAll(async () => {
     svc = createClient(API, SVC, { auth: { persistSession: false, autoRefreshToken: false } });
+    // D-043 lists all 29 Utah counties, so free 49001 for the insert probes (an existing row would read as "landed"); afterAll restores it.
+    await svc.from('fas_service_county').delete().eq('fips', '49001');
     for (const a of ACTORS) {
       const c = createClient(API, ANON, { auth: { persistSession: false, autoRefreshToken: false } });
       if (a !== 'anon') {
@@ -180,6 +182,7 @@ describe('rls', () => {
   });
 
   afterAll(async () => {
+    await svc.from('fas_service_county').upsert({ fips: '49001' });
     for (const email of [EMAIL.staff, EMAIL['other-org']]) {
       const c = createClient(API, ANON, { auth: { persistSession: false, autoRefreshToken: false } });
       await c.auth.signInWithPassword({ email, password: 'testpass123' });

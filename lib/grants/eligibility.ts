@@ -16,11 +16,38 @@ export const ELIGIBILITY_DEFAULTS = {
 export type EligibilityOptions = typeof ELIGIBILITY_DEFAULTS;
 
 const NONPROFIT_TYPES = new Set(['nonprofits_non_higher_education_with_501c3', 'unrestricted']);
+/** Foundation rows (F-502) store free-text applicant types like "501(c)(3); Utah nonprofits"; Grants.gov codes are snake_case and use the set above. */
+const isNonprofitType = (t: string) => NONPROFIT_TYPES.has(t) || (!t.includes('_') // Grants.gov codes always have an underscore
+  && /501\s*\(?c\)?\s*\(?3\b|\bnon-?profit|\bnot[-\s]for[-\s]profit|\bcharit/i.test(t) && !/\b(?:without|no|not|non|excluding|except|other\s+than)\s*-?\s*(?:a\s+)?(?:501|non-?profit|charit)/i.test(t)
+  && !(/501\s*\(?c\)?\s*\(?(?!3\b)\d/i.test(t) && !/501\s*\(?c\)?\s*\(?3\b/i.test(t)));
 const SEVERITY_RANK: Record<FlagSeverity, number> = { blocker: 0, warning: 1, info: 2 };
 const STATES = 'Alabama|Alaska|Arizona|Arkansas|California|Colorado|Connecticut|Delaware|Florida|Georgia|Hawaii|Idaho|Illinois|Indiana|Iowa|Kansas|Kentucky|Louisiana|Maine|Maryland|Massachusetts|Michigan|Minnesota|Mississippi|Missouri|Montana|Nebraska|Nevada|'
-  + 'New Hampshire|New Jersey|New Mexico|New York|North Carolina|North Dakota|Ohio|Oklahoma|Oregon|Pennsylvania|Rhode Island|South Carolina|South Dakota|Tennessee|Texas|Vermont|Virginia|Washington|West Virginia|Wisconsin|Wyoming';
-const RESTRICTED_TO = new RegExp(`(?:located|headquartered|based|operating|serving|residents?|within|only)\\s+(?:in|of)\\s+(?:the\\s+state\\s+of\\s+)?(${STATES})\\b`, 'i');
+  + 'New Hampshire|New Jersey|New Mexico|New York|North Carolina|North Dakota|Ohio|Oklahoma|Oregon|Pennsylvania|Rhode Island|South Carolina|South Dakota|Tennessee|Texas|Vermont|Virginia|Washington(?!\\s*,?\\s*(?:D\\.?\\s*C\\b|District\\s+of\\s+Columbia))|West Virginia|Wisconsin|Wyoming';
+/** Washington, D.C. is its own place, never Washington state. */
+const DC = '(?:the\\s+)?District\\s+of\\s+Columbia|Washington\\s*,?\\s*(?:D\\.?\\s*C(?![a-z])|(?:the\\s+)?District\\s+of\\s+Columbia)';
+const RESTRICTED_TO = new RegExp(`(?:located|headquartered|based|operating|serving|residents?|within|only)\\s+(?:in|of)\\s+(?:the\\s+state\\s+of\\s+)?(${DC}|${STATES})\\b`, 'i');
+const isDc = (place: string) => /columbia|\bd\.?\s*c$/i.test(place);
 
+/** "excluding Utah", "except Idaho and Utah", "not available in Utah": Utah is named but may be shut out (shown as a warning). */
+const UT_WHO = '(?:applicants|organizations|nonprofits|residents)';
+const EXCLUDES_UTAH = [ // the exclusion must govern Utah itself: "except for Arizona, Utah nonprofits are eligible" stays open to Utah
+  new RegExp(`\\b(?:excluding|excludes|except(?:\\s+(?:for|in))?|not\\s+(?:available|open|eligible)\\s+(?:in|to|for)|no\\s+${UT_WHO}\\s+(?:in|from))\\s+(?:${UT_WHO}\\s+(?:in|from)\\s+)?(?:the\\s+state\\s+of\\s+)?`
+    + `(?:(?:(?:${STATES})\\s*,\\s*)*(?:${STATES}),?\\s+(?:and|or)\\s+)?utah\\b`
+    // "Utah" must end the excluded item (the state itself), never modify a noun: "excluding Utah County", "except Utah's neighbors", "Utah-based" stay open
+    + `(?=\\s*(?:$|[.;:)])|\\s*,?\\s+(?:(?:and|or)\\s+)?(?:${STATES})\\b|\\s+${UT_WHO}\\b|\\s+(?:may|will|can|shall|is|are)\\b)`, 'i'),
+  new RegExp(`(?:\\b${UT_WHO}\\s+(?:in|from|of)\\s+|^|[.;:!?(\\n]\\s*)utah(?:\\s+${UT_WHO})?\\s+(?:is|are)\\s+(?:not\\s+eligible|ineligible|excluded)\\b`, 'i'),
+];
+/** Mission themes mean FAS's work (D-044), not these unrelated or medical senses of the same word. */
+const NOT_THEME: Record<string, RegExp> = {
+  therapy: /\b(?:(?:physical|drug|occupational|respiratory|gene|radiation|speech|massage|cell)[-\s]+therap(?:y|ies)|(?:chemo|radio)therap(?:y|ies))\b/gi,
+  counseling: /\b(?:legal|financial|credit|debt|career|academic|college|admissions?|genetic|employment|nutrition(?:al)?|tobacco|smoking)(?:[-\s]+\w+)?[-\s]+counseling\b/gi,
+  trauma: /\b(?:trauma[-\s]+(?:cent(?:er|re)s?|surgery|surgeons?|surgical|units?|hospitals?|care\s+systems?|registr(?:y|ies)|systems?)|traumatic\s+brain\s+injur(?:y|ies))\b/gi,
+};
+/** Case-insensitive theme hit in text; shared with the F-504 mission-fit scorer. */
+export const hasTheme = (text: string, theme: string): boolean => {
+  const key = theme.trim().toLowerCase(), not = NOT_THEME[key];
+  return (not ? text.replace(not, '') : text).toLowerCase().includes(key);
+};
 const flag = (code: FlagCode, severity: FlagSeverity, message: string, source_ref: string): Flag => ({ code, severity, message, source_ref });
 const unclear = (code: FlagCode, what: string, field: string): Flag => flag(code, 'info', `Could not check ${what}: ${field} missing`, field);
 const humanize = (s: string) => s.replace(/_/g, ' ');
@@ -29,7 +56,7 @@ const usd = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
 /** Every text the opportunity gives us, for keyword checks. Empty string when nothing is stored. */
 export function opportunityText(o: OpportunityInput): string {
   const s = o.raw?.summary;
-  return [o.description, o.eligibility.applicant_eligibility_description, s?.summary_description, s?.applicant_eligibility_description]
+  return [o.description, o.eligibility.applicant_eligibility_description, o.eligibility.description, s?.summary_description, s?.applicant_eligibility_description]
     .filter((t): t is string => typeof t === 'string' && t.trim().length > 0).join('\n');
 }
 
@@ -37,7 +64,7 @@ export function checkApplicantType(o: OpportunityInput, org: OrgProfile): Flag |
   const types = o.eligibility.applicant_types ?? o.raw?.summary?.applicant_types;
   if (!types?.length) return unclear('applicant_type', 'applicant type', 'opportunity.eligibility.applicant_types');
   if (org.is_501c3 === 'unknown') return unclear('applicant_type', 'applicant type', 'org.is_501c3');
-  if (org.is_501c3 && types.some((t) => NONPROFIT_TYPES.has(t))) return null;
+  if (org.is_501c3 && types.some(isNonprofitType)) return null;
   return flag('applicant_type', 'blocker', `Only ${types.map(humanize).join(', ')} may apply`, 'opportunity.eligibility.applicant_types');
 }
 
@@ -45,9 +72,14 @@ export function checkGeography(o: OpportunityInput, org: OrgProfile): Flag | nul
   const text = opportunityText(o);
   if (!text) return unclear('geography', 'geography', 'opportunity.description');
   if (org.state === 'unknown') return unclear('geography', 'geography', 'org.state');
-  if (/\butah\b/i.test(text)) return null;
-  const m = RESTRICTED_TO.exec(text);
-  return m ? flag('geography', 'blocker', `Only applicants in ${m[1]} may apply`, 'opportunity.description') : null;
+  const restricted = (t: string) => { const m = RESTRICTED_TO.exec(t); return m ? flag('geography', 'blocker', `Only applicants in ${isDc(m[1]) ? 'Washington, D.C.' : m[1]} may apply`, 'opportunity.description') : null; };
+  // First the pre-F-502 rule on the pre-F-502 fields, so foundation notes can add flags but never remove a blocker the other fields give.
+  const before = opportunityText({ ...o, eligibility: { ...o.eligibility, description: null } });
+  const early = /\butah\b/i.test(before) ? null : restricted(before);
+  if (early) return early;
+  // A warning, not a blocker: free-text exclusion wording is too varied to cap the score on (QA rounds on #366); a person reads the text.
+  if (EXCLUDES_UTAH.some((re) => re.test(text))) return flag('geography', 'warning', 'May exclude Utah applicants: check the eligibility text', 'opportunity.description');
+  return /\butah\b/i.test(text) ? null : restricted(text);
 }
 
 export function checkCloseDate(o: OpportunityInput, now: Date, opts = ELIGIBILITY_DEFAULTS): Flag | null {
@@ -107,7 +139,7 @@ export function checkThemeOverlap(o: OpportunityInput, org: OrgProfile): Flag | 
   if (!cats.length && !text) return unclear('theme_overlap', 'program themes', 'opportunity.eligibility.funding_categories');
   if (org.program_themes === 'unknown') return unclear('theme_overlap', 'program themes', 'org.program_themes');
   const hay = `${cats.map(humanize).join(' ')} ${text}`.toLowerCase();
-  const hit = org.program_themes.filter((t) => hay.includes(t.toLowerCase()));
+  const hit = org.program_themes.filter((t) => hasTheme(hay, t));
   if (hit.length) return null;
   return flag('theme_overlap', 'warning', `No program theme overlap (opportunity: ${cats.map(humanize).join(', ') || 'unlisted'})`, 'opportunity.eligibility.funding_categories');
 }

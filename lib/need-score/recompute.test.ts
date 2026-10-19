@@ -1,25 +1,29 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { describe, expect, it } from 'vitest';
+import { MAX_ROWS } from '@/tests/fixtures/postgrest-fake';
 import { NeedScoreRecompute } from './recompute';
 
-type Call = { table: string; op: 'select' | 'upsert' | 'delete'; filters: unknown[][]; rows?: unknown; opts?: unknown };
+type Call = { table: string; op: 'select' | 'upsert' | 'delete'; filters: unknown[][]; rows?: unknown; opts?: unknown; range?: [number, number] };
 
-/** Chainable stand-in for the supabase-js query builder; records each call and resolves like PostgREST. */
+/** Chainable stand-in for the supabase-js query builder; records each call and resolves like PostgREST, `max_rows` cap included. */
 function fake(tables: Record<string, unknown[]>, fail?: string) {
   const calls: Call[] = [];
   const from = (table: string) => {
     const call: Call = { table, op: 'select', filters: [] };
+    let start = 0, end = Infinity;
     const q = {
       select: () => q,
       in: (...a: unknown[]) => { call.filters.push(['in', ...a]); return q; },
       eq: (...a: unknown[]) => { call.filters.push(['eq', ...a]); return q; },
       not: (...a: unknown[]) => { call.filters.push(['not', ...a]); return q; },
+      order: () => q,
+      range: (a: number, b: number) => { call.range = [a, b]; start = a; end = b; return q; },
       upsert: (rows: unknown, opts: unknown) => { Object.assign(call, { op: 'upsert', rows, opts }); return q; },
       delete: () => { call.op = 'delete'; return q; },
       then: (resolve: (v: unknown) => unknown) => {
         calls.push(call);
         const error = fail === `${table}:${call.op}` ? { message: `${table} ${call.op} failed` } : null;
-        return Promise.resolve({ data: call.op === 'select' ? tables[table] ?? [] : null, error }).then(resolve);
+        return Promise.resolve({ data: call.op === 'select' ? (tables[table] ?? []).slice(start, Math.min(end + 1, start + MAX_ROWS)) : null, error }).then(resolve);
       },
     };
     return q;
@@ -84,9 +88,31 @@ describe('NeedScoreRecompute.run', () => {
     await expect(NeedScoreRecompute.run(bad.client)).rejects.toThrow('sum to 1');
   });
 
+  it('F-210: reads every public_indicator row past the 1000-row cap, page by page', async () => {
+    const noise = Array.from({ length: 2 * MAX_ROWS + 1 }, (_, i) => ind('court_filings_total', `x${i}`, i));
+    const { client, calls } = fake({ ...tables, public_indicator: [...noise, ...tables.public_indicator] });
+    expect(await NeedScoreRecompute.run(client)).toEqual({ version: 'v1', scored: 2 });
+    expect(calls.filter((c) => c.table === 'public_indicator')).toHaveLength(3);
+  });
+
   it('surfaces database errors from each step', async () => {
     for (const step of ['need_score_config:select', 'public_indicator:select', 'need_score:upsert', 'need_score:delete']) {
       await expect(NeedScoreRecompute.run(fake(tables, step).client)).rejects.toThrow(`${step.replace(':', ' ')} failed`);
     }
+  });
+
+  it('D-042 v3: reads juvenile filings and population for the per-1,000 input, page by page past the 1000-row cap', async () => {
+    const weights = { uninsured_rate: 0.5, court_filings_juvenile_per_1000: 0.5 };
+    const old = Array.from({ length: 1200 }, (_, i) => ({ ...ind('court_filings_juvenile', '49001', 999), vintage: `FY${1800 + (i % 200)}` }));
+    const rows = [...old, ind('uninsured_rate', '49001', 2), ind('uninsured_rate', '49003', 6),
+      ind('court_filings_juvenile', '49001', 10), ind('court_filings_juvenile', '49003', 40), ind('total_population', '49001', 10000), ind('total_population', '49003', 10000)];
+    const { client, calls } = fake({ need_score_config: [cfg('v3', weights, '2026-10-18', 'u')], public_indicator: rows });
+    expect(await NeedScoreRecompute.run(client)).toEqual({ version: 'v3', scored: 2 });
+    const reads = calls.filter((c) => c.table === 'public_indicator');
+    expect(reads.map((c) => c.range)).toEqual([[0, 999], [1000, 1999]]);
+    expect(reads[0]?.filters).toEqual([['in', 'indicator_code', ['uninsured_rate', 'court_filings_juvenile', 'total_population']]]);
+    const up = calls.find((c) => c.op === 'upsert')?.rows as { geo_fips: string; score: number; components: Record<string, { value: number; inputs?: unknown[] }> }[];
+    expect(up.map((r) => [r.geo_fips, r.score])).toEqual([['49001', -1], ['49003', 1]]);
+    expect(up[1]?.components.court_filings_juvenile_per_1000).toMatchObject({ value: 4, vintage: '2024', inputs: [{ code: 'court_filings_juvenile', value: 40 }, { code: 'total_population', value: 10000 }] });
   });
 });

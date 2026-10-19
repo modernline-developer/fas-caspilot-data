@@ -1,14 +1,14 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { FormulaBlock, InputsTable, ReliabilitySection, Sec, VersionLine, WeightCards } from '@/components/methodology';
+import { FormulaBlock, InputsTable, LimitsSection, ReliabilitySection, Sec, VersionLine, WeightCards } from '@/components/methodology';
 import { flagRows } from '@/lib/need-score/reliability';
 import type { MethodologyView } from './query';
 import { headlines, summary } from './words';
 
 const input = { key: 'uninsured', label: 'Uninsured rate', known: true, source: 'Census SAHIE', vintage: '2023', asOf: 'Oct 2026', status: 'current' as const };
 const view: MethodologyView = { version: 'v2-synthetic', approvedLabel: 'Oct 2026', synthetic: true, singleInput: true, draft: null, inputs: [input, { ...input, key: 'mystery', label: 'mystery', known: false, source: '—', vintage: '—', asOf: '—', status: 'not_published' }],
-  weights: [{ key: 'uninsured', label: 'Uninsured rate', known: true, weight: '1', share: '100%', points: 100 }], sum: '1', mismatch: null, notPublished: '3 of 29 counties are Not published for this version.', footer: '', scored: 26, counties: 29, params: {}, checked: [], flagged: [] };
+  weights: [{ key: 'uninsured', label: 'Uninsured rate', known: true, weight: '1', share: '100%', points: 100 }], sum: '1', mismatch: null, notPublished: '3 of 29 counties are Not published for this version.', footer: '', scored: 26, counties: 29, params: {}, checked: [], flagged: [], limits: [] };
 const text = (markup: string) => markup.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 
 describe('DS-16b methodology components render on the server', () => {
@@ -43,5 +43,17 @@ describe('DS-16b methodology components render on the server', () => {
     expect(off).not.toContain('checked (');
     expect(text(renderToStaticMarkup(createElement(ReliabilitySection, { view: { ...on, flagged: [] } })))).toContain('No county is above the threshold in this version.');
   });
-});
 
+  it('D-042: a derived input shows its population row beside the filings row; the limits list adds the version\'s own limits', () => {
+    const per = { ...input, key: 'court_filings_juvenile_per_1000', label: 'Juvenile court filings per 1,000 residents', source: 'Utah State Courts', vintage: 'FY2026',
+      also: [{ label: 'Population', source: 'Census ACS 5-year', vintage: '2024', asOf: 'Oct 2026' }] };
+    const table = text(renderToStaticMarkup(createElement(InputsTable, { caption: 'Inputs', rows: [per] })));
+    expect(table).toMatch(/Utah State Courts · FY2026 · as of Oct 2026 .*÷ Population: .*Census ACS 5-year · 2024 · as of Oct 2026/);
+    const cards = text(renderToStaticMarkup(createElement(WeightCards, { view: { ...view, inputs: [per], weights: [{ ...view.weights[0]!, key: per.key, label: per.label }] } })));
+    expect(cards).toContain('Utah State Courts FY2026 + Census ACS 5-year 2024');
+    const limits = renderToStaticMarkup(createElement(LimitsSection, { extra: [['Court filings are juvenile court only.', 'Justice court is left out.']] }));
+    expect(limits).toContain('data-testid="limit-7"');
+    expect(text(limits)).toMatch(/Placeholder weights may be in use\..* Court filings are juvenile court only\. Justice court is left out\./);
+    expect(renderToStaticMarkup(createElement(LimitsSection))).not.toContain('limit-7');
+  });
+});

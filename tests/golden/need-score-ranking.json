@@ -1,6 +1,7 @@
 {
   "note": "Synthetic fixture, 4 counties. Poverty (SAIPE 2024): mean 25, sd sqrt(125). Uninsured (SAHIE 2023): mean 5, sd sqrt(5). The 2023 poverty row for 49001 is older and must be ignored.",
   "note_v2": "v2 inputs (all 2024): child poverty (SAIPE) 10/20/40/30 -> mean 25, sd sqrt(125); single-parent and no-vehicle (ACS) 2/4/8/6 -> mean 5, sd sqrt(5). With a = 1/sqrt(5) = 0.447214 every z is +-a or +-3a.",
+  "note_v3": "v3 (D-042): distress 16/12/18/14 (mean 15, sd sqrt5); MH HPSA 0/12/4/8 (mean 6, sd sqrt20; 49001 no HPSA = 0); filings per 1,000 = FY2026/ACS 2024 x 1000: 30/5000, 40/20000, 20/2500, 40/10000 = 6/2/8/4 (mean 5, sd sqrt5). Older rows are ignored. z = +-a or +-3a.",
   "fips": ["49001", "49003", "49005", "49007"],
   "indicators": [
     { "indicator_code": "poverty_rate", "geo_fips": "49001", "value": 10, "vintage": "2024", "source_id": "saipe", "ingest_run_id": "run-p" },
@@ -23,7 +24,31 @@
     { "indicator_code": "no_vehicle_pct", "geo_fips": "49001", "value": 2, "vintage": "2024", "source_id": "acs5", "ingest_run_id": "run-a" },
     { "indicator_code": "no_vehicle_pct", "geo_fips": "49003", "value": 4, "vintage": "2024", "source_id": "acs5", "ingest_run_id": "run-a" },
     { "indicator_code": "no_vehicle_pct", "geo_fips": "49005", "value": 8, "vintage": "2024", "source_id": "acs5", "ingest_run_id": "run-a" },
-    { "indicator_code": "no_vehicle_pct", "geo_fips": "49007", "value": 6, "vintage": "2024", "source_id": "acs5", "ingest_run_id": "run-a" }
+    { "indicator_code": "no_vehicle_pct", "geo_fips": "49007", "value": 6, "vintage": "2024", "source_id": "acs5", "ingest_run_id": "run-a" },
+    { "indicator_code": "mental_distress_rate", "geo_fips": "49001", "value": 16, "vintage": "2023", "source_id": "places", "ingest_run_id": "run-mh" },
+    { "indicator_code": "mental_distress_rate", "geo_fips": "49003", "value": 12, "vintage": "2023", "source_id": "places", "ingest_run_id": "run-mh" },
+    { "indicator_code": "mental_distress_rate", "geo_fips": "49005", "value": 18, "vintage": "2023", "source_id": "places", "ingest_run_id": "run-mh" },
+    { "indicator_code": "mental_distress_rate", "geo_fips": "49007", "value": 14, "vintage": "2023", "source_id": "places", "ingest_run_id": "run-mh" },
+    { "indicator_code": "mh_hpsa_designated", "geo_fips": "49001", "value": 0, "vintage": "2026-10-18", "source_id": "hrsa", "ingest_run_id": "run-hpsa" },
+    { "indicator_code": "mh_hpsa_score_max", "geo_fips": "49001", "value": null, "vintage": "2026-10-18", "source_id": "hrsa", "ingest_run_id": "run-hpsa" },
+    { "indicator_code": "mh_hpsa_designated", "geo_fips": "49003", "value": 1, "vintage": "2026-10-18", "source_id": "hrsa", "ingest_run_id": "run-hpsa" },
+    { "indicator_code": "mh_hpsa_score_max", "geo_fips": "49003", "value": 12, "vintage": "2026-10-18", "source_id": "hrsa", "ingest_run_id": "run-hpsa" },
+    { "indicator_code": "mh_hpsa_designated", "geo_fips": "49005", "value": 1, "vintage": "2026-10-18", "source_id": "hrsa", "ingest_run_id": "run-hpsa" },
+    { "indicator_code": "mh_hpsa_score_max", "geo_fips": "49005", "value": 4, "vintage": "2026-10-18", "source_id": "hrsa", "ingest_run_id": "run-hpsa" },
+    { "indicator_code": "mh_hpsa_designated", "geo_fips": "49007", "value": 1, "vintage": "2026-10-18", "source_id": "hrsa", "ingest_run_id": "run-hpsa" },
+    { "indicator_code": "mh_hpsa_score_max", "geo_fips": "49007", "value": 8, "vintage": "2026-10-18", "source_id": "hrsa", "ingest_run_id": "run-hpsa" },
+    { "indicator_code": "mh_hpsa_designated", "geo_fips": "49001", "value": 1, "vintage": "2026-09-18", "source_id": "hrsa", "ingest_run_id": "run-hpsa-old" },
+    { "indicator_code": "mh_hpsa_score_max", "geo_fips": "49001", "value": 25, "vintage": "2026-09-18", "source_id": "hrsa", "ingest_run_id": "run-hpsa-old" },
+    { "indicator_code": "court_filings_juvenile", "geo_fips": "49001", "value": 30, "vintage": "FY2026", "source_id": "courts", "ingest_run_id": "run-c" },
+    { "indicator_code": "total_population", "geo_fips": "49001", "value": 5000, "vintage": "2024", "source_id": "acs", "ingest_run_id": "run-a" },
+    { "indicator_code": "court_filings_juvenile", "geo_fips": "49003", "value": 40, "vintage": "FY2026", "source_id": "courts", "ingest_run_id": "run-c" },
+    { "indicator_code": "total_population", "geo_fips": "49003", "value": 20000, "vintage": "2024", "source_id": "acs", "ingest_run_id": "run-a" },
+    { "indicator_code": "court_filings_juvenile", "geo_fips": "49005", "value": 20, "vintage": "FY2026", "source_id": "courts", "ingest_run_id": "run-c" },
+    { "indicator_code": "total_population", "geo_fips": "49005", "value": 2500, "vintage": "2024", "source_id": "acs", "ingest_run_id": "run-a" },
+    { "indicator_code": "court_filings_juvenile", "geo_fips": "49007", "value": 40, "vintage": "FY2026", "source_id": "courts", "ingest_run_id": "run-c" },
+    { "indicator_code": "total_population", "geo_fips": "49007", "value": 10000, "vintage": "2024", "source_id": "acs", "ingest_run_id": "run-a" },
+    { "indicator_code": "court_filings_juvenile", "geo_fips": "49003", "value": 999, "vintage": "FY2025", "source_id": "courts", "ingest_run_id": "run-c-old" },
+    { "indicator_code": "total_population", "geo_fips": "49005", "value": 1, "vintage": "2019-2023", "source_id": "acs", "ingest_run_id": "run-a-old" }
   ],
   "versions": {
     "v1-poverty-uninsured": {
@@ -49,6 +74,19 @@
         "49003 = -0.3*a - 0.2*a + 0.3*3a - 0.1*a - 0.1*a = 0.2a = 0.089443",
         "49001 = -0.3*3a - 0.2*3a - 0.3*a - 0.1*3a - 0.1*3a = -2.4a = -1.073313",
         "v1 ranks 49003 above 49005; v2 swaps them"
+      ]
+    },
+    "v3-mental-health-draft": {
+      "weights": { "uninsured_rate": 0.25, "mental_distress_rate": 0.25, "mh_hpsa_score_max": 0.2, "court_filings_juvenile_per_1000": 0.2, "child_poverty_rate": 0.1 },
+      "ranking": ["49005", "49007", "49003", "49001"],
+      "scores": { "49005": 0.31305, "49007": 0.044721, "49003": -0.044721, "49001": -0.31305 },
+      "worked": [
+        "z (uninsured, mental distress, MH HPSA, filings per 1,000, child poverty): 49001 = (-a, a, -3a, a, -3a); 49003 = (3a, -3a, 3a, -3a, -a); 49005 = (-3a, 3a, -a, 3a, 3a); 49007 = (a, -a, a, -a, a)",
+        "49005 = -0.25*3a + 0.25*3a - 0.2*a + 0.2*3a + 0.1*3a = 0.7a = 0.31305",
+        "49007 = 0.25*a - 0.25*a + 0.2*a - 0.2*a + 0.1*a = 0.1a = 0.044721",
+        "49003 = 0.25*3a - 0.25*3a + 0.2*3a - 0.2*3a - 0.1*a = -0.1a = -0.044721",
+        "49001 = -0.25*a + 0.25*a - 0.2*3a + 0.2*a - 0.1*3a = -0.7a = -0.31305",
+        "v2 ranks 49007 first; v3 ranks 49005 first"
       ]
     }
   }

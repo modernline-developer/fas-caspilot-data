@@ -28,7 +28,8 @@ export type WeightCard = { key: string; term: Term; points: string; hidden?: str
 export function weightCards(view: Pick<MethodologyView, 'weights' | 'inputs' | 'version' | 'approvedLabel'>): WeightCard[] {
   return view.weights.map((w: WeightRow) => {
     const input = view.inputs.find((i: InputRow) => i.key === w.key);
-    const source = input && input.source !== '—' ? `${input.source} ${input.vintage}` : NOT_PUBLISHED;
+    const also = (input?.also ?? []).filter((a) => a.source !== '—').map((a) => ` + ${a.source} ${a.vintage}`).join('');
+    const source = input && input.source !== '—' ? `${input.source} ${input.vintage}${also}` : NOT_PUBLISHED;
     return { key: w.key, term: inputTerm(w.key, w.label), points: pointsText(w.points), hidden: w.points == null ? whyHidden('not_published') : undefined, source, asOf: input?.asOf ?? '—', version: `Need score version ${view.version}, approved ${view.approvedLabel}` };
   });
 }

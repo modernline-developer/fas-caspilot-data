@@ -1,0 +1,15 @@
+## 2026-10-19 06:48 (UTC) — Claude Code (cloud, Engineer) — F-601b: nightly audit dollar caps and fas-dev advisors (Refs F-601)
+Part 2 of F-601 per D-046. Stacked on `claude/f601-nightly-audit-gaps` (#377, gateBase set, D-032).
+
+Did (`scripts/nightly-audit.mjs`, `.github/workflows/nightly-audit.yml`, new `harness/advisor-allowlist.json`):
+- Check 7, new `costCaps` check (D-009 dollar caps). Each reader calls its API only when its key is set, else prints SKIPPED naming the key. RED (High) at 80% of a cap; an API error or unexpected shape is YELLOW "could not query"; a skipped reader is listed as `todo`, so `canClear` never closes a cost issue on a run that could not look.
+  - `readOpenRouterSpend` (`OPENROUTER_API_KEY`): `GET https://openrouter.ai/api/v1/key`, `data.usage_monthly` (USD, this UTC month) vs $25. Shape checked against the OpenRouter docs and one live read-only GET (field names only).
+  - `readCursorSpend` (`CURSOR_ADMIN_API_KEY`): Cursor Admin API `POST https://api.cursor.com/teams/spend`, Basic auth, paged. Sums `overallSpendCents` (cycle total incl. included usage) vs $60, and any `spendCents` (on-demand) is RED against D-009's $0 on-demand. This is the whole team's usage; a Cloud-Agent-only split needs `/teams/filtered-usage-events?hostingType=CLOUD`, not read.
+  - Supabase plan usage: always SKIPPED. The Management API spec (api.supabase.com/api/v1-json) has no usage, cost or invoice endpoint (only billing/addons prices and request counts).
+- Check 4: `checkAdvisors` (`SUPABASE_ACCESS_TOKEN`) reads `GET /v1/projects/{ref}/advisors/security` and `/performance` for fas-dev `zlizvzpatfyhdydfmxef` only; any other ref (including `SUPABASE_PROJECT_REF` env) is refused before any request. Unlisted WARN/ERROR is a finding (security ERROR RED = Critical in privacy; others YELLOW); expired or invalid allowlist entries are findings. Folded into the privacy check; SKIPPED adds a `todo`.
+- Allowlist: the two intended SECURITY DEFINER WARNs (`authenticated_security_definer_function_executable` on `intake_rollback`, `org_settings_save`; lint names confirmed from fas-dev's advisors via the Supabase MCP) and `auth_leaked_password_protection` pending Pro.
+- Workflow: the three secrets go into the audit step env; the audit's own `pnpm lint/typecheck/test` runs get an env without them (`testEnv`), so no unit test can reach those APIs.
+
+Tests: `scripts/nightly-audit.test.mjs` +11 cases, mocked fetch only (set/unset keys, 80% threshold, on-demand, paging, API error, no key in output, ref guard incl. prod ref, allowlist match/expiry/invalid, grouped MCP form, main wiring). Smoke check green (1217 tests).
+Not verified live: Cursor `/teams/spend` (no key here; docs only, and the Admin API is a Teams feature, so a personal $60 plan key may not exist) and the Management API advisor endpoint (marked experimental; MCP returned the grouped form, the reader handles both).
+Needs George: add repository secrets `OPENROUTER_API_KEY`, `CURSOR_ADMIN_API_KEY`, `SUPABASE_ACCESS_TOKEN` (GitHub, Settings → Secrets and variables → Actions).

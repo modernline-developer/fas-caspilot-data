@@ -17,7 +17,7 @@ export const SECTIONS: readonly Section[] = [
   },
   {
     label: "Grants",
-    tabs: [{ label: "Matches", href: "/staff/grants/matches" }, { label: "Foundation grants", href: "/staff/grants" }, { label: "Applications", href: "/staff/grants/applications" }],
+    tabs: [{ label: "Matches", href: "/staff/grants/matches" }, { label: "Foundation grants", href: "/staff/grants" }, { label: "Applications", href: "/staff/grants/applications" }, { label: "FAS profile", href: "/staff/grants/profile" }],
   },
 ];
 

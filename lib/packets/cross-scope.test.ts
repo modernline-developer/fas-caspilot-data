@@ -67,7 +67,7 @@ describe('M4 in county packets cannot be subtracted from the statewide packet', 
     const rows = [...eps(SL, 30, 19), ...eps(IRON, 8, 5)], calls: string[] = [];
     const client = { from: (table: string) => {
       const eq: [string, string][] = [], c: Record<string, unknown> = {};
-      for (const k of ['select', 'gte', 'lte', 'order', 'limit', 'single', 'maybeSingle', 'insert']) c[k] = () => c;
+      for (const k of ['select', 'gte', 'lte', 'order', 'limit', 'range', 'single', 'maybeSingle', 'insert']) c[k] = () => c;
       c.eq = (col: string, v: string) => { eq.push([col, v]); return c; };
       c.then = (res: (v: unknown) => void) => { calls.push(`${table}${eq.map(([k, v]) => `.${k}=${v}`).join('')}`);
         return res({ data: table === 'm4_m5_m6_episodes' ? rows.filter((r) => eq.every(([k, v]) => (r as Record<string, unknown>)[k] === v)) : [], error: null }); };
