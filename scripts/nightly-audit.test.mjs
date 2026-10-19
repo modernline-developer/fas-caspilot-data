@@ -27,7 +27,7 @@ import {
   checkData, evalGrants, evalRls, checkGrantsAndRls, checkMainCi, checkDeploys,
   classifyProbe, unmatchedAlertIssues, checkIngestAlerts, N8N_MARKER, checkSuppression, evalSuppression,
   evalAgentsCommands, findingKey, plannedIssues, canClear, syncAuditIssues, evalRuntime, RUNTIME_LIMIT_MS, evalCost, checkCost,
-  readOpenRouterSpend, readCursorSpend, CURSOR_MAX_PAGES, checkCostCaps, checkAdvisors, evalAdvisors, FAS_DEV_REF, testEnv, API_KEYS, SERVICE_CREDENTIALS,
+  readOpenRouterSpend, checkCostCaps, checkAdvisors, evalAdvisors, FAS_DEV_REF, testEnv, API_KEYS, SERVICE_CREDENTIALS,
 } from './nightly-audit.mjs';
 import { readFileSync } from 'fs';
 
@@ -859,11 +859,10 @@ describe('F-601b check 7: D-009 dollar caps (mocked fetch, no network)', () => {
   it('unset keys: no request, SKIPPED naming the env var (Supabase plan always SKIPPED: no public endpoint)', async () => {
     const f = async () => { throw new Error('must not fetch'); };
     expect((await readOpenRouterSpend({}, f)).details).toEqual(['LLM spend vs $25/mo: SKIPPED, needs OPENROUTER_API_KEY']);
-    expect((await readCursorSpend({CURSOR_ADMIN_API_KEY: ''}, f)).details).toEqual(['Cursor usage vs $60 plan: SKIPPED, needs CURSOR_ADMIN_API_KEY']);
     const c = await checkCostCaps({}, f);
     expect(c.status).toBe('SKIPPED');
-    expect(c.details[2]).toBe('Supabase plan usage vs $60/mo: SKIPPED, the Management API has no public usage or invoice endpoint');
-    expect(c.todo).toHaveLength(2);
+    expect(c.details[1]).toBe('Supabase plan usage vs $60/mo: SKIPPED, the Management API has no public usage or invoice endpoint');
+    expect(c.todo).toHaveLength(1);
     expect(canClear(c)).toBe(false);
   });
   it('OpenRouter: reads data.usage_monthly with the bearer key; RED at 80% of $25', async () => {
@@ -877,40 +876,25 @@ describe('F-601b check 7: D-009 dollar caps (mocked fetch, no network)', () => {
     expect(r.status).toBe('RED');
     expect(r.findings[0]).toMatch(/\$20\.00 of \$25\.00 .*at or over 80% of the D-009 cap$/);
   });
-  it('Cursor: stops at CURSOR_MAX_PAGES and says the total is a lower bound', async () => {
-    const f = rec(() => ({teamMemberSpend: [{spendCents: 0, overallSpendCents: 1}], totalPages: CURSOR_MAX_PAGES + 5}));
-    const r = await readCursorSpend({CURSOR_ADMIN_API_KEY: 'ck'}, f);
-    expect(f.calls).toHaveLength(CURSOR_MAX_PAGES);
-    expect(r.status).toBe('YELLOW');
-    expect(r.findings).toEqual([`Cursor spend read ${CURSOR_MAX_PAGES} of ${CURSOR_MAX_PAGES + 5} pages; the total is a lower bound`]);
-  });
-  it('Cursor: sums overallSpendCents across pages with Basic auth; RED at 80% of $60 and on any on-demand spend', async () => {
-    const pages = {1: {teamMemberSpend: [{spendCents: 0, overallSpendCents: 2000}], totalPages: 2}, 2: {teamMemberSpend: [{spendCents: 0, overallSpendCents: 2700}], totalPages: 2}};
-    const f = rec((init) => pages[JSON.parse(init.body).page]);
-    const g = await readCursorSpend({CURSOR_ADMIN_API_KEY: 'ck'}, f);
-    expect(f.calls.map(c => c.url)).toEqual(['https://api.cursor.com/teams/spend', 'https://api.cursor.com/teams/spend']);
-    expect(f.calls[0].init.method).toBe('POST');
-    expect(f.calls[0].init.headers.authorization).toBe(`Basic ${Buffer.from('ck:').toString('base64')}`);
-    expect(g.status).toBe('GREEN');
-    expect(g.details[0]).toMatch(/^Cursor usage vs \$60 plan: \$47\.00 of \$60\.00 \(78%/);
-    pages[2].teamMemberSpend[0].overallSpendCents = 2800;
-    expect((await readCursorSpend({CURSOR_ADMIN_API_KEY: 'ck'}, f)).status).toBe('RED');
-    pages[2].teamMemberSpend[0] = {spendCents: 150, overallSpendCents: 150};
-    const od = await readCursorSpend({CURSOR_ADMIN_API_KEY: 'ck'}, f);
-    expect(od.status).toBe('RED');
-    expect(od.findings).toEqual(['Cursor on-demand spend $1.50 this cycle; D-009 allows $0 on-demand']);
+  it('no Cursor reader: the Cursor plan was dropped (D-048), so no Cursor request or line, even with a Cursor key set', async () => {
+    const f = rec(() => ({data: {usage_monthly: 0}}));
+    const c = await checkCostCaps({OPENROUTER_API_KEY: 'k1', CURSOR_ADMIN_API_KEY: 'ck'}, f);
+    expect(f.calls.map(x => x.url)).toEqual(['https://openrouter.ai/api/v1/key']);
+    expect(JSON.stringify(c)).not.toMatch(/cursor/i);
+    expect(c.status).toBe('GREEN');
+    expect(canClear(c)).toBe(true);
   });
   it('API error or bad shape: YELLOW "could not query", never the key, and the check cannot close issues', async () => {
     const e = await readOpenRouterSpend({OPENROUTER_API_KEY: 'secret-k'}, json({}, 401));
     expect(e).toEqual({status: 'YELLOW', findings: ['LLM spend vs $25/mo: could not query (HTTP 401)'], details: []});
-    expect((await readCursorSpend({CURSOR_ADMIN_API_KEY: 'ck'}, json({nope: 1}))).findings).toEqual(['Cursor usage vs $60 plan: could not query (response has no teamMemberSpend)']);
-    const c = await checkCostCaps({OPENROUTER_API_KEY: 'secret-k', CURSOR_ADMIN_API_KEY: 'ck'}, async () => { throw new Error('ECONNRESET'); });
+    expect((await readOpenRouterSpend({OPENROUTER_API_KEY: 'k1'}, json({nope: 1}))).findings).toEqual(['LLM spend vs $25/mo: could not query (response has no data.usage_monthly)']);
+    const c = await checkCostCaps({OPENROUTER_API_KEY: 'secret-k'}, async () => { throw new Error('ECONNRESET'); });
     expect(c.status).toBe('YELLOW');
     expect(JSON.stringify(c)).not.toContain('secret-k');
     expect(canClear(c)).toBe(false);
   });
   it('the audit\'s own test run never receives the API keys', () => {
-    expect(testEnv({PATH: '/bin', OPENROUTER_API_KEY: 'a', CURSOR_ADMIN_API_KEY: 'b', SUPABASE_ACCESS_TOKEN: 'c'})).toEqual({PATH: '/bin'});
+    expect(testEnv({PATH: '/bin', OPENROUTER_API_KEY: 'a', SUPABASE_ACCESS_TOKEN: 'c'})).toEqual({PATH: '/bin'});
   });
 });
 

@@ -67,7 +67,6 @@ jobs:
           INGEST_ALERT_WEBHOOK_URL: https://n8n.casepilot.io/webhook/ingest-failure-alert
           # F-601b: D-009 dollar caps and fas-dev advisors. A missing secret is an empty string, and that reader prints SKIPPED naming it.
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          CURSOR_ADMIN_API_KEY: ${{ secrets.CURSOR_ADMIN_API_KEY }}
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           DATE=$(date -u +%Y-%m-%d)
