@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// F-508i: the D-003 LLM bake-off (`pnpm eval:llm [--date=YYYY-MM-DD]`). Needs LLM_EVAL=1 (the pnpm script sets it) and the provider keys in the env;
-// a missing key or quota skips that provider's runs and the report says so. Writes harness/audits/llm-bakeoff-<date>.{json,md} plus drafts beside them.
+// F-508i: the D-003 LLM bake-off, Gemini only (`pnpm eval:llm [--date=YYYY-MM-DD]`; set GEMINI_MODEL to try another Gemini model). Needs LLM_EVAL=1
+// (the pnpm script sets it) and GEMINI_API_KEY in the env; a missing key or quota skips the remaining runs and the report says so. Writes harness/audits/llm-bakeoff-<date>.{json,md} plus drafts beside them.
 // Loads lib/strategy with Node's type transform (lib/llm uses parameter properties) (resolve hook as in grant-match-eval.mjs, plus directory imports and the '@/' alias); `--conditions=react-server` makes `server-only` an empty module.
 import { register } from 'node:module';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -32,5 +32,5 @@ for (const f of outputs(report, runs)) {
   writeFileSync(path, f.content);
   console.log(`wrote ${path}`);
 }
-for (const r of runs.filter((x) => x.skipped)) console.log(`skipped ${r.provider} ${r.key}: ${r.reason}`);
-console.log(`automatic leader: ${report.automatic_leader ?? 'none (tie or no data)'}`);
+for (const r of runs.filter((x) => x.skipped)) console.log(`skipped ${r.key}: ${r.reason}`);
+console.log(`citation accuracy: ${report.gemini.citation_accuracy ?? 'no data'}`);
