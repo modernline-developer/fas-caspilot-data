@@ -61,7 +61,78 @@
           "id": "gn2OlMUtslG8jTGi",
           "name": "GitHub account"
         }
-      }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "slack-source",
+              "name": "source",
+              "value": "={{ $('Ingest failure webhook').item.json.body.source }}",
+              "type": "string"
+            },
+            {
+              "id": "slack-error",
+              "name": "error",
+              "value": "={{ String($('Ingest failure webhook').item.json.body.error ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}",
+              "type": "string"
+            },
+            {
+              "id": "slack-run",
+              "name": "run",
+              "value": "={{ $('Ingest failure webhook').item.json.body.ingestRunId ?? 'none' }}",
+              "type": "string"
+            },
+            {
+              "id": "slack-at",
+              "name": "at",
+              "value": "={{ $('Ingest failure webhook').item.json.body.at }}",
+              "type": "string"
+            },
+            {
+              "id": "slack-issue",
+              "name": "issue",
+              "value": "={{ $json.html_url || 'not opened (see n8n execution log)' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "alert-slack-format",
+      "name": "Format Slack alert",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SLACK_ALERT_WEBHOOK_URL }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: ':rotating_light: Ingest failed: ' + $json.source + '\\nError: ' + $json.error + '\\nIngest run: ' + $json.run + '\\nAt: ' + $json.at + '\\nIssue: ' + $json.issue }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "alert-slack",
+      "name": "Post Slack alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     }
   ],
   "connections": {
@@ -70,6 +141,28 @@
         [
           {
             "node": "Open GitHub issue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Open GitHub issue": {
+      "main": [
+        [
+          {
+            "node": "Format Slack alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Slack alert": {
+      "main": [
+        [
+          {
+            "node": "Post Slack alert",
             "type": "main",
             "index": 0
           }

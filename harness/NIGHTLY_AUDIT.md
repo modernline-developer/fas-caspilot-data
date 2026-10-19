@@ -37,3 +37,5 @@ Doc-drift PR: <link | none>
 - an open or last-24h `ingest-alert` issue lacks the body line `Delivered-by: n8n`.
 
 Discriminator: the n8n GitHub node and the app fallback (`IngestAlert.githubIssue`) both post as the same GitHub user with no app attribution and identical body lines, so author/app cannot tell them apart. Each path now writes an explicit last line: `Delivered-by: n8n` (workflow JSON) or `Delivered-by: app-fallback`. The live n8n workflow must be synced from `n8n/ingest-failure-alert.json`; until then n8n issues also count as unmatched.
+
+Slack (primary path, D-024 exception ended with #122): after the GitHub issue node, the workflow posts source, error, run id, time and the issue link to the Slack incoming webhook in n8n env var `SLACK_ALERT_WEBHOOK_URL` (`$env`, never a literal URL; n8n needs `N8N_BLOCK_ENV_ACCESS_IN_NODE=false`). A failed GitHub node still posts to Slack. One Slack message per failed run, same as the issue (no streak dedup on either path). The export stays `active: false`; ops activates it after QA PASS (D-014).
