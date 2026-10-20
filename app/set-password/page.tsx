@@ -53,7 +53,10 @@ export default function SetPasswordPage({ searchParams }: { searchParams: Promis
             </Alert>
           ) : null}
           {expired ? (
-            <Link href="/login" data-slot="login-help" className="text-primary underline">Go to sign in</Link>
+            <>
+              <Link href="/forgot-password" data-slot="login-forgot" className="text-primary underline">Email me a new reset link</Link>
+              <Link href="/login" data-slot="login-help" className="text-primary underline">Go to sign in</Link>
+            </>
           ) : (
             <form onSubmit={handleSubmit} data-slot="login-form" noValidate>
               <FormField label="New password" htmlFor="new-password">

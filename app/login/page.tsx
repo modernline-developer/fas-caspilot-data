@@ -1,5 +1,6 @@
 'use client';
 import { Suspense, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { CircleAlert } from 'lucide-react';
 import { Page, FormField, Skeleton } from '@/components/layout';
@@ -109,6 +110,7 @@ function LoginForm() {
             </div>
           </FormField>
           <Button type="submit" size="lg" data-slot="login-submit" disabled={loading}>{loading ? 'Signing in…' : 'Sign in'}</Button>
+          <Link href="/forgot-password" data-slot="login-forgot" className="text-sm text-primary underline">Forgot password?</Link>
           <p data-slot="login-help">New board member? Use the link in your invitation email to set a password.</p>
         </form>
       )}
