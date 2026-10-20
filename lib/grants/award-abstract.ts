@@ -42,9 +42,13 @@ export async function fetchOjp(fetcher: PoliteFetcher, fain: string | null): Pro
 }
 
 export type AbstractDeps = { env?: Record<string, string | undefined>; client?: SupabaseClient; fetcher?: PoliteFetcher; now?: Date };
+export type PrefetchResult = { status: 'done'; fetched: number; cached: number } | { status: 'skipped' | 'failed' | 'timed_out'; reason: string };
+/** #386 option (a), George 2026-10-19: a strategy draft first fetches its opportunity's award abstracts (30-day cache, so only the first draft waits). */
+const PREFETCH_MS = 20_000;
 export class AwardAbstracts {
   /** Top 5 similar usaspending awards; those with a non-failed row younger than CACHE_DAYS are skipped. Each fetched award gets its rows upserted
-   * on (award_history_id, source) under one ingest_run per source, and its period of performance written to award_history. */
+   * on (award_history_id, source) under one ingest_run per source, and its period of performance written to award_history. Each finished run bumps its
+   * source's last_success_at, like every other ingest (#386: ojp_awards never showed a success, so the nightly audit flagged it). */
   static async forOpportunity(client: SupabaseClient, opportunityId: string, deps: AbstractDeps = {}) {
     const [fetcher, now] = [deps.fetcher ?? new PoliteFetcher(), deps.now ?? new Date()];
     const ids = (await AwardHistoryQuery.forOpportunity(client, opportunityId, 5)).similar.filter((a) => a.source === 'usaspending').map((a) => a.id);
@@ -68,8 +72,22 @@ export class AwardAbstracts {
       for (const r of got) rows.push({ ...r, ingest_run_id: await run(r.source === 'ojp_award_page' ? OjpAwards.SOURCE_NAME : UsaSpending.SOURCE_NAME), fetched_at: now.toISOString() });
     }
     if (rows.length) { const up = await client.from('award_abstract').upsert(rows, { onConflict: 'award_history_id,source' }); if (up.error) throw new Error(up.error.message); }
-    for (const id of runs.values()) await client.from('ingest_run').update({ status: 'ok', finished_at: now.toISOString(), rows_loaded: rows.filter((r) => r.ingest_run_id === id).length }).eq('id', id);
+    for (const [name, id] of runs) {
+      const done = await client.from('ingest_run').update({ status: 'ok', finished_at: now.toISOString(), rows_loaded: rows.filter((r) => r.ingest_run_id === id).length }).eq('id', id);
+      const src = done.error ? done : await client.from('source_registry').update({ last_success_at: now.toISOString() }).eq('name', name);
+      if (src.error) throw new Error(src.error.message);
+    }
     return { opportunity_id: opportunityId, fetched: todo.length, cached: cached.size, rows };
+  }
+  /** Never throws and never blocks a draft for long: no service-role env → skipped; any error → failed (logged); past `timeoutMs` → timed_out (the fetch finishes in the background). */
+  static async beforeDraft(opportunityId: string, deps: AbstractDeps & { timeoutMs?: number } = {}): Promise<PrefetchResult> {
+    let client: SupabaseClient;
+    try { client = deps.client ?? SahieHttp.db(deps.env ?? process.env); } catch (e) { return { status: 'skipped', reason: msg(e) }; }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<PrefetchResult>((resolve) => { timer = setTimeout(() => resolve({ status: 'timed_out', reason: `award abstracts still loading after ${deps.timeoutMs ?? PREFETCH_MS} ms` }), deps.timeoutMs ?? PREFETCH_MS); });
+    const run = AwardAbstracts.forOpportunity(client, opportunityId, deps).then((r): PrefetchResult => ({ status: 'done', fetched: r.fetched, cached: r.cached }),
+      (e: unknown): PrefetchResult => (console.error('[grants] award abstracts before draft failed', { message: msg(e) }), { status: 'failed', reason: msg(e) }));
+    try { return await Promise.race([run, late]); } finally { clearTimeout(timer); }
   }
   static async startRun(client: SupabaseClient, sourceName: string, opportunityId: string): Promise<string> {
     const src = await client.from('source_registry').select('id').eq('name', sourceName).single();

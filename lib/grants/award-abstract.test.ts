@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { UsaSpending } from '../../packages/ingest/usaspending';
 import { PoliteFetcher } from '../ingest/polite-fetch';
@@ -36,5 +36,16 @@ describe('unit: award abstracts (F-506c)', () => {
     expect((await AwardAbstracts.handle(req('wrong', '{}'), { env, client: never })).status).toBe(401);
     expect((await AwardAbstracts.handle(req('not-a-secret', '{}'), { env, client: never })).status).toBe(400);
     expect((await AwardAbstracts.handle(req('not-a-secret', '{"opportunity_id":"x"}'), { env, client: never })).status).toBe(500);
+  });
+  it('#386 (a): beforeDraft never throws: skipped without service-role env, failed on a DB error, timed_out past its limit', async () => {
+    expect(await AwardAbstracts.beforeDraft('opp', { env: {} })).toMatchObject({ status: 'skipped', reason: 'ingest database is not configured' });
+    const broken = { from: () => { throw new Error('db down'); } } as unknown as SupabaseClient;
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(await AwardAbstracts.beforeDraft('opp', { client: broken })).toEqual({ status: 'failed', reason: 'db down' });
+    quiet.mockRestore();
+    // Any query chain on this client never settles (a hung network call).
+    const pending: object = new Proxy(() => undefined, { get: (_t, k) => (k === 'then' ? () => undefined : () => pending), apply: () => pending });
+    const hangs = pending as unknown as SupabaseClient;
+    expect(await AwardAbstracts.beforeDraft('opp', { client: hangs, timeoutMs: 5 })).toMatchObject({ status: 'timed_out' });
   });
 });

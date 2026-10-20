@@ -9,12 +9,13 @@ const [API, ANON, SVC, DB] = [need('SUPABASE_URL'), need('SUPABASE_ANON_KEY'), n
 const opts = { auth: { persistSession: false, autoRefreshToken: false } }, ALN = '16.f506c', fx = (p: string) => readFileSync(`tests/fixtures/${p}`, 'utf8');
 const signIn = async (email: string) => { const c = createClient(API, ANON, opts); const { error } = await c.auth.signInWithPassword({ email, password: 'testpass123' }); if (error) throw error; return c; };
 describe('integration: award_abstract load, 30-day cache and RLS', () => {
-  const svc = createClient(API, SVC, opts), calls: string[] = []; let opp = '', ids: string[] = [];
+  const svc = createClient(API, SVC, opts), calls: string[] = []; let opp = '', ids: string[] = [], before: { name: string; last_success_at: string | null }[] = [];
   const fetcher = () => new PoliteFetcher({ sleep: async () => {}, httpFetch: async (u) => {
     const url = String(u); calls.push(url);
     return new Response(url.endsWith('robots.txt') ? '' : url.includes('F506C_DOJ') ? fx('usaspending/award-detail-doj.json') : url.includes('F506C_HHS') ? fx('usaspending/award-detail-hhs.json') : fx('ojp_awards/award-ovc-published.html'));
   } });
   beforeAll(async () => {
+    before = (await svc.from('source_registry').select('name,last_success_at').in('name', ['ojp_awards', 'usaspending'])).data ?? [];
     opp = (await svc.from('opportunity').insert({ source: 'grants_gov', title: 'f506c family therapy', assistance_listing: ALN, eligibility: {}, raw: {} }).select('id').single()).data!.id;
     const rows = ['F506C_DOJ', 'F506C_HHS'].map((external_id, i) => ({ source: 'usaspending', external_id, recipient: `Synth ${i}`, amount: 100 + i, assistance_listing: ALN, raw: {} }));
     ids = ((await svc.from('award_history').insert(rows).select('id,external_id').order('external_id')).data ?? []).map((r) => r.id);
@@ -23,6 +24,7 @@ describe('integration: award_abstract load, 30-day cache and RLS', () => {
     const runs = ((await svc.from('award_abstract').select('ingest_run_id').in('award_history_id', ids)).data ?? []).map((r) => r.ingest_run_id);
     await svc.from('award_history').delete().in('id', ids); await svc.from('opportunity').delete().eq('id', opp);
     if (runs.length) await svc.from('ingest_run').delete().in('id', [...new Set(runs)]);
+    for (const s of before) await svc.from('source_registry').update({ last_success_at: s.last_success_at }).eq('name', s.name);
   });
   it('stores every source row with provenance, never blank; period of performance on award_history; a second request inside 30 days is cached', async () => {
     const first = await AwardAbstracts.forOpportunity(svc, opp, { fetcher: fetcher() });
@@ -32,6 +34,10 @@ describe('integration: award_abstract load, 30-day cache and RLS', () => {
     expect(by(ids[0])).toEqual([['ojp_award_page', 'published', null], ['usaspending_detail', 'published', null]]);
     expect(by(ids[1])).toEqual([['other', 'not_published', expect.stringMatching(/^No public abstract: HHS \/ SAMHSA/)], ['usaspending_detail', 'published', null]]);
     expect(data!.every((r) => r.ingest_run_id)).toBe(true);
+    const runs = (await svc.from('ingest_run').select('status,source_registry(name,last_success_at)').in('id', [...new Set(data!.map((r) => r.ingest_run_id))])).data ?? [];
+    const srcs = runs.map((r) => r.source_registry as unknown as { name: string; last_success_at: string | null });
+    expect([runs.every((r) => r.status === 'ok'), srcs.map((s) => s.name).sort()]).toEqual([true, ['ojp_awards', 'usaspending']]);
+    expect(srcs.every((s) => s.last_success_at && Date.now() - Date.parse(s.last_success_at) < 60_000)).toBe(true); // #386
     expect((await svc.from('award_history').select('period_start,period_end').eq('id', ids[0]).single()).data).toEqual({ period_start: '2021-10-01', period_end: '2025-09-30' });
     const before = calls.length, again = await AwardAbstracts.forOpportunity(svc, opp, { fetcher: fetcher() });
     expect([again.fetched, again.cached, calls.length]).toEqual([0, 2, before]);
