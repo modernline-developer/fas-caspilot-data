@@ -6,6 +6,8 @@ argument-hint: <route or DS-id> [a|b]
 
 # Design polish
 
+> **Paused (D-057, George 2026-10-20):** no new DS-xx design or polish packets until every feature is built, working and merged. New UI follows the current design (`docs/DESIGN.md`, existing components); nothing waits for a design review. Do not start this workflow; build the feature to the current design instead.
+
 One page, one sub-packet, one PR. The `designer` agent (`.claude/agents/designer.md`) runs this skill end to end; a person can run it too with `/design-polish /need-map a`.
 
 ## When to use
