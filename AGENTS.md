@@ -63,7 +63,8 @@ Tests for every acceptance criterion · smoke check green · app starts · no se
 ## Merge and release
 - George does not review or merge PRs. The Engineer Supervisor squash-merges and deletes the branch once QA posts PASS on every acceptance criterion, with evidence, at the PR's current head sha; if the head moves, QA re-checks first (D-013).
 - After QA PASS at head and a working preview, the team may deploy to production, apply production DB migrations, and create, edit and activate n8n workflows on n8n.casepilot.io without asking George. Engineer sessions still work in local/preview only (golden rule 2) (D-014).
-- Still gated on George (`human_gate: george`): real FAS data, outbound email, acceptance-criteria changes. Money or plan decisions go to George through Chief of staff (D-014).
+- Merge approval is delegated: a `george-before-merge` gate is satisfied by the Engineer Supervisor (Grok) merging after QA PASS, and QA may run its checks through Cursor agents or Copilot (D-058). George no longer approves individual PRs.
+- Still gated on George: real FAS data, outbound email going live, acceptance-criteria changes, legal and money or plan decisions (through Chief of staff, D-014).
 
 ## Ending a session cleanly
 Commit working code only. If you must stop mid-feature, leave the code compiling, write exactly what's left in your progress entry file, and say so in your return report.
