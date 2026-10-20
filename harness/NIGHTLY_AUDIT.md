@@ -13,7 +13,7 @@
 | 4 | Privacy | Suppression test suite passes against shared views; no cell < 11 in board/export views; RLS enabled on every table (Supabase advisors); secret scan of the last 24h of commits clean | **Critical** |
 | 5 | Build health | Main branch CI green; preview and production deploys healthy; no new high/critical dependency vulnerabilities | High |
 | 6 | Harness integrity | Every `passing` feature has an evidence link; `AGENTS.md` commands still run; docs don't reference missing files; `progress.md` updated for every merged PR | Medium |
-| 7 | Cost | LLM spend vs. cap (no Cursor plan since D-048) | High at 80% of a cap |
+| 7 | Cost | LLM dollar spend vs. cap (OpenRouter month-to-date vs $25, D-009). No LLM request count: the `llm_quota` store was dropped after D-003 went Gemini only. No Cursor plan since D-048 | High at 80% of a cap |
 
 **Keys (F-601b, GitHub Actions repository secrets):** each reader runs only when its secret is set and prints SKIPPED naming it otherwise. `OPENROUTER_API_KEY`: OpenRouter `GET /api/v1/key` `usage_monthly` vs $25. There is no Cursor reader: George dropped the Cursor plan (D-048). `SUPABASE_ACCESS_TOKEN`: Management API security and performance advisors for fas-dev `zlizvzpatfyhdydfmxef` only (any other ref is refused), with intended WARNs in `harness/advisor-allowlist.json` (lint, name, reason, reviewer, expires; an expired entry is a finding). Supabase plan usage stays SKIPPED: the Management API has no usage or invoice endpoint.
 
@@ -29,7 +29,7 @@ Critical: <none | list>
 High: <...>
 Medium: <...>
 Data freshness: <source: last success / vintage>
-Spend: <month-to-date vs cap>
+Spend: <LLM $ month-to-date vs cap; Supabase plan usage SKIPPED>
 Doc-drift PR: <link | none>
 ```
 
