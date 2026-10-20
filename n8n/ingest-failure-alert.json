@@ -181,8 +181,8 @@
     },
     {
       "parameters": {
-        "fromEmail": "={{ $env.ALERT_EMAIL_FROM }}",
-        "toEmail": "={{ $env.ALERT_EMAIL_TO }}",
+        "fromEmail": "george@casepilot.io",
+        "toEmail": "george@connectionscs.com",
         "subject": "=FAS Evidence: ingest {{ $json.state }} ({{ $json.source }})",
         "emailFormat": "text",
         "text": "=Ingest {{ $json.state }}: {{ $json.source }}\nError: {{ $json.error }}\nIngest run: {{ $json.run }}\nAt: {{ $json.at }}\nIssue: {{ $json.issue }}",

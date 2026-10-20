@@ -38,14 +38,14 @@ function emailOut(body: IngestAlertPayload, github: Record<string, unknown>): { 
 }
 
 describe('n8n ingest-failure-alert email path (F-201 AC2, D-047)', () => {
-  it('emails George after the GitHub issue, addresses from n8n env only, and ships inactive', () => {
+  it('emails George after the GitHub issue, with literal addresses (n8n blocks $env in nodes), and ships inactive', () => {
     expect(wf.active).toBe(false);
     expect(next('Ingest failure webhook')).toEqual(['List open alert issues']);
     expect(next('Open GitHub issue')).toEqual(['Format email alert']);
     expect(next('Close GitHub issue')).toEqual(['Format email alert']);
     expect(next('Format email alert')).toEqual(['Send alert email']);
     expect(email.type).toBe('n8n-nodes-base.emailSend');
-    expect(email.parameters).toMatchObject({ toEmail: '={{ $env.ALERT_EMAIL_TO }}', fromEmail: '={{ $env.ALERT_EMAIL_FROM }}', emailFormat: 'text' });
+    expect(email.parameters).toMatchObject({ toEmail: 'george@connectionscs.com', fromEmail: 'george@casepilot.io', emailFormat: 'text' });
     // Send Email v2.1+ appends "This email was sent automatically with n8n" unless appendAttribution is false (George, 2026-10-19).
     expect(email.parameters.options).toMatchObject({ appendAttribution: false });
     // Reuses the SMTP credential George already has on n8n (the one the weekly grant digest sends with), so import links it.
@@ -76,11 +76,12 @@ describe('n8n ingest-failure-alert email path (F-201 AC2, D-047)', () => {
     expect(opened.split('\n').slice(0, 4).map((l) => l.split(':')[0])).toEqual(text.split('\n').slice(0, 4).map((l) => l.split(':')[0]));
   });
 
-  it('no n8n export holds a Slack webhook URL or token, and the alert workflow holds no literal email address', () => {
+  it('no n8n export holds a Slack webhook URL or token, and the alert workflow holds only the two approved addresses', () => {
     for (const f of readdirSync('n8n').filter((x) => x.endsWith('.json'))) {
       expect(readFileSync(`n8n/${f}`, 'utf8'), f).not.toMatch(/hooks\.slack\.com|xox[abposr]-/);
     }
-    expect(readFileSync('n8n/ingest-failure-alert.json', 'utf8')).not.toMatch(/[\w.+-]+@[\w-]+\.[\w.]+/);
+    const addresses = readFileSync('n8n/ingest-failure-alert.json', 'utf8').match(/[\w.+-]+@[\w-]+\.[\w.]+/g) ?? [];
+    expect(new Set(addresses)).toEqual(new Set(['george@casepilot.io', 'george@connectionscs.com']));
   });
 
   it('email carries source, error, run id, time and the GitHub issue link; the subject cannot carry a line break', () => {
