@@ -2,11 +2,16 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { IngestAlert } from '../../packages/ingest/ingest-alert';
 import { SahieHttp } from '../ingest/sahie-http';
+import { AwardAbstracts } from './award-abstract';
 import { MatchQuery } from './match-query';
 
-export type RecomputeResult = { org_id: string; scored: number; config_id: string | null; reason?: string };
-export type RecomputeDeps = { env?: Record<string, string | undefined>; now?: Date; client?: SupabaseClient; recompute?: typeof MatchQuery.recompute };
+export type AbstractsRefresh = { opportunities: number; fetched: number; failed: number };
+export type RecomputeResult = { org_id: string; scored: number; config_id: string | null; reason?: string; abstracts?: AbstractsRefresh };
+export type RecomputeDeps = { env?: Record<string, string | undefined>; now?: Date; client?: SupabaseClient; recompute?: typeof MatchQuery.recompute;
+  refresh?: (opportunityId: string) => Promise<{ fetched: number } | null> };
 const SOURCE = 'grants-recompute';
+/** Best open matches whose past winners' abstracts are refreshed after each weekly run (30-day cache in AwardAbstracts; 1 request/second per host). */
+export const ABSTRACTS_TOP = 3;
 
 export class RecomputeHttp {
   /** Body is optional; `{ org_id }` narrows the run to one org. Anything else is a 400. */
@@ -33,9 +38,32 @@ export class RecomputeHttp {
     const now = deps.now ?? new Date();
     const recompute = deps.recompute ?? MatchQuery.recompute.bind(MatchQuery);
     const out: RecomputeResult[] = [];
+    // #402's beforeDraft: never throws, capped per opportunity; anything but "done" counts as failed.
+    const refresh = deps.refresh ?? ((oppId: string) => AwardAbstracts.beforeDraft(oppId, { env, client, now }).then((p) => (p.status === 'done' ? { fetched: p.fetched } : null)));
     for (const id of await RecomputeHttp.orgIds(client, orgId)) {
       const r = await recompute(client, id, now);
-      out.push({ org_id: id, scored: r.scored, config_id: r.configId, ...(r.reason ? { reason: r.reason } : {}) });
+      const abstracts = r.configId && !r.reason ? await RecomputeHttp.refreshAbstracts(client, id, r.configId, now, refresh) : undefined;
+      out.push({ org_id: id, scored: r.scored, config_id: r.configId, ...(r.reason ? { reason: r.reason } : {}), ...(abstracts ? { abstracts } : {}) });
+    }
+    return out;
+  }
+
+  /** F-506c: abstracts follow the matches. The top scored rows written by this run (score > 0) get a refresh; a failure is counted, never fatal. */
+  static async refreshAbstracts(client: SupabaseClient, orgId: string, configId: string, now: Date, refresh: NonNullable<RecomputeDeps['refresh']>): Promise<AbstractsRefresh> {
+    let top: { opportunity_id: string }[];
+    try {
+      const { data, error } = await client.from('match_result').select('opportunity_id').eq('org_id', orgId).eq('config_id', configId)
+        .gte('computed_at', now.toISOString()).gt('score', 0).order('score', { ascending: false }).limit(ABSTRACTS_TOP);
+      if (error) throw new Error(error.message);
+      top = (data ?? []) as { opportunity_id: string }[];
+    } catch {
+      console.error('[grants] award abstracts: top matches query failed');
+      return { opportunities: 0, fetched: 0, failed: 1 };
+    }
+    const out = { opportunities: 0, fetched: 0, failed: 0 };
+    for (const { opportunity_id } of top) {
+      const r = await refresh(opportunity_id);
+      if (r) { out.opportunities++; out.fetched += r.fetched; } else out.failed++;
     }
     return out;
   }
