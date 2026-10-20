@@ -73,12 +73,18 @@ export function authCookieOptions(input: CookieContext = envCookieContext()): Au
   };
 }
 
+/** #84: @supabase/ssr sets session cookies for 400 days. Cap them at 7 days; the middleware re-sets them on every request,
+ * so an active user stays signed in and an idle one signs in again. A removal (maxAge 0) is never stretched. */
+export const AUTH_COOKIE_MAX_AGE = 7 * 24 * 60 * 60;
+
 export function withAuthCookieOptions<T extends object>(
   options: T | undefined,
   input: CookieContext = envCookieContext(),
 ): Omit<T, keyof AuthCookieOptions> & AuthCookieOptions {
+  const maxAge = (options as { maxAge?: unknown } | undefined)?.maxAge;
   return {
     ...(options ?? ({} as T)),
+    ...(typeof maxAge === 'number' && maxAge > AUTH_COOKIE_MAX_AGE ? { maxAge: AUTH_COOKIE_MAX_AGE } : {}),
     ...authCookieOptions(input),
   };
 }

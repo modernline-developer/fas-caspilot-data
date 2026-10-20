@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { mapLoginError, type LoginError } from '@/lib/auth/login-errors';
+import { loginRefusal } from '@/lib/auth/login-guard';
 
 type LoginBody = {
   email?: unknown;
@@ -12,6 +13,10 @@ function jsonError(error: LoginError, status: number) {
 }
 
 export async function POST(request: Request) {
+  const refused = loginRefusal(request);
+  if (refused !== null) {
+    return jsonError(mapLoginError(null), refused);
+  }
   const supabase = await createClient();
   if (!supabase) {
     return jsonError(mapLoginError(null), 503);

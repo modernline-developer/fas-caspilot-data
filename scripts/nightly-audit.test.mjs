@@ -915,12 +915,14 @@ describe('F-601b check 4: Supabase advisors, fas-dev only (mocked fetch, no netw
   });
   it('SKIPPED without SUPABASE_ACCESS_TOKEN; with it reads both advisor sets for fas-dev with the bearer token', async () => {
     expect(await checkAdvisors({}, api([]))).toMatchObject({status: 'SKIPPED', reason: 'needs SUPABASE_ACCESS_TOKEN'});
-    const f = api([sd('intake_rollback'), sd('org_settings_save'), leaked, {...leaked, name: 'x_info', level: 'INFO'}]);
+    const f = api([sd('intake_rollback'), leaked, {...leaked, name: 'x_info', level: 'INFO'}]);
     const r = await checkAdvisors({SUPABASE_ACCESS_TOKEN: 'tok'}, f, {allow, today: TODAY});
     expect(f.calls.map(c => c.url)).toEqual([`https://api.supabase.com/v1/projects/${FAS_DEV_REF}/advisors/security`, `https://api.supabase.com/v1/projects/${FAS_DEV_REF}/advisors/performance`]);
     expect(f.calls[0].init.headers.authorization).toBe('Bearer tok');
     expect(r.status).toBe('GREEN');
-    expect(r.details).toContain('security advisors: 3 WARN/ERROR lint(s)');
+    expect(r.details).toContain('security advisors: 2 WARN/ERROR lint(s)');
+    // F-602: org_settings_save is service-role only now, so the lint showing up again is a finding, not allowlisted.
+    expect(evalAdvisors({security: [sd('org_settings_save')]}, allow, TODAY).status).toBe('YELLOW');
   });
   it('unlisted WARN is YELLOW, unlisted security ERROR is RED, grouped MCP form is read, expired or invalid entries are findings', () => {
     const w = evalAdvisors({security: [sd('other_fn')]}, allow, TODAY);

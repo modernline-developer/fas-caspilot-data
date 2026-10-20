@@ -1,5 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { assertLocalSupabase, localPgEnv } from '../../lib/db/local-pg';
 
@@ -41,6 +43,11 @@ const ORG_T = [...FAS, ...GRW, ...JOB] as const;
 const TABLES = [...PUBLIC, 'org', ...FAS, ...GLOB, ...GRW, ...JOB] as const;
 const ARCH = ['aggregate_submission','application','audit_log','authorization','award_history','case','delivery_episode','export_job','fas_service_county','geo_county','ingest_run','match_config','match_result',
   'need_score','need_score_config','opportunity','opportunity_criteria','org','outcome_measure','pipeline_status','provider','public_indicator','source_registry','strategy_draft','upload_batch'] as const;
+/** F-602 "RLS tests for every table x role": tables outside the matrix above, with the file that runs their per-role RLS tests. A new table must join one or the other. */
+const ROLE_TESTS: Record<string, string> = {
+  application_draft: 'application-draft.test.ts', application_draft_edit: 'application-draft.test.ts', award_abstract: 'award-abstract.test.ts',
+  org_knowledge: 'org-knowledge.test.ts', org_knowledge_version: 'org-knowledge.test.ts',
+};
 const SIGNED = new Set(['admin', 'staff', 'board_viewer', 'other-org', 'other-admin']);
 type Actor = (typeof ACTORS)[number];
 type Op = (typeof OPS)[number];
@@ -356,6 +363,15 @@ describe('rls', () => {
     const { data, error } = await svc.rpc('rls_guard_violations');
     expect(error).toBeNull();
     expect(data).toEqual([]);
+  });
+
+  it('F-602: every public table has table x role tests, here in the matrix or in its own file', () => {
+    const names = sql(`SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind IN ('r','p') ORDER BY 1`).trim().split('\n');
+    expect(names).toEqual([...TABLES, ...Object.keys(ROLE_TESTS)].sort());
+    for (const [table, file] of Object.entries(ROLE_TESTS)) {
+      const src = readFileSync(join(import.meta.dirname, file), 'utf8');
+      for (const needle of [table, 'anon', 'board']) expect(src, `${file} must test ${needle} access to ${table}`).toContain(needle);
+    }
   });
 
   it('guard flags a public view without security_invoker', async () => {
