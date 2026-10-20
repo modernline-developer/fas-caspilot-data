@@ -22,8 +22,9 @@ export type ProPublicaRunOpts = { env?: Record<string, string | undefined>; now?
 export type ProPublicaRunResult = { ingestRunId: string; rowsLoaded: number; sourceId: string; funders: number; notFound: string[] }; const fail = (e: { error: { message: string } | null }, fallback: string) => { if (e.error) throw new Error(e.error.message || fallback); };
 /** Rows land in `award_history` keyed on (source, external_id); each run is an ingest_run and bumps last_success_at. Service role only (no client write policy). */
 export class FoundationHistoryIngest {
-  /** `target` defaults to award_history; F-506b reuses the same run/provenance path for `recipient_profile`. */
-  static async load<R extends object = FoundationRow>(client: SupabaseClient, sourceName: string, checksum: string, rows: R[], target = { table: 'award_history', onConflict: 'source,external_id' }) {
+  /** `target` defaults to award_history; F-506b reuses the same run/provenance path for `recipient_profile`. `bumpSource: false` keeps last_success_at
+   * for the quarterly foundation ingest that owns it, so on-demand winner-profile fetches can't hide a stalled quarterly load from the nightly audit. */
+  static async load<R extends object = FoundationRow>(client: SupabaseClient, sourceName: string, checksum: string, rows: R[], target = { table: 'award_history', onConflict: 'source,external_id' }, bumpSource = true) {
     const src = await client.from('source_registry').select('id').eq('name', sourceName).single(), sourceId = src.data?.id as string;
     if (src.error || !sourceId) throw new Error(`source ${sourceName} is not registered`);
     const started = await client.from('ingest_run').insert({ source_id: sourceId, status: 'running', checksum }).select('id').single(), ingestRunId = started.data?.id as string;
@@ -31,7 +32,8 @@ export class FoundationHistoryIngest {
     try {
       if (rows.length) fail(await client.from(target.table).upsert(rows.map((r) => ({ ...r, ingest_run_id: ingestRunId })), { onConflict: target.onConflict }), 'upsert failed');
       const now = new Date().toISOString(); fail(await client.from('ingest_run').update({ status: 'ok', rows_loaded: rows.length, finished_at: now }).eq('id', ingestRunId), 'run update failed');
-      await client.from('source_registry').update({ last_success_at: now }).eq('id', sourceId); return { ingestRunId, rowsLoaded: rows.length, sourceId };
+      if (bumpSource) await client.from('source_registry').update({ last_success_at: now }).eq('id', sourceId);
+      return { ingestRunId, rowsLoaded: rows.length, sourceId };
     } catch (e) {
       await client.from('ingest_run').update({ status: 'error', error: e instanceof Error ? e.message : 'load failed', finished_at: new Date().toISOString() }).eq('id', ingestRunId);
       throw e instanceof Error ? Object.assign(e, { ingestRunId }) : e;
