@@ -2,6 +2,10 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { HIDDEN_LABELS } from "../../lib/shell/nav";
 
+// Four sign-ins, six axe scans and nine full-page screenshots on the dev server: the default 30 s ran out in CI
+// (main 5abb95b, while waiting on the menu-button focus check), so this test gets the same budget as visual/home.
+test.setTimeout(120_000);
+
 const ART = "/opt/cursor/artifacts";
 async function signIn(page: Page, email: string) {
   await page.goto("/login");
