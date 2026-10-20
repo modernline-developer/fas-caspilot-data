@@ -6,6 +6,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Merge queue for main: GitHub runs the required checks on the queued merge commit (gh-readonly-queue/main/*).
+  merge_group:
 
 permissions:
   contents: read

@@ -61,6 +61,11 @@ describe('ci.yml structure (#26)', () => {
     expect(() => assertCi(yaml.replace('  push:\n    branches: [main]\n', ''), pkg)).toThrow(/push/);
   });
 
+  it('rejects dropping or filtering the merge_group trigger the main merge queue needs', () => {
+    expect(() => assertCi(yaml.replace(/\n {2}merge_group:\n/, '\n'), pkg)).toThrow(/merge_group/);
+    expect(() => assertCi(yaml.replace('  merge_group:\n', '  merge_group:\n    types: [checks_requested]\n'), pkg)).toThrow(/merge_group types filter/);
+  });
+
   it('rejects an unpinned @v4 action', () => {
     const broken = yaml.replace('actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5', 'actions/checkout@v4');
     expect(() => assertCi(broken, pkg)).toThrow(/pinned sha/);

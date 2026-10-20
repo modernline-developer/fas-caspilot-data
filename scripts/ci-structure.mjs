@@ -279,9 +279,10 @@ export function assertCi(yamlText, pkg) {
   }
   if (doc.name !== 'CI') fail('name');
   const on = doc.on;
-  if (!on || Array.isArray(on) || !('pull_request' in on) || !('push' in on)) fail('push and pull_request triggers');
-  for (const k of Object.keys(on)) if (k !== 'pull_request' && k !== 'push') fail(`on.${k}`);
+  if (!on || Array.isArray(on) || !('pull_request' in on) || !('push' in on) || !('merge_group' in on)) fail('push, pull_request and merge_group triggers');
+  for (const k of Object.keys(on)) if (!['pull_request', 'push', 'merge_group'].includes(k)) fail(`on.${k}`);
   if (on.pull_request !== null) fail('pull_request paths or types filter');
+  if (on.merge_group !== null) fail('merge_group types filter');
   same(on.push, { branches: ['main'] }, 'push');
   same(doc.permissions, { contents: 'read' }, 'permissions');
   same(doc.concurrency, {
