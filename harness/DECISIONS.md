@@ -13,6 +13,7 @@ Format per decision: context → options → recommendation → cost/risk → **
 Options: (A) CasePilot-owned GitHub org, Vercel team and Supabase org under casepilot.io identities; (B) existing personal or ModernLine accounts.
 Recommendation: **A.** CasePilot's Google Cloud already runs under a casepilot.io account; keep the product's code, hosting and data under CasePilot too, so it's clean to transfer, audit or sell later.
 Decision: **A**, per recommendation. Decided by George in chat. · Date: 2026-10-08
+*Amendment 2026-10-19 (George, build-lead session: "go with option 1 for the PDF"): for F-403 the PDF is the print-optimized packet page saved through the browser's Print → Save as PDF; no server-side headless Chromium (option 2 would add a ~50 MB Chromium function, slower exports and more serverless time). The page runs the same `assertPacket` export assertions as the DOCX/CSV route and refuses to show or print a failing packet; a render writes the `export_job` (`packet-html`) + `audit_log` rows. Output can differ slightly between browsers; DOCX stays server-generated.*
 Note (2026-10-10): selling the data or a paid product is ruled out by D-015.
 
 ### D-002 Scheduler for data pulls and alerts
