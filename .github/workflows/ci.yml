@@ -44,9 +44,10 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      # Docs-only PRs (every changed file is under docs/ or ends in .md) skip
-      # the Supabase, database and e2e steps. The job still reports, so the
-      # required ci check stays. Pushes to main always run everything.
+      # Docs-only PRs (every changed file is Markdown, including Markdown under
+      # docs/) skip the Supabase, database and e2e steps. Other files under
+      # docs/ (HTML, images, scripts) run the full pipeline. The job still
+      # reports, so the required ci check stays. Pushes to main always run everything.
       - name: Detect docs-only change
         id: scope
         env:
@@ -58,7 +59,7 @@ jobs:
           if [ "$EVENT_NAME" = "pull_request" ]; then
             changed="$(git diff --no-renames --name-only "$BASE_SHA...$HEAD_SHA")"
             echo "$changed"
-            other="$(printf '%s\n' "$changed" | grep -v -E '^docs/|\.md$' | grep -v '^$' || true)"
+            other="$(printf '%s\n' "$changed" | grep -v -E '^docs/.*\.md$|\.md$' | grep -v '^$' || true)"
             if [ -n "$changed" ] && [ -z "$other" ]; then
               docs_only=true
             fi
