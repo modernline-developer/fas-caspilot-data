@@ -420,7 +420,8 @@ export function evalFreshness(sources, runs, now = new Date()) {
     const last = s.last_success_at ? new Date(s.last_success_at) : null;
     const fails = runs.filter(x => x.source_id === s.id && x.status === 'error');
     const ago = (h) => fails.some(x => now - new Date(x.started_at) <= h * 3600000 && now - new Date(x.started_at) > (h - 24) * 3600000);
-    const stale = !last || now - last > days * DAY_MS;
+    // #386: an "on request" source (ojp_awards) loads only when someone asks for it, so the calendar says nothing; only failed requests count.
+    const stale = s.cadence !== 'on request' && (!last || now - last > days * DAY_MS);
     if (ago(24) && ago(48)) {
       r.status = 'RED';
       r.findings.push(`${s.name}: failed 2 nights in a row`);
