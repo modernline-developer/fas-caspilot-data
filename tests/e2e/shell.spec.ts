@@ -3,6 +3,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { HIDDEN_LABELS } from "../../lib/shell/nav";
 
 const ART = "/opt/cursor/artifacts";
+// Four sign-ins and a dozen routes, each compiled on first hit by the dev server: the 30 s default ran out mid-test (main #361, #443).
+test.setTimeout(120_000);
 async function signIn(page: Page, email: string) {
   await page.goto("/login");
   await page.fill("#email", email);
@@ -90,7 +92,7 @@ test("role nav, mobile sheet, and shell screenshots", async ({ page }) => {
   await expect(sheet).toBeVisible();
   expect(await sheet.evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
   await sheet.getByRole("link", { name: "Overview" }).click();
-  await expect(page).toHaveURL(/\/admin/);
+  await expect(page).toHaveURL(/\/admin/, { timeout: 15000 }); // the link click may be /admin's first compile
   await expect(menu).toBeFocused();
   for (const width of [800, 1024]) {
     await page.setViewportSize({ width, height: 900 });
