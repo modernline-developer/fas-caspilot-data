@@ -57,6 +57,14 @@ test("role nav, mobile sheet, and shell screenshots", async ({ page }) => {
   expect((await menu.boundingBox())!.width).toBeGreaterThanOrEqual(44);
   expect(await axe(page)).toEqual([]);
   await page.screenshot({ path: `${ART}/shell-staff-375-closed.png`, fullPage: true });
+  const scrolled = await page.evaluate(() => {
+    document.documentElement.style.minHeight = "200vh";
+    window.scrollTo(0, 200);
+    const y = window.scrollY;
+    window.scrollTo(0, 0);
+    return y;
+  });
+  expect(scrolled).toBeGreaterThan(0);
   await menu.click();
   await expect(sheet).toBeVisible();
   await expect(page.locator("#nav-sheet nav a").first()).toBeFocused();
@@ -65,8 +73,9 @@ test("role nav, mobile sheet, and shell screenshots", async ({ page }) => {
   }
   const focusInSheet = await page.evaluate(() => !!document.querySelector("#nav-sheet")?.contains(document.activeElement));
   expect(focusInSheet).toBe(true);
-  const scrollLocked = await page.evaluate(() => document.body.hasAttribute("data-scroll-locked") || getComputedStyle(document.body).overflow === "hidden");
-  expect(scrollLocked).toBe(true);
+  await page.mouse.wheel(0, 800);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await page.evaluate(() => { document.documentElement.style.minHeight = ""; });
   expect(await axe(page)).toEqual([]);
   const minTarget = await page.evaluate(() => {
     const visible = [...document.querySelectorAll("a, button, summary")].filter((el) => {

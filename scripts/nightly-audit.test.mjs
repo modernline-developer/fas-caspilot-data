@@ -29,7 +29,9 @@ import {
   evalAgentsCommands, findingKey, plannedIssues, canClear, syncAuditIssues, evalRuntime, RUNTIME_LIMIT_MS,
   readOpenRouterSpend, checkCostCaps, checkAdvisors, evalAdvisors, FAS_DEV_REF, testEnv, API_KEYS, SERVICE_CREDENTIALS,
 } from './nightly-audit.mjs';
-import { readFileSync } from 'fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
 
 // Unit tests never use real credentials: blank every audit key, so a developer shell with e.g. OPENROUTER_API_KEY exported (as the
 // cloud environment now has) can't turn an unstubbed check into a live call. Same set testEnv() strips inside the audit job.
@@ -336,8 +338,20 @@ describe('main', () => {
   });
   // The spawned audit runs alongside the rest of the suite (and inside the audit's own `pnpm test`), so the vitest timeout matches the spawn budget (#334).
   it('CLI entry exits non-zero for RED fixture', () => {
-    const r = spawnSync(process.execPath, ['scripts/nightly-audit.mjs'], {env: {...process.env, NIGHTLY_AUDIT_FIXTURE: 'red'}, encoding: 'utf8', timeout: 15000});
+    const cwd = mkdtempSync(join(tmpdir(), 'nightly-audit-red-'));
+    const repoAudits = join(process.cwd(), 'harness', 'audits');
+    const before = existsSync(repoAudits) ? readdirSync(repoAudits) : [];
+    const r = spawnSync(process.execPath, [join(process.cwd(), 'scripts/nightly-audit.mjs')], {
+      cwd,
+      env: {...process.env, NIGHTLY_AUDIT_FIXTURE: 'red'},
+      encoding: 'utf8',
+      timeout: 15000,
+    });
+    const after = existsSync(repoAudits) ? readdirSync(repoAudits) : [];
     expect(r.status).not.toBe(0);
+    expect(r.stdout).toContain('Overall: RED');
+    expect(after).toEqual(before);
+    expect(readdirSync(join(cwd, 'harness', 'audits')).some((name) => name.endsWith('.md'))).toBe(true);
   }, 15000);
 });
 describe('checkDocRefs', () => {

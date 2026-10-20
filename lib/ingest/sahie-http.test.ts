@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { COUNTIES } from '../synthetic/generate';
 import type { IndicatorRow } from '../../packages/ingest/public-indicator';
@@ -189,6 +189,36 @@ describe('POST /api/ingest/sahie', () => {
     expect(text).toBe(JSON.stringify({ error: 'ingest failed' }));
     expect(text).not.toContain(leak);
     expect(text).not.toContain('CENSUS_API_KEY');
+  });
+
+  it('logs the redacted cause, stage, and source id when the run returns 500', async () => {
+    const leak = ['census', 'key', 'value'].join('-');
+    const token = ['ingest', 'token', 'value'].join('-');
+    const env = { INGEST_TOKEN: token, CENSUS_API_KEY: leak };
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const res = await SahieHttp.handle(req(token), {
+        env,
+        run: async () => {
+          throw Object.assign(new Error(`source census-sahie is not registered; key=${leak}`), { ingestRunId: 'run-9' });
+        },
+      });
+      expect(res.status).toBe(500);
+      expect(await res.json()).toEqual({ error: 'ingest failed' });
+      expect(errorSpy).toHaveBeenCalledWith('[ingest] failed', expect.objectContaining({
+        source: 'census-sahie',
+        sourceId: 'census-sahie',
+        stage: 'run',
+        ingestRunId: 'run-9',
+        message: expect.stringContaining('is not registered'),
+      }));
+      const logged = JSON.stringify(errorSpy.mock.calls);
+      expect(logged).toContain('key=[redacted]');
+      expect(logged).not.toContain(leak);
+      expect(logged).not.toContain(token);
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 
   it('returns 400 for a bad year and 401 when the secret is unset', async () => {

@@ -21,6 +21,11 @@ function toLogin(request: NextRequest, from: NextResponse, pathname: string): Ne
 export async function middleware(request: NextRequest) {
   const rawPath = request.nextUrl.pathname;
   const { response, user } = await updateSession(request);
+  // A percent-encoded /api path must not be rewritten onto a real route. Next has
+  // answered these with a generic 500; fail closed with 404. Page paths stay decoded.
+  if (rawPath.startsWith('/api/') && rawPath.includes('%')) {
+    return withCookies(request, response, new NextResponse(null, { status: 404 }));
+  }
   const canonical = canonicalizePath(rawPath);
   const userRole = (user?.app_metadata?.role as UserRole) || null;
 

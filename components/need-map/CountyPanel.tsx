@@ -99,8 +99,11 @@ function TopCounties({ rows, version, fas }: { rows: CountyRow[]; version: strin
             <li key={row.fips} data-fips={row.fips} className={TOP_ROW}>
               <span tabIndex={-1} {...scoreCell("rank", row, version)} className={`${CELL} text-right text-base font-medium`}>{row.rank.split(" ")[0]}</span>
               <Link href={`?county=${row.fips}${fas ? "&fas=1" : ""}`} scroll={false} aria-label={NeedMapQuery.rowLabel(row)} className={LINK}>
-                <Swatch style={{ background: fillFor(row.binNo ?? 1) }} /><span className="truncate">{row.name}</span>
-                {row.fas ? <Badge variant="info" {...FAS_BADGE} prefix={<MapPin aria-hidden />}>FAS county</Badge> : null}
+                <Swatch style={{ background: fillFor(row.binNo ?? 1) }} />
+                <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                  <span data-slot="county-name" className="break-normal">{row.name}</span>
+                  {row.fas ? <Badge variant="info" {...FAS_BADGE} prefix={<MapPin aria-hidden />}>FAS county</Badge> : null}
+                </span>
               </Link>
               <span tabIndex={-1} {...scoreCell("need_score", row, version)} className={`${CELL} text-right font-medium`}>{row.score}</span>
             </li>
