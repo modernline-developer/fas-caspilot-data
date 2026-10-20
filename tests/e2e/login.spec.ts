@@ -137,3 +137,21 @@ test("success honors the redirect param", async ({ page }) => {
   await Promise.all([page.waitForURL(/\/board$/, { timeout: 10000 }), submit(page, "admin@example.test", "testpass123")]);
   await expect(page).toHaveURL(/\/board$/);
 });
+
+test("an auth outage or a dropped connection says sign-in is unavailable, never 'incorrect' (#85)", async ({ page }) => {
+  await page.goto("/login");
+  const alert = page.locator("[data-slot=alert][role=alert]");
+  // The route's own 503 body, and a bare 502 from a proxy with no JSON body, read the same.
+  for (const reply of [{ status: 503, body: JSON.stringify({ error: { title: "Sign-in is temporarily unavailable.", hint: "Try again in a few minutes." } }) }, { status: 502, body: "Bad gateway" }]) {
+    await page.route("**/api/auth/login", (route) => route.fulfill({ ...reply, contentType: "application/json" }));
+    await submit(page, "staff@example.test", "testpass123");
+    await expect(alert).toContainText("Sign-in is temporarily unavailable.");
+    await expect(alert).not.toContainText("incorrect");
+    await expect(alert).toBeFocused();
+    await page.unroute("**/api/auth/login");
+  }
+  await page.route("**/api/auth/login", (route) => route.abort("connectionrefused"));
+  await submit(page, "staff@example.test", "testpass123");
+  await expect(alert).toContainText("Sign-in is temporarily unavailable.");
+  await expect(alert).toContainText("Try again in a few minutes.");
+});

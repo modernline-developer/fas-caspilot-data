@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import { ORGANIZATION_NAME, PRODUCT_NAME } from '@/lib/branding';
 import { createClient } from '@/lib/supabase/client';
 import { safeRedirect } from '@/lib/auth/role-guards';
-import { mapLoginError, UNAVAILABLE_ERROR, type LoginError } from '@/lib/auth/login-errors';
+import { LOGIN_UNAVAILABLE, mapLoginError, UNAVAILABLE_ERROR, UNAVAILABLE_HINT, type LoginError } from '@/lib/auth/login-errors';
 import { syntheticBadgeVisible } from '@/lib/shell/nav';
 
 /** The one number on the page is an example; its card says so and still carries source, period, n and as of (D-040). */
@@ -57,13 +57,14 @@ function LoginForm() {
       });
       const data = (await res.json().catch(() => null)) as { ok?: true; error?: LoginError } | null;
       if (!res.ok || !data?.ok) {
-        setError(data?.error ?? mapLoginError(null));
+        // A 5xx (route or Auth down, or not configured) is never "incorrect" (#85).
+        setError(res.status >= 500 ? LOGIN_UNAVAILABLE : (data?.error ?? mapLoginError(null)));
       } else {
         router.push(safeRedirect(rawRedirect, window.location.origin));
         router.refresh();
       }
     } catch {
-      setError(mapLoginError(null));
+      setError(LOGIN_UNAVAILABLE);
     } finally {
       setLoading(false);
     }
@@ -76,7 +77,7 @@ function LoginForm() {
       {!client ? (
         <Alert variant="destructive">
           <AlertTitle>{UNAVAILABLE_ERROR}</AlertTitle>
-          <AlertDescription>Try again in a few minutes.</AlertDescription>
+          <AlertDescription>{UNAVAILABLE_HINT}</AlertDescription>
         </Alert>
       ) : (
         <form onSubmit={handleLogin} data-slot="login-form">
