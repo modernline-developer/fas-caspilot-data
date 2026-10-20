@@ -24,7 +24,7 @@ import {
   supabaseRest,
   evalFreshness,
   evalSanity,
-  checkData, evalGrants, evalRls, checkGrantsAndRls, checkMainCi, checkDeploys,
+  checkData, evalGrants, evalRls, checkGrantsAndRls, pingGrantsGovKey, checkMainCi, checkDeploys,
   classifyProbe, unmatchedAlertIssues, checkIngestAlerts, N8N_MARKER, staleAlertActions, checkStaleAlerts, checkSuppression, evalSuppression,
   evalAgentsCommands, findingKey, plannedIssues, canClear, syncAuditIssues, evalRuntime, RUNTIME_LIMIT_MS,
   readOpenRouterSpend, checkCostCaps, checkAdvisors, evalAdvisors, FAS_DEV_REF, testEnv, API_KEYS, SERVICE_CREDENTIALS,
@@ -437,13 +437,37 @@ describe('grants, RLS and main CI checks (synthetic)', () => {
   const g = {id: 'g1', name: 'grants-gov', last_success_at: null};
   const pursuing = [{status: 'pursuing', opportunity: {title: 'Syn Grant', close_date: '2099-06-20'}}, {status: 'pursuing', opportunity: {title: 'Far', close_date: '2099-09-01'}}];
 
-  it('grants: RED when key unused 25+ days, GREEN when recent, lists 14d pursuing deadlines', () => {
+  it('grants: RED when unused 30+ days, YELLOW at 26d, GREEN when recent; lists 14d pursuing deadlines', () => {
     expect(evalGrants([g], [], [], now)).toMatchObject({status: 'RED'});
+    expect(evalGrants([g], [{source_id: 'g1', status: 'success', started_at: daysAgo(26)}], [], now)).toMatchObject({
+      status: 'YELLOW', findings: ['Grants.gov key at risk of 30-day lapse'],
+    });
+    expect(evalGrants([g], [{source_id: 'g1', status: 'success', started_at: daysAgo(31)}], [], now)).toMatchObject({status: 'RED'});
     const r = evalGrants([g], [{source_id: 'g1', status: 'success', started_at: daysAgo(3)}], pursuing, now);
     expect(r.status).toBe('GREEN');
     expect(r.details.join(' ')).toContain('Syn Grant 2099-06-20');
     expect(r.details.join(' ')).not.toContain('Far');
     expect(evalGrants([], [], [], now).status).toBe('SKIPPED');
+    // Prefer source id grants_gov over a name match.
+    const byId = {id: 'grants_gov', name: 'other', last_success_at: daysAgo(3)};
+    expect(evalGrants([byId], [{source_id: 'grants_gov', status: 'success', started_at: daysAgo(3)}], [], now).status).toBe('GREEN');
+  });
+
+  it('pingGrantsGovKey: SKIPPED without key; GREEN/YELLOW from mocked HTTP status only', async () => {
+    expect(await pingGrantsGovKey({})).toMatchObject({status: 'SKIPPED', reason: 'needs SIMPLER_GRANTS_API_KEY'});
+    let seenUrl = '';
+    const ok = await pingGrantsGovKey({SIMPLER_GRANTS_API_KEY: 'not-a-secret'}, async (url, init) => {
+      seenUrl = String(url);
+      expect(init.headers['X-API-Key']).toBe('not-a-secret');
+      expect(String(init.body)).not.toContain('not-a-secret');
+      return new Response('{}', {status: 200});
+    });
+    expect(ok).toEqual({status: 'GREEN', findings: [], details: ['Grants.gov key ping HTTP 200']});
+    expect(JSON.stringify(ok)).not.toContain('not-a-secret');
+    expect(seenUrl).toContain('opportunities/search');
+    const bad = await pingGrantsGovKey({SIMPLER_GRANTS_API_KEY: 'not-a-secret'}, async () => new Response('', {status: 401}));
+    expect(bad).toMatchObject({status: 'YELLOW', findings: ['Grants.gov key ping HTTP 401']});
+    expect(JSON.stringify(bad)).not.toContain('not-a-secret');
   });
 
   it('rls: RED per violating relation, GREEN when none', () => {
@@ -486,9 +510,12 @@ describe('F-601 QA mutation kills (synthetic)', () => {
     return overall;
   };
 
-  it('grants key last used 30 days ago (but within the query window) is RED', () => {
-    const g = {id: 'g1', name: 'grants-gov', last_success_at: daysAgo(30)};
-    expect(evalGrants([g], [{source_id: 'g1', status: 'success', started_at: daysAgo(26)}], [], now)).toMatchObject({status: 'RED'});
+  it('grants key last used 26 days ago (within the query window) is YELLOW; 31 days is RED', () => {
+    const g = {id: 'g1', name: 'grants-gov', last_success_at: daysAgo(40)};
+    expect(evalGrants([g], [{source_id: 'g1', status: 'success', started_at: daysAgo(26)}], [], now)).toMatchObject({
+      status: 'YELLOW', findings: ['Grants.gov key at risk of 30-day lapse'],
+    });
+    expect(evalGrants([g], [{source_id: 'g1', status: 'success', started_at: daysAgo(31)}], [], now)).toMatchObject({status: 'RED'});
   });
 
   it('past pursuing deadlines are excluded from the 14-day list', () => {

@@ -365,7 +365,7 @@ export function checkDeps({run = runPnpmAudit, parse = parseAudit, ignores, toda
 
 /** The audit's own lint/typecheck/test runs get none of the audit's credentials, so no unit test can reach a live service (and an
  * unstubbed check in a test stays SKIPPED and fast instead of calling GitHub, Vercel, Supabase or n8n). */
-export const API_KEYS = ['OPENROUTER_API_KEY', 'SUPABASE_ACCESS_TOKEN'];
+export const API_KEYS = ['OPENROUTER_API_KEY', 'SUPABASE_ACCESS_TOKEN', 'SIMPLER_GRANTS_API_KEY'];
 export const SERVICE_CREDENTIALS = ['SUPABASE_SERVICE_ROLE_KEY', 'GITHUB_TOKEN', 'VERCEL_TOKEN', 'INGEST_ALERT_WEBHOOK_URL', 'AUDIT_FILE_ISSUES', 'INGEST_ALERT_SECRET', 'INGEST_ALERT_GITHUB_TOKEN', 'INGEST_REALERT'];
 export const testEnv = (env = process.env) => Object.fromEntries(Object.entries(env).filter(([k]) => !API_KEYS.includes(k) && !SERVICE_CREDENTIALS.includes(k)));
 export function checkBuild(run = execSync, clock = Date.now) {
@@ -484,20 +484,28 @@ export async function checkData(rest = supabaseRest(), now = new Date()) {
   }
 }
 
-const GRANTS_KEY_DAYS = 25;
+/** Simpler.grants.gov disables unused Search2 keys after 30 days. YELLOW from day 25 (at risk); RED from day 30. */
+const GRANTS_KEY_WARN_DAYS = 25;
+const GRANTS_KEY_LAPSE_DAYS = 30;
+const GRANTS_GOV_SEARCH = 'https://api.simpler.grants.gov/v1/opportunities/search';
 
 export function evalGrants(sources, runs, pipeline, now = new Date()) {
   const r = {status: 'GREEN', findings: [], details: []};
-  const src = sources.find(s => /grants/i.test(s.name));
+  const src = sources.find(s => s.id === 'grants_gov') || sources.find(s => /grants/i.test(s.name || ''));
   if (!src) {
     r.status = 'SKIPPED';
     r.reason = 'no grants source in source_registry yet (F-3xx); key-usage and refresh not checkable';
   } else {
     const ok = runs.filter(x => x.source_id === src.id && x.status === 'success').map(x => new Date(x.started_at)).sort((a, b) => b - a)[0];
     const last = ok ?? (src.last_success_at ? new Date(src.last_success_at) : null);
-    if (!last || now - last > GRANTS_KEY_DAYS * DAY_MS) {
+    const ageMs = last ? now - last : Infinity;
+    if (!last || ageMs > GRANTS_KEY_LAPSE_DAYS * DAY_MS) {
       r.status = 'RED';
-      r.findings.push(`Grants.gov key not used in ${GRANTS_KEY_DAYS} days (last ${last ? last.toISOString() : 'never'})`);
+      r.findings.push(`Grants.gov key not used in ${GRANTS_KEY_LAPSE_DAYS} days (last ${last ? last.toISOString() : 'never'})`);
+    } else if (ageMs > GRANTS_KEY_WARN_DAYS * DAY_MS) {
+      r.status = 'YELLOW';
+      r.findings.push('Grants.gov key at risk of 30-day lapse');
+      r.details.push(`Grants.gov last refresh ${last.toISOString()}`);
     } else r.details.push(`Grants.gov last refresh ${last.toISOString()}`);
   }
   const soon = pipeline.filter(p => p.status === 'pursuing' && p.opportunity?.close_date)
@@ -506,23 +514,57 @@ export function evalGrants(sources, runs, pipeline, now = new Date()) {
   return r;
 }
 
+/** One authenticated search (page_size 1) so the key counts as used. Logs HTTP status only — never the key (D-030). */
+export async function pingGrantsGovKey(env = process.env, httpFetch = fetch) {
+  if (!env.SIMPLER_GRANTS_API_KEY) {
+    return {status: 'SKIPPED', reason: 'needs SIMPLER_GRANTS_API_KEY', findings: [], details: ['Grants.gov key ping: SKIPPED, needs SIMPLER_GRANTS_API_KEY']};
+  }
+  try {
+    const body = {pagination: {page_offset: 1, page_size: 1, sort_order: [{order_by: 'post_date', sort_direction: 'descending'}]}};
+    const res = await httpFetch(GRANTS_GOV_SEARCH, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-API-Key': env.SIMPLER_GRANTS_API_KEY, 'X-Auth': env.SIMPLER_GRANTS_API_KEY},
+      body: JSON.stringify(body),
+    });
+    // Status only in details/findings — never headers or the key value.
+    if (!res.ok) {
+      return {status: 'YELLOW', findings: [`Grants.gov key ping HTTP ${res.status}`], details: []};
+    }
+    return {status: 'GREEN', findings: [], details: [`Grants.gov key ping HTTP ${res.status}`]};
+  } catch (e) {
+    return {status: 'YELLOW', findings: [`Grants.gov key ping could not run (${e.message})`], details: []};
+  }
+}
+
 export function evalRls(violations) {
   return violations.length
     ? {status: 'RED', findings: violations.map(v => `RLS/view guard: ${v.relname}`), details: []}
     : {status: 'GREEN', findings: [], details: ['rls_guard_violations(): none']};
 }
 
-export async function checkGrantsAndRls(rest = supabaseRest(), now = new Date()) {
+function mergeGrantParts(age, ping) {
+  const findings = [...(age.findings || []), ...(ping.findings || [])];
+  const details = [...(age.details || []), ...(ping.details || [])];
+  const ran = [age, ping].filter((p) => p.status !== 'SKIPPED');
+  if (!ran.length) {
+    return {status: 'SKIPPED', reason: age.reason || ping.reason, findings, details};
+  }
+  return {status: ran.reduce((s, p) => worst(s, p.status), 'GREEN'), findings, details};
+}
+
+export async function checkGrantsAndRls(rest = supabaseRest(), now = new Date(), env = process.env, httpFetch = fetch) {
   const skip = {status: 'SKIPPED', reason: 'needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY', findings: [], details: []};
-  if (!rest) return {grants: skip, rls: skip};
-  const since = new Date(now - 30 * DAY_MS).toISOString();
+  const ping = await pingGrantsGovKey(env, httpFetch);
+  if (!rest) return {grants: mergeGrantParts(skip, ping), rls: skip};
+  // Query window covers the 30-day lapse threshold so a late success still counts.
+  const since = new Date(now - 35 * DAY_MS).toISOString();
   const safe = (f) => f().catch(e => ({status: 'YELLOW', findings: [`could not query database (${e.message})`], details: []}));
-  const grants = await safe(async () => evalGrants(
-    await rest('source_registry?select=id,name,last_success_at'),
+  const age = await safe(async () => evalGrants(
+    await rest('source_registry?select=id,name,cadence,last_success_at'),
     await rest(`ingest_run?select=source_id,status,started_at&started_at=gte.${since}`),
     await rest('pipeline_status?select=status,opportunity(title,close_date)&status=eq.pursuing'), now));
   const rls = await safe(async () => evalRls(await rest('rpc/rls_guard_violations')));
-  return {grants, rls};
+  return {grants: mergeGrantParts(age, ping), rls};
 }
 
 // F-601 check 4: the suppression suite. Builds every evidence packet per org with the app's own builders (lib/packets/audit.ts) and runs the export
