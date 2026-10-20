@@ -3,11 +3,12 @@ const ALL: UserRole[] = ['admin', 'staff', 'board_viewer'];
 const RULES: Record<string, UserRole[]> = {
   '/login': ALL, '/': ALL, '/staff': ['admin', 'staff'], '/admin': ['admin'], '/board': ALL, '/dashboard': ['admin', 'staff'], '/need-map': ALL, '/methodology': ALL, '/home': ALL,
   '/data-freshness': ['admin', 'staff'],
+  '/data-sources': ALL,
   '/api/packets': ALL,
   '/api/intake': ['admin', 'staff'],
   '/api/grants': ['admin', 'staff'],
 };
-const GUARDED_PREFIXES = ['/admin', '/staff', '/board', '/dashboard', '/need-map', '/methodology', '/home', '/data-freshness', '/api/packets', '/api/intake', '/api/grants'] as const;
+const GUARDED_PREFIXES = ['/admin', '/staff', '/board', '/dashboard', '/need-map', '/methodology', '/home', '/data-freshness', '/data-sources', '/api/packets', '/api/intake', '/api/grants'] as const;
 export type GuardedPrefix = (typeof GUARDED_PREFIXES)[number];
 const DECODE_PASSES = 8;
 const NOROLE_ALLOWED = ['/403', '/login', '/api/auth/signout'] as const;

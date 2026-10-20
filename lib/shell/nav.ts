@@ -38,7 +38,7 @@ export const HIDDEN_LABELS = [
 
 export const CRUMB: Record<string, string> = {
   "/staff": "Home", "/admin": "Admin · Overview", "/board": "Board dashboard", "/methodology": "Methodology", "/dashboard": "Team dashboard",
-  "/data-freshness": "Data freshness", "/staff/packets": "Evidence packets", "/staff/intake": "Upload data", "/staff/entry": "Enter data",
+  "/data-freshness": "Data freshness", "/data-sources": "Public data sources", "/staff/packets": "Evidence packets", "/staff/intake": "Upload data", "/staff/entry": "Enter data",
   "/staff/grants": "Foundation grants", "/staff/grants/matches": "Grant matches", "/need-map": "County need map",
   "/admin/knowledge": "Admin · FAS knowledge", "/staff/knowledge": "FAS knowledge",
 };
