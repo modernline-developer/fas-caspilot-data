@@ -4,17 +4,13 @@ on:
   schedule:
     - cron: '23 9 * * *'
   workflow_dispatch:
-  pull_request:
-    paths:
-      - '.github/workflows/nightly-audit.yml'
-      - '.github/workflows/audit-staleness.yml'
-      - 'scripts/nightly-audit.mjs'
-      - 'scripts/nightly-audit.test.mjs'
-      - 'scripts/audit-staleness.mjs'
-      - 'scripts/audit-staleness.test.mjs'
-      - 'package.json'
-      - 'harness/audit-ignores.json'
-      - 'harness/advisor-allowlist.json'
+
+# #404: do not run this workflow on pull_request. package.json in the old path
+# filter made the full audit run on almost every PR. The schedule and dispatch stay.
+# A newer run on the same ref cancels the one still going.
+concurrency:
+  group: nightly-audit-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
