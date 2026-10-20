@@ -45,7 +45,7 @@ tests/               db/, e2e/, fixtures/, golden/
 docs/                specs (read-only for engineers unless your packet says otherwise)
 harness/             plan, feature list, decisions, audits; progress/ (one file per entry, D-041)
 ```
-Not in the repo yet: `lib/metrics/` (metrics and suppression helpers, F-304/F-306), `lib/grants/` (Phase 5), `supabase/functions/`.
+Not in the repo yet: `supabase/functions/`.
 
 ## Golden rules
 1. **One feature per session**, matching your packet's `feature_id`. Small diffs.

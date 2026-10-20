@@ -645,30 +645,6 @@ export async function checkIngestAlerts(env = process.env, httpFetch = fetch, no
   return r;
 }
 
-// F-601 check 7 (D-009 caps). The audit reads the llm_quota usage log (service role, F-508a2); the dollar caps are checkCostCaps below.
-const LLM_DAILY_DEFAULT = 45; // the removed OpenRouter guard's daily cap; the app writes no llm_quota rows since D-003 went Gemini-only (2026-10-18)
-export function evalCost(rows, now = new Date(), cap = LLM_DAILY_DEFAULT) {
-  const r = {status: 'GREEN', findings: [], details: []}, day = now.toISOString().slice(0, 10), used = {};
-  for (const x of rows.filter(x => x.window_kind === 'day' && String(x.window_start).slice(0, 7) === day.slice(0, 7))) {
-    const u = used[x.provider] ??= {today: 0, month: 0};
-    u.month += x.count;
-    if (String(x.window_start).slice(0, 10) === day) u.today += x.count;
-  }
-  for (const [p, u] of Object.entries(used)) {
-    if (u.today >= cap * 0.8) { r.status = 'RED'; r.findings.push(`${p}: ${u.today}/${cap} LLM requests today, at or over 80% of the daily cap`); }
-    r.details.push(`${p}: ${u.today}/${cap} LLM requests today, ${u.month} month-to-date (llm_quota)`);
-  }
-  if (!r.details.length) r.details.push('llm_quota: no LLM requests this month');
-  return r;
-}
-export async function checkCost(rest = supabaseRest(), env = process.env, now = new Date()) {
-  if (!rest) return {status: 'SKIPPED', reason: 'needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY', findings: [], details: []};
-  const n = Number(env.OPENROUTER_DAILY_LIMIT), cap = Number.isInteger(n) && n > 0 ? n : LLM_DAILY_DEFAULT;
-  const month = `${now.toISOString().slice(0, 7)}-01T00:00:00Z`;
-  try { return evalCost(await rest(`llm_quota?select=provider,window_kind,window_start,count&window_kind=eq.day&window_start=gte.${month}`), now, cap); }
-  catch (e) { return {status: 'YELLOW', findings: [`could not query database (${e.message})`], details: []}; }
-}
-
 // F-601b check 7: D-009 dollar caps. Each reader calls its API only when its key is set; every number shown is from the API response.
 export const CAPS_USD = {llm: 25, supabase: 60};
 const usd = (n) => `$${n.toFixed(2)}`;
@@ -866,7 +842,7 @@ export function generateReport(res) {
   md += `Ignored: ${res.ignored?.length ? res.ignored.map(formatIgnored).join('; ') : 'none'}\n`;
   md += `Stale: ${res.stale?.length ? res.stale.map(formatIgnored).join('; ') : 'none'}\n`;
   const fr = res.checks?.dataFreshness;
-  md += `Data freshness: ${fr?.status === 'SKIPPED' || !fr ? 'skipped' : fr.details.join('; ')}\nSpend: ${[...(res.checks?.cost?.details ?? []), ...(res.checks?.costCaps?.details ?? []), ...(res.checks?.costCaps?.findings ?? [])].join('; ') || 'skipped'}\nDoc-drift PR: none\n`;
+  md += `Data freshness: ${fr?.status === 'SKIPPED' || !fr ? 'skipped' : fr.details.join('; ')}\nSpend: ${[...(res.checks?.costCaps?.details ?? []), ...(res.checks?.costCaps?.findings ?? [])].join('; ') || 'skipped'}\nDoc-drift PR: none\n`;
   md += `Duration: ${res.durationMs == null ? 'not recorded' : `${Math.round(res.durationMs / 1000)}s`} (target under ${RUNTIME_LIMIT_MS / 60000} min)\n\n`;
   
   Object.entries(res.checks || {}).forEach(([n, c]) => {
@@ -942,8 +918,6 @@ export async function main(opts = {}) {
   res.checks.ingestAlerts = alerts;
   if (alerts.status !== 'SKIPPED') res.overall = worst(res.overall, alerts.status);
 
-  res.checks.cost = await (opts.cost || checkCost)();
-  if (res.checks.cost.status !== 'SKIPPED') res.overall = worst(res.overall, res.checks.cost.status);
   res.checks.costCaps = await (opts.costCaps || checkCostCaps)();
   if (res.checks.costCaps.status !== 'SKIPPED') res.overall = worst(res.overall, res.checks.costCaps.status);
 

@@ -26,7 +26,7 @@ import {
   evalSanity,
   checkData, evalGrants, evalRls, checkGrantsAndRls, checkMainCi, checkDeploys,
   classifyProbe, unmatchedAlertIssues, checkIngestAlerts, N8N_MARKER, checkSuppression, evalSuppression,
-  evalAgentsCommands, findingKey, plannedIssues, canClear, syncAuditIssues, evalRuntime, RUNTIME_LIMIT_MS, evalCost, checkCost,
+  evalAgentsCommands, findingKey, plannedIssues, canClear, syncAuditIssues, evalRuntime, RUNTIME_LIMIT_MS,
   readOpenRouterSpend, checkCostCaps, checkAdvisors, evalAdvisors, FAS_DEV_REF, testEnv, API_KEYS, SERVICE_CREDENTIALS,
 } from './nightly-audit.mjs';
 import { readFileSync } from 'fs';
@@ -704,35 +704,6 @@ describe('F-601 check 6: AGENTS.md commands actually run', () => {
   });
 });
 
-describe('F-601 check 7: cost from the llm_quota usage log (synthetic rows)', () => {
-  const NOW = new Date('2026-10-19T12:00:00Z');
-  const row = (start, count, kind = 'day') => ({provider: 'openrouter', window_kind: kind, window_start: start, count});
-  it('reports today vs the daily cap and month-to-date; names the env var for every part it cannot read', () => {
-    const r = evalCost([row('2026-10-19T00:00:00+00:00', 3), row('2026-10-02T00:00:00+00:00', 10), row('2026-09-30T00:00:00+00:00', 40),
-      row('2026-10-19T11:59:00+00:00', 3, 'minute')], NOW);
-    expect(r.status).toBe('GREEN');
-    expect(r.details[0]).toBe('openrouter: 3/45 LLM requests today, 13 month-to-date (llm_quota)');
-    expect(r.details).toHaveLength(1);
-  });
-  it('RED (High) at 80% of the cap', () => {
-    expect(evalCost([row('2026-10-19T00:00:00+00:00', 35)], NOW).status).toBe('GREEN');
-    expect(evalCost([row('2026-10-19T00:00:00+00:00', 36)], NOW).findings).toEqual(['openrouter: 36/45 LLM requests today, at or over 80% of the daily cap']);
-  });
-  it('checkCost queries this month of day rows, honours OPENROUTER_DAILY_LIMIT, and skips or degrades without a database', async () => {
-    let asked;
-    const r = await checkCost(async (p) => { asked = p; return [row('2026-10-19T00:00:00+00:00', 9)]; }, {OPENROUTER_DAILY_LIMIT: '10'}, NOW);
-    expect(asked).toBe('llm_quota?select=provider,window_kind,window_start,count&window_kind=eq.day&window_start=gte.2026-10-01T00:00:00Z');
-    expect(r.findings).toEqual(['openrouter: 9/10 LLM requests today, at or over 80% of the daily cap']);
-    expect((await checkCost(null)).status).toBe('SKIPPED');
-    expect((await checkCost(async () => { throw new Error('llm_quota: HTTP 500'); })).findings).toEqual(['could not query database (llm_quota: HTTP 500)']);
-  });
-  it('the report Spend line carries the cost details, not a placeholder', () => {
-    const md = generateReport({date: '2026-10-19', overall: 'GREEN', checks: {cost: {status: 'GREEN', findings: [], details: ['openrouter: 1/45 LLM requests today']}}});
-    expect(md).toContain('Spend: openrouter: 1/45 LLM requests today');
-    expect(md).not.toContain('not yet implemented');
-  });
-});
-
 describe('F-601 runtime: recorded and asserted under 10 minutes', () => {
   it('GREEN under the limit, YELLOW at or over it', () => {
     expect(evalRuntime(95000)).toEqual({status: 'GREEN', findings: [], details: ['Ran in 95s, under the 10-minute target']});
@@ -774,7 +745,7 @@ describe('F-601 output: one GitHub issue per Medium+ finding (mocked GitHub, no 
 
   it('severity follows the report: privacy RED critical, RED high, YELLOW medium, GREEN/SKIPPED none', () => {
     const p = plannedIssues(res({privacy: {status: 'RED', findings: ['Packet a: exact-date at x']}, buildHealth: {status: 'RED', findings: ['main CI failure @ abc1234']},
-      harnessIntegrity: {status: 'YELLOW', findings: ['2 broken doc ref(s)']}, grants: {status: 'GREEN', findings: []}, cost: {status: 'SKIPPED', findings: ['n/a']}}));
+      harnessIntegrity: {status: 'YELLOW', findings: ['2 broken doc ref(s)']}, grants: {status: 'GREEN', findings: []}, costCaps: {status: 'SKIPPED', findings: ['n/a']}}));
     expect(p.map(x => [x.check, x.severity])).toEqual([['privacy', 'critical'], ['buildHealth', 'high'], ['harnessIntegrity', 'medium']]);
   });
   it('the key ignores counts and shas but not the check or the words', () => {
@@ -950,7 +921,7 @@ describe('F-601b check 4: Supabase advisors, fas-dev only (mocked fetch, no netw
     const ok = () => ({status: 'GREEN', findings: [], details: [], ignored: [], stale: []});
     let res;
     await main({secretScan: ok, build: ok, deps: ok, harness: ok, data: async () => ({freshness: ok(), sanity: ok()}), mainCi: async () => ok(), deploys: async () => ok(),
-      alerts: async () => ok(), grantsRls: async () => ({grants: ok(), rls: ok()}), suppression: async () => ok(), cost: async () => ok(), log: () => {},
+      alerts: async () => ok(), grantsRls: async () => ({grants: ok(), rls: ok()}), suppression: async () => ok(), log: () => {},
       advisors: async () => ({status: 'YELLOW', findings: ['advisor security WARN x on y: t'], details: []}),
       costCaps: async () => ({status: 'GREEN', todo: [], findings: [], details: ['LLM spend vs $25/mo: $1.00 of $25.00']}),
       emit: (r) => { res = r; return {path: 'x', md: '', exitCode: 0}; }});
