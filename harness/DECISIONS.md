@@ -218,3 +218,6 @@ Decision: **Every PR adds exactly one new file under `harness/progress/`, never 
 
 ### D-053 Engineer → QA → merge handoff protocol (process)
 Decision: **Handoff uses fixed PR comments.** (1) Claude marks the PR ready (not draft), 0 commits behind `main`, CI green, and comments `READY FOR QA @ <sha>`, plus `NEEDS DESIGN` when it changes UI. (2) The Engineer Supervisor pings QA (and Design when asked). (3) QA posts `QA VERDICT PASS @ <sha>` or `QA VERDICT FAIL @ <sha>`; on FAIL, Claude fixes on the same branch and comments READY again. (4) On PASS the Engineer Supervisor squash-merges and comments `MERGED @ <sha>, next: #N`. Approved by George Mogga at 2:39 PM MT on 2026-10-19, relayed by Chief. · Date: 2026-10-19
+
+### D-057 Design hold: UI PRs merge on QA PASS alone (process, supersedes the design-approval requirement during the hold)
+Decision: **FAS design work is on hold until the app is functionally finished, and a full redesign is planned. While the hold lasts, UI PRs merge on `QA PASS` at the head alone, with no `DESIGN APPROVED` needed.** This supersedes the design-approval requirement for the duration of the hold. George-gated PRs (#410, #409, #353, #420, F-604) stay gated. Approved by George Mogga at 7:43 AM MT on 2026-10-20, relayed by Chief. · Date: 2026-10-20
