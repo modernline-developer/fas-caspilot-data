@@ -16,10 +16,11 @@ The one rule: **a real FAS file is opened only on George's machine or inside the
 
 ## 1. Gates that must be closed first (George)
 
+**Stop.** Do not start section 5 or 5a until F-603 is done (written legal opinion and the required BAAs on file with FAS) and George has approved this load. A synthetic dry run does not close those gates.
+
 For the aggregate-only start (D-045, section 5a) the gates are: the org on a paid plan, the security review, section 3 done, and the dry run. The legal opinion and BAAs below are required before any client-level row; George decides whether to get a short legal check for totals too (recommended, cheap insurance).
 
-
-- [ ] **Legal opinion in hand** on the HIPAA basis for provider session data and whether Business Associate Agreements are needed with Supabase, Vercel and any LLM provider (`docs/PRIVACY_AND_COMPLIANCE.md`, "Legal gates before real data"). Keep the opinion and any signed BAAs in FAS's own records, not in the repo.
+- [ ] **F-603 legal opinion in hand** on the HIPAA basis for provider session data and whether Business Associate Agreements are needed with Supabase, Vercel and any LLM provider (`docs/PRIVACY_AND_COMPLIANCE.md`, "Legal gates before real data"). Keep the opinion and any signed BAAs in FAS's own records, not in the repo.
 - [ ] **Plans that offer the needed BAAs are purchased** (Supabase and Vercel both require a paid tier for a BAA). Money decisions go through Chief of staff (D-014). The Supabase org (Casepilot) is on the Free plan as of 2026-10-17.
 - [ ] **Security review (F-602) reported clean**: RLS tests per table × role, secret scan, dependency audit, Supabase advisors.
 - [ ] **Production Supabase project created** (section 3), separate from `fas-dev` (`zlizvzpatfyhdydfmxef`). The other project in the account, `dhlvtisumrvhnqbeidlt`, is not FAS and must not be used.
@@ -71,7 +72,7 @@ Evidence to keep: the migration output, a screenshot of the RLS column in the da
 2. For each entity in order (`case`, `application`, `authorization`, `delivery`, `outcome`):
    1. Open `/staff/intake`, upload the file, map the columns, and read the preview. The preview lists every rejected row with the reason; fix the file or accept the rejections.
    2. Save. Note the batch ID the page shows ("Saved N rows as batch …").
-   3. If anything looks wrong, use "Roll back this upload" on the same page (or the Roll back action in the upload list below it) before loading the next entity. Rollback removes exactly that batch's rows and writes its own audit record.
+   3. If anything looks wrong, use "Roll back this upload" on the same page (or the Roll back action in the upload list below it) before loading the next entity. That button is `POST /api/intake/rollback` with `{ "batchId": "<uuid>" }`. The route calls `intake_rollback(batch_id)` (`RollbackHttp` in `lib/intake/commit-http.ts`; the signed-in client uses `rpc('intake_rollback', { batch_id })`). Admin or staff only. It deletes that batch's rows, sets `upload_batch.status` to `rolled_back`, and writes an `audit_log` row with action `intake.rollback`. A second call is refused (SQLSTATE `55000`, HTTP 409). There is no shell command that rolls a batch back.
 3. Open `/dashboard` and `/board`. Every card shows either a number, "n<11", or "No closed cases this quarter". Counts under 11 are hidden by the database views, not by the page, so a small FAS is expected to see several hidden cells; that is correct behaviour.
 4. Download the board packet as Word from `/board` and read it once as a board member would: no names, no exact dates, no cell under 11. The export route refuses to produce a file that fails those checks (HTTP 422), so a successful download is itself evidence.
 5. Record in the F-604 issue: the batch IDs, rows saved and rejected per entity, who performed the load, and the date. No data values.
@@ -102,14 +103,29 @@ It checks:
 
 It deletes everything it created, so it can run any number of times.
 
+**Operator command: `pnpm onboarding:dry-run`** (`scripts/onboarding-dry-run.mjs`, which loads `scripts/onboarding-ts-hook.mjs` so Node can import the extensionless TypeScript intake modules). Local Supabase only. It reads `API_URL`, `ANON_KEY`, `SERVICE_ROLE_KEY` and `DB_URL` from `supabase status -o env` (the same names `pnpm test:db` maps) and refuses any host other than `127.0.0.1` or `localhost` (`assertLocalSupabase` in `lib/db/local-pg.ts`). It runs `pnpm seed:synthetic` and prints PASS or FAIL for each step:
+
+1. prerequisites — this file still names F-603, BAAs, George's approval, `intake_rollback`, and counts under 11. The dry run does not close those gates.
+2. local_only — the API and database hosts are local.
+3. synthetic_seed — org `FAS Synthetic` (`aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa`) has cases after `pnpm seed:synthetic`.
+4. counties — `geo_county` has 29 rows with `state = 'UT'`.
+5. validation — one synthetic case with county `49999` goes through `CommitHttp` (server `validateRows`). HTTP 422, nothing written.
+6. upload — one synthetic case is saved by `intake_commit`.
+7. suppression — for that org, `m1_summary_shared.n`, `m4_completion_by_income_band_shared.completed` and `closed`, and `m6_dollars_by_provider_group_shared.episodes` are null or at least 11, and at least one count is shown.
+8. rollback — `intake_rollback` on that batch via `RollbackHttp`. The row is gone, `upload_batch.status` is `rolled_back`, and a second call is HTTP 409.
+9. signoff — section 8 is present. George sign-off stays a STOP for a real load.
+
+**Stop conditions** (the script exits 1): a non-local host; `admin@example.test` missing; any step FAIL. `pnpm seed:synthetic` does not create auth users and does not read a real file. Those users come from `supabase/seed.sql` when `supabase db reset` runs. There is no other command in this repo that creates `admin@example.test`.
+
 **To run it:**
 1. `supabase start`
-2. `supabase db reset`
-3. `pnpm test:db`, or for this file alone: `pnpm exec vitest run -c vitest.db.config.mts tests/db/real-load-dry-run.test.ts`, with the `supabase status -o env` values exported as `pnpm test:db` does
+2. `supabase db reset` (migrations and `seed.sql`)
+3. `pnpm onboarding:dry-run`
+4. The five-entity rehearsal remains `pnpm test:db` (or `pnpm exec vitest run -c vitest.db.config.mts tests/db/real-load-dry-run.test.ts`).
 
 **Visual check (optional, before the real load):** sign in locally as `admin@example.test` and click through section 5 with `tests/fixtures/intake/case-good.csv` and `case-bad.csv`, so the person doing the real load has seen the screens once.
 
-**Evidence for the F-604 issue:** the CI run link where `test:db` passed on `main`, and the local `test:db` output.
+**Evidence for the F-604 issue:** the `pnpm onboarding:dry-run` PASS/FAIL log, and the CI run link where `test:db` passed on `main`.
 
 ## 7. After the load
 
@@ -122,6 +138,6 @@ It deletes everything it created, so it can run any number of times.
 
 - [ ] Section 1 gates ticked by George, with the legal opinion and BAAs held by FAS.
 - [ ] Section 3 evidence attached (migrations, RLS, health, freshness).
-- [ ] Section 6 dry-run evidence attached (CI link and local `test:db` output for `real-load-dry-run.test.ts`).
+- [ ] Section 6 dry-run evidence attached (`pnpm onboarding:dry-run` log, and the CI link for `real-load-dry-run.test.ts` inside `pnpm test:db`).
 - [ ] Section 5 performed; batch IDs and counts recorded; packet downloaded and read.
 - [ ] `harness/DECISIONS.md` updated with the production project ref and the date real data went in.
