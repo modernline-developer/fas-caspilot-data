@@ -1,3 +1,7 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { COUNTIES, generate } from '@/lib/synthetic/generate';
 import { MetricsQuery, type M2Row, type O1Row } from '@/lib/dashboard/metrics-query';
@@ -199,5 +203,24 @@ describe('F-403b: a grant packet prepared for one grant', () => {
     const now = new Date('2026-10-14T00:00:00Z'), p = await PacketQuery.load(client(grant), 'grant', { opportunity: ID }, now, { userId: 'u1', orgId: 'o1' }, 'preview');
     expect([p.preparedFor, p.scope, eqs.includes(`opportunity.id=${ID}`), (inserts[0]?.params as Rec).scope]).toEqual([preparedFor(grant), { opportunity: ID }, true, { opportunity: ID }]);
     for (const c of [client(null), client(grant, true)]) { const q = await PacketQuery.load(c, 'grant', { opportunity: ID }, now, null, 'preview'); expect([q.scope, 'preparedFor' in q]).toEqual([{}, false]); }
+  });
+});
+/** F-404 AC2 "opens cleanly": each golden packet is reopened by a real word processor (LibreOffice, headless) and re-saved as DOCX and as PDF.
+ * Skipped where `soffice`/`pdftotext` are missing (CI); run locally with `pnpm test lib/packets`. */
+const has = (bin: string) => { try { execFileSync('which', [bin], { stdio: 'ignore' }); return true; } catch { return false; } };
+describe.skipIf(!has('soffice') || !has('pdftotext'))('DOCX opens in a word processor (F-404)', () => {
+  it('LibreOffice converts each packet without error; the PDF has a page per section and every section title, figure label and the DRAFT ribbon', { timeout: 180_000 }, async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'fas-docx-'));
+    const golden: [string, Packet][] = [['grant', buildPacket(input())], ['board', buildPacket(input({ variant: 'board' }))], ['empty', buildPacket(input({ scope: {}, need: null, method: null, metrics: null }))]];
+    for (const [name, p] of golden) writeFileSync(join(dir, `${name}.docx`), await packetToDocx(p));
+    const files = golden.map(([name]) => join(dir, `${name}.docx`)), profile = `-env:UserInstallation=file://${join(dir, 'profile')}`;
+    for (const to of ['pdf', 'odt']) execFileSync('soffice', [profile, '--headless', '--convert-to', to, '--outdir', join(dir, to), ...files], { stdio: 'ignore', timeout: 150_000 });
+    expect(readdirSync(join(dir, 'odt')).sort()).toEqual(['board.odt', 'empty.odt', 'grant.odt']);
+    for (const [name, p] of golden) {
+      const pdf = join(dir, 'pdf', `${name}.pdf`), pages = Number(/Pages:\s+(\d+)/.exec(execFileSync('pdfinfo', [pdf]).toString())?.[1]);
+      const text = execFileSync('pdftotext', [pdf, '-']).toString().replace(/\s+/g, ' ');
+      expect(pages).toBeGreaterThanOrEqual(p.sections.length + 1);
+      for (const t of [p.ribbon, p.title, ...p.sections.map((x) => x.title), ...p.sections.flatMap((x) => x.figures.map((f) => f.label))]) expect(text).toContain(t.replace(/\s+/g, ' '));
+    }
   });
 });
