@@ -20,7 +20,7 @@ For the aggregate-only start (D-045, section 5a) the gates are: the org on a pai
 
 
 - [ ] **Legal opinion in hand** on the HIPAA basis for provider session data and whether Business Associate Agreements are needed with Supabase, Vercel and any LLM provider (`docs/PRIVACY_AND_COMPLIANCE.md`, "Legal gates before real data"). Keep the opinion and any signed BAAs in FAS's own records, not in the repo.
-- [ ] **Plans that offer the needed BAAs are purchased** (Supabase and Vercel both require a paid tier for a BAA). Money decisions go through Chief of staff (D-014). The Supabase org (Casepilot) is on the Free plan as of 2026-10-17.
+- [ ] **Plans that offer the needed BAAs are purchased** (Supabase and Vercel both require a paid tier for a BAA). Money decisions go through Chief of staff (D-014). The Supabase org (Casepilot) is on the Pro plan as of 2026-10-20 (D-054). Pro does not include a BAA; that needs Team + the HIPAA add-on (D-006 option C), still to be decided.
 - [ ] **Security review (F-602) reported clean**: RLS tests per table × role, secret scan, dependency audit, Supabase advisors.
 - [ ] **Production Supabase project created** (section 3), separate from `fas-dev` (`zlizvzpatfyhdydfmxef`). The other project in the account, `dhlvtisumrvhnqbeidlt`, is not FAS and must not be used.
 - [ ] **Dry run passed on synthetic data** (section 6) with the evidence attached to the F-604 issue.

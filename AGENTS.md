@@ -83,6 +83,7 @@ Commit working code only. If you must stop mid-feature, leave the code compiling
 - `fas-dev` (ref `zlizvzpatfyhdydfmxef`) is the FAS dev project. It holds synthetic data only and is used by Vercel previews.
 - `fas-prod` (ref `jhgkqedyflfranngnodr`) is the FAS production project (D-045). Agents never link, query, push to or change it.
 - The other project in the account, `dhlvtisumrvhnqbeidlt`, is NOT FAS and NOT production. Do not use it.
+- The Supabase org (Casepilot) is on the **Pro** plan as of 2026-10-20 (D-054): projects no longer pause for inactivity, and Pro-only settings such as leaked-password protection are available. The D-009 cap of $60/mo still applies; plan or spend changes go to George through Chief of staff. Pro carries no BAA (that needs Team + HIPAA add-on, D-006).
 
 ### Supabase CLI against fas-dev
 - `SUPABASE_ACCESS_TOKEN` is set in the Claude Code cloud environment, in Cursor's Secrets tab (Cursor Cloud agents) and as a GitHub Actions secret. With it, agents may use the Supabase CLI and Management API against **fas-dev only**.
