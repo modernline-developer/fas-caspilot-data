@@ -326,6 +326,11 @@
 [data-slot=password-toggle] { position: absolute; top: 50%; right: 2px; transform: translateY(-50%); min-width: 44px; min-height: 44px; padding: 0 10px; border: 0; background: transparent; color: var(--primary); font-size: 14px; font-weight: 500; }
 [data-slot=login-submit] { width: 100%; height: 48px; }
 [data-slot=login-help] { margin: 0; font-size: 13px; color: var(--muted-foreground); }
+a[data-slot=login-help] { display: inline-flex; align-items: center; align-self: flex-start; min-height: var(--tap-min); }
+[data-slot=password-checklist] { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; font-size: 14px; color: var(--muted-foreground); }
+[data-slot=password-checklist] :is(p, ul) { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+[data-slot=password-checklist] li { display: flex; align-items: center; gap: 8px; }
+[data-slot=password-checklist] li[data-met=true] { color: var(--success); }
 [data-slot=login-panel] { display: flex; flex-direction: column; gap: 16px; padding: 24px 20px; border-top: 1px solid var(--border); background: var(--sidebar); color: var(--sidebar-foreground); }
 [data-slot=login-panel] [data-slot=env-badge] { align-self: flex-start; }
 [data-slot=login-eyebrow] { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted-foreground); }
