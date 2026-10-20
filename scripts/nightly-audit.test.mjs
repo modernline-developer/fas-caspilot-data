@@ -25,7 +25,7 @@ import {
   evalFreshness,
   evalSanity,
   checkData, evalGrants, evalRls, checkGrantsAndRls, checkMainCi, checkDeploys,
-  classifyProbe, unmatchedAlertIssues, checkIngestAlerts, N8N_MARKER, checkSuppression, evalSuppression,
+  classifyProbe, unmatchedAlertIssues, checkIngestAlerts, N8N_MARKER, staleAlertActions, checkStaleAlerts, checkSuppression, evalSuppression,
   evalAgentsCommands, findingKey, plannedIssues, canClear, syncAuditIssues, evalRuntime, RUNTIME_LIMIT_MS,
   readOpenRouterSpend, checkCostCaps, checkAdvisors, evalAdvisors, FAS_DEV_REF, testEnv, API_KEYS, SERVICE_CREDENTIALS,
 } from './nightly-audit.mjs';
@@ -952,5 +952,45 @@ describe('F-601b check 4: Supabase advisors, fas-dev only (mocked fetch, no netw
     expect(res.checks.privacy.findings).toContain('advisor security WARN x on y: t');
     expect(res.checks.privacy.impl).toContain('Supabase advisors (fas-dev)');
     expect(generateReport(res)).toContain('Spend: LLM spend vs $25/mo: $1.00 of $25.00');
+  });
+});
+
+describe('F-201 stale-source re-alert (synthetic)', () => {
+  const now = new Date('2099-06-15T09:00:00Z');
+  const daysAgo = (d) => new Date(now - d * 86400000).toISOString();
+  const src = (o) => ({name: 'synthetic-src', cadence: 'weekly', status: 'active', last_success_at: daysAgo(1), ...o});
+  const issue = (o) => ({number: 4, title: 'Ingest failed: synthetic-src', state: 'open', created_at: daysAgo(20), ...o});
+
+  it('alerts a source past its cadence however old the failure, once per open issue; skips on-request and paused sources', () => {
+    expect(staleAlertActions([src({last_success_at: daysAgo(30)})], [], now)).toEqual([
+      {kind: 'failure', source: 'synthetic-src', error: `no successful run since ${daysAgo(30).slice(0, 10)} (weekly cadence)`}]);
+    expect(staleAlertActions([src({last_success_at: null, cadence: 'annual'})], [], now)[0].error).toBe('no successful run since ever (annual cadence)');
+    expect(staleAlertActions([src({last_success_at: null, cadence: 'on request'})], [], now)).toEqual([]);
+    expect(staleAlertActions([src({last_success_at: daysAgo(7)})], [], now)).toEqual([]);
+    expect(staleAlertActions([src({last_success_at: daysAgo(30)})], [issue()], now)).toEqual([]);
+    expect(staleAlertActions([src({last_success_at: daysAgo(30), status: 'paused'})], [], now)).toEqual([]);
+    expect(staleAlertActions([src({last_success_at: daysAgo(30)})], [issue({state: 'closed'}), issue({pull_request: {}})], now)).toHaveLength(1);
+  });
+
+  it('sends recovered when the source succeeded after its issue opened', () => {
+    expect(staleAlertActions([src()], [issue()], now)).toEqual([{kind: 'recovered', source: 'synthetic-src', issueNumber: 4}]);
+    expect(staleAlertActions([src({last_success_at: daysAgo(25)})], [issue()], now)).toEqual([]);
+  });
+
+  it('delivers only when INGEST_REALERT=true, goes YELLOW when an alert is undelivered, and the audit job never hands its test run these vars', async () => {
+    const env = {GITHUB_TOKEN: 'synth', GITHUB_REPOSITORY: 'o/r', INGEST_REALERT: 'true'};
+    const rest = async () => [src({name: 'a-src', last_success_at: null}), src()];
+    const f = async () => Response.json([issue()]);
+    const sent = [];
+    expect(await checkStaleAlerts(rest, env, f, now, async (p) => { sent.push(p); return true; }))
+      .toMatchObject({status: 'GREEN', details: ['a-src: failure alert sent', 'synthetic-src: recovered alert sent']});
+    expect(sent.map((p) => [p.source, p.kind, p.issueNumber])).toEqual([['a-src', 'failure', undefined], ['synthetic-src', 'recovered', 4]]);
+    expect(await checkStaleAlerts(rest, env, f, now, async () => false))
+      .toMatchObject({status: 'YELLOW', findings: ['a-src: failure alert not delivered', 'synthetic-src: recovered alert not delivered']});
+    const dry = await checkStaleAlerts(rest, {...env, INGEST_REALERT: 'false'}, f, now, async () => { throw new Error('must not send'); });
+    expect(dry.details).toEqual(['a-src: would send failure alert (INGEST_REALERT not true)', 'synthetic-src: would send recovered alert (INGEST_REALERT not true)']);
+    expect((await checkStaleAlerts(null, env, f, now)).status).toBe('SKIPPED');
+    expect((await checkStaleAlerts(rest, env, async () => new Response(null, {status: 403}), now)).findings).toEqual(['stale re-alert: could not run (issues HTTP 403)']);
+    expect(Object.keys(testEnv({INGEST_REALERT: 'true', INGEST_ALERT_SECRET: 's', INGEST_ALERT_GITHUB_TOKEN: 't', PATH: '/bin'}))).toEqual(['PATH']);
   });
 });

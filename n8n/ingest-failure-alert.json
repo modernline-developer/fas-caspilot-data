@@ -25,6 +25,62 @@
       }
     },
     {
+      "parameters": {"method": "GET", "url": "https://api.github.com/repos/aimogga/fas-caspilot-data/issues?labels=ingest-alert&state=open&per_page=100", "authentication": "predefinedCredentialType", "nodeCredentialType": "githubApi", "options": {"response": {"response": {"fullResponse": true}}}},
+      "id": "alert-open-issues", "name": "List open alert issues", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [240, 0], "credentials": {"githubApi": {"id": "gn2OlMUtslG8jTGi", "name": "GitHub account"}}, "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {"id": "alert-find-kind", "name": "kind", "value": "={{ $('Ingest failure webhook').item.json.body.kind === 'recovered' ? 'recovered' : 'failure' }}", "type": "string"},
+            {"id": "alert-find-issue", "name": "issueNumber", "value": "={{ ((Array.isArray($json.body) ? $json.body : []).find(i => !i.pull_request && i.title === 'Ingest failed: ' + $('Ingest failure webhook').item.json.body.source) || {}).number || 0 }}", "type": "number"}
+          ]
+        },
+        "options": {}
+      },
+      "id": "alert-find", "name": "Find open issue", "type": "n8n-nodes-base.set", "typeVersion": 3.4, "position": [480, 0]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {"caseSensitive": true, "leftValue": "", "typeValidation": "strict"},
+          "conditions": [
+            {"id": "alert-if-new-kind", "leftValue": "={{ $json.kind }}", "rightValue": "failure", "operator": {"type": "string", "operation": "equals"}},
+            {"id": "alert-if-new-issue", "leftValue": "={{ $json.issueNumber }}", "rightValue": 0, "operator": {"type": "number", "operation": "equals"}}
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "alert-if-new", "name": "New failure streak?", "type": "n8n-nodes-base.if", "typeVersion": 2, "position": [720, 0]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {"caseSensitive": true, "leftValue": "", "typeValidation": "strict"},
+          "conditions": [
+            {"id": "alert-if-rec-kind", "leftValue": "={{ $json.kind }}", "rightValue": "recovered", "operator": {"type": "string", "operation": "equals"}},
+            {"id": "alert-if-rec-issue", "leftValue": "={{ $json.issueNumber }}", "rightValue": 0, "operator": {"type": "number", "operation": "gt"}}
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "alert-if-recovered", "name": "Recovered with open issue?", "type": "n8n-nodes-base.if", "typeVersion": 2, "position": [960, 200]
+    },
+    {
+      "parameters": {
+        "authentication": "accessToken",
+        "resource": "issue",
+        "operation": "edit",
+        "owner": {"__rl": true, "mode": "name", "value": "aimogga"},
+        "repository": {"__rl": true, "mode": "name", "value": "fas-caspilot-data"},
+        "issueNumber": "={{ $json.issueNumber }}",
+        "editFields": {"state": "closed"}
+      },
+      "id": "alert-github-close", "name": "Close GitHub issue", "type": "n8n-nodes-base.github", "typeVersion": 1.1, "position": [1200, 200], "credentials": {"githubApi": {"id": "gn2OlMUtslG8jTGi", "name": "GitHub account"}}
+    },
+    {
       "parameters": {
         "authentication": "accessToken",
         "resource": "issue",
@@ -39,8 +95,8 @@
           "mode": "name",
           "value": "fas-caspilot-data"
         },
-        "title": "=Ingest failed: {{$json.body.source}}",
-        "body": "=Source: {{$json.body.source}}\nAt: {{$json.body.at}}\nIngest run: {{$json.body.ingestRunId}}\nError: {{$json.body.error}}\nDelivered-by: n8n",
+        "title": "=Ingest failed: {{$('Ingest failure webhook').item.json.body.source}}",
+        "body": "=Source: {{$('Ingest failure webhook').item.json.body.source}}\nAt: {{$('Ingest failure webhook').item.json.body.at}}\nIngest run: {{$('Ingest failure webhook').item.json.body.ingestRunId}}\nError: {{$('Ingest failure webhook').item.json.body.error}}\nDelivered-by: n8n",
         "labels": [
           {
             "label": "ingest-alert"
@@ -53,7 +109,7 @@
       "type": "n8n-nodes-base.github",
       "typeVersion": 1.1,
       "position": [
-        240,
+        960,
         0
       ],
       "credentials": {
@@ -77,7 +133,7 @@
             {
               "id": "email-error",
               "name": "error",
-              "value": "={{ String($('Ingest failure webhook').item.json.body.error ?? '') }}",
+              "value": "={{ $('Ingest failure webhook').item.json.body.kind === 'recovered' ? 'none (succeeded again; issue closed)' : String($('Ingest failure webhook').item.json.body.error ?? '') }}",
               "type": "string"
             },
             {
@@ -97,6 +153,18 @@
               "name": "issue",
               "value": "={{ $json.html_url || 'not opened (see n8n execution log)' }}",
               "type": "string"
+            },
+            {
+              "id": "email-state",
+              "name": "state",
+              "value": "={{ $('Ingest failure webhook').item.json.body.kind === 'recovered' ? 'recovered' : 'failed' }}",
+              "type": "string"
+            },
+            {
+              "id": "email-number",
+              "name": "number",
+              "value": "={{ $json.number }}",
+              "type": "number"
             }
           ]
         },
@@ -107,7 +175,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        480,
+        1440,
         0
       ]
     },
@@ -115,9 +183,9 @@
       "parameters": {
         "fromEmail": "={{ $env.ALERT_EMAIL_FROM }}",
         "toEmail": "={{ $env.ALERT_EMAIL_TO }}",
-        "subject": "=FAS Evidence: ingest failed ({{ $json.source }})",
+        "subject": "=FAS Evidence: ingest {{ $json.state }} ({{ $json.source }})",
         "emailFormat": "text",
-        "text": "=Ingest failed: {{ $json.source }}\nError: {{ $json.error }}\nIngest run: {{ $json.run }}\nAt: {{ $json.at }}\nIssue: {{ $json.issue }}",
+        "text": "=Ingest {{ $json.state }}: {{ $json.source }}\nError: {{ $json.error }}\nIngest run: {{ $json.run }}\nAt: {{ $json.at }}\nIssue: {{ $json.issue }}",
         "options": {
           "appendAttribution": false
         }
@@ -127,7 +195,7 @@
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2.1,
       "position": [
-        720,
+        1680,
         0
       ],
       "credentials": {
@@ -156,7 +224,7 @@
           "mode": "name",
           "value": "fas-caspilot-data"
         },
-        "issueNumber": "={{ $('Open GitHub issue').item.json.number }}",
+        "issueNumber": "={{ $('Format email alert').item.json.number }}",
         "editFields": {
           "body": "={{ (b => `Source: ${b.source}\nAt: ${b.at}\nIngest run: ${b.ingestRunId}\nError: ${b.error}\nDelivered-by: email-failed`)($('Ingest failure webhook').item.json.body) }}",
           "labels": [
@@ -174,7 +242,7 @@
       "type": "n8n-nodes-base.github",
       "typeVersion": 1.1,
       "position": [
-        960,
+        1920,
         160
       ],
       "credentials": {
@@ -186,51 +254,15 @@
     }
   ],
   "connections": {
-    "Ingest failure webhook": {
-      "main": [
-        [
-          {
-            "node": "Open GitHub issue",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Open GitHub issue": {
-      "main": [
-        [
-          {
-            "node": "Format email alert",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Format email alert": {
-      "main": [
-        [
-          {
-            "node": "Send alert email",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Send alert email": {
-      "main": [
-        [],
-        [
-          {
-            "node": "Mark email failure on issue",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    }
+    "Ingest failure webhook": {"main": [[{"node": "List open alert issues", "type": "main", "index": 0}]]},
+    "List open alert issues": {"main": [[{"node": "Find open issue", "type": "main", "index": 0}]]},
+    "Find open issue": {"main": [[{"node": "New failure streak?", "type": "main", "index": 0}]]},
+    "New failure streak?": {"main": [[{"node": "Open GitHub issue", "type": "main", "index": 0}], [{"node": "Recovered with open issue?", "type": "main", "index": 0}]]},
+    "Recovered with open issue?": {"main": [[{"node": "Close GitHub issue", "type": "main", "index": 0}], []]},
+    "Open GitHub issue": {"main": [[{"node": "Format email alert", "type": "main", "index": 0}]]},
+    "Close GitHub issue": {"main": [[{"node": "Format email alert", "type": "main", "index": 0}]]},
+    "Format email alert": {"main": [[{"node": "Send alert email", "type": "main", "index": 0}]]},
+    "Send alert email": {"main": [[], [{"node": "Mark email failure on issue", "type": "main", "index": 0}]]}
   },
   "settings": {
     "executionOrder": "v1",

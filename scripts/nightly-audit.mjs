@@ -366,7 +366,7 @@ export function checkDeps({run = runPnpmAudit, parse = parseAudit, ignores, toda
 /** The audit's own lint/typecheck/test runs get none of the audit's credentials, so no unit test can reach a live service (and an
  * unstubbed check in a test stays SKIPPED and fast instead of calling GitHub, Vercel, Supabase or n8n). */
 export const API_KEYS = ['OPENROUTER_API_KEY', 'SUPABASE_ACCESS_TOKEN'];
-export const SERVICE_CREDENTIALS = ['SUPABASE_SERVICE_ROLE_KEY', 'GITHUB_TOKEN', 'VERCEL_TOKEN', 'INGEST_ALERT_WEBHOOK_URL', 'AUDIT_FILE_ISSUES'];
+export const SERVICE_CREDENTIALS = ['SUPABASE_SERVICE_ROLE_KEY', 'GITHUB_TOKEN', 'VERCEL_TOKEN', 'INGEST_ALERT_WEBHOOK_URL', 'AUDIT_FILE_ISSUES', 'INGEST_ALERT_SECRET', 'INGEST_ALERT_GITHUB_TOKEN', 'INGEST_REALERT'];
 export const testEnv = (env = process.env) => Object.fromEntries(Object.entries(env).filter(([k]) => !API_KEYS.includes(k) && !SERVICE_CREDENTIALS.includes(k)));
 export function checkBuild(run = execSync, clock = Date.now) {
   const r = {status: 'GREEN', findings: [], details: [], ran: {}};
@@ -808,6 +808,47 @@ export async function syncAuditIssues(res, md, env = process.env, httpFetch = fe
   return out;
 }
 
+// F-201 re-alert: a scheduled source whose last success is older than its cadence alerts once per streak, however old its
+// failure (the freshness check only reads 2 days of runs). An open `Ingest failed: <name>` issue is the streak, the same rule
+// the n8n workflow applies; a success after the issue opened sends `recovered`. "On request" sources have no cadence and are skipped.
+export function staleAlertActions(sources, issues, now = new Date()) {
+  const open = new Map(issues.filter(i => !i.pull_request && i.state === 'open').map(i => [String(i.title).replace(/^Ingest failed: /, ''), i]));
+  const out = [];
+  for (const s of sources.filter(x => x.status === 'active' && CADENCE_DAYS[x.cadence])) {
+    const last = s.last_success_at ? new Date(s.last_success_at) : null, issue = open.get(s.name);
+    if (issue && last && last > new Date(issue.created_at)) out.push({kind: 'recovered', source: s.name, issueNumber: issue.number});
+    else if (!issue && (!last || now - last > CADENCE_DAYS[s.cadence] * DAY_MS)) {
+      out.push({kind: 'failure', source: s.name, error: `no successful run since ${last ? last.toISOString().slice(0, 10) : 'ever'} (${s.cadence} cadence)`});
+    }
+  }
+  return out;
+}
+
+/** Sends the actions through IngestAlert (n8n, then the GitHub fallback) only when INGEST_REALERT=true (scheduled runs on main); otherwise lists them. */
+export async function checkStaleAlerts(rest = supabaseRest(), env = process.env, httpFetch = fetch, now = new Date(), notify) {
+  if (!rest || !env.GITHUB_TOKEN || !env.GITHUB_REPOSITORY) return {status: 'SKIPPED', reason: 'needs Supabase secrets and GITHUB_TOKEN', findings: [], details: []};
+  const r = {status: 'GREEN', findings: [], details: []};
+  try {
+    const res = await httpFetch(`https://api.github.com/repos/${env.GITHUB_REPOSITORY}/issues?labels=ingest-alert&state=open&per_page=100`,
+      {headers: {authorization: `Bearer ${env.GITHUB_TOKEN}`, accept: 'application/vnd.github+json'}});
+    if (!res.ok) throw new Error(`issues HTTP ${res.status}`);
+    const actions = staleAlertActions(await rest('source_registry?select=name,cadence,status,last_success_at'), await res.json(), now);
+    const {IngestAlert} = await import('../packages/ingest/ingest-alert.ts');
+    const send = notify ?? ((p) => IngestAlert.notify(p, env, httpFetch));
+    for (const a of actions) {
+      if (env.INGEST_REALERT !== 'true') { r.details.push(`${a.source}: would send ${a.kind} alert (INGEST_REALERT not true)`); continue; }
+      const p = a.kind === 'recovered' ? IngestAlert.recovered(a.source, a.issueNumber, now) : IngestAlert.payload(a.source, new Error(a.error), env, null, now);
+      if (await send(p)) r.details.push(`${a.source}: ${a.kind} alert sent`);
+      else { r.status = 'YELLOW'; r.findings.push(`${a.source}: ${a.kind} alert not delivered`); }
+    }
+    if (!actions.length) r.details.push('No stale source without an open alert, no recovery pending');
+  } catch (e) {
+    r.status = 'YELLOW';
+    r.findings.push(`stale re-alert: could not run (${e.message})`);
+  }
+  return r;
+}
+
 export function worst(a, b) {
   const p = {RED: 3, YELLOW: 2, GREEN: 1, SKIPPED: 0};
   return p[a] > p[b] ? a : b;
@@ -918,6 +959,8 @@ export async function main(opts = {}) {
   const alerts = await (opts.alerts || checkIngestAlerts)();
   res.checks.ingestAlerts = alerts;
   if (alerts.status !== 'SKIPPED') res.overall = worst(res.overall, alerts.status);
+  res.checks.staleAlerts = await (opts.staleAlerts || checkStaleAlerts)();
+  if (res.checks.staleAlerts.status !== 'SKIPPED') res.overall = worst(res.overall, res.checks.staleAlerts.status);
 
   res.checks.costCaps = await (opts.costCaps || checkCostCaps)();
   if (res.checks.costCaps.status !== 'SKIPPED') res.overall = worst(res.overall, res.checks.costCaps.status);
@@ -949,7 +992,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   }
   const ok = () => ({status: 'GREEN', findings: [], details: [], ignored: [], stale: []});
   const opts = process.env.NIGHTLY_AUDIT_FIXTURE === 'red'
-    ? {secretScan: ok, build: ok, harness: ok, mainCi: ok, deploys: ok, alerts: ok, advisors: ok, costCaps: ok, grantsRls: async () => ({grants: ok(), rls: ok()}), deps: () => ({status: 'RED', findings: ['fixture'], details: [], ignored: [], stale: []})}
+    ? {secretScan: ok, build: ok, harness: ok, mainCi: ok, deploys: ok, alerts: ok, staleAlerts: ok, advisors: ok, costCaps: ok, grantsRls: async () => ({grants: ok(), rls: ok()}), deps: () => ({status: 'RED', findings: ['fixture'], details: [], ignored: [], stale: []})}
     : {issues: syncAuditIssues};
   main(opts).then(c => process.exit(c ?? 1)).catch(e => {
     console.error('Fatal:', e);
