@@ -8,8 +8,9 @@ import { pathToFileURL } from 'node:url';
 export const REPO = 'aimogga/fas-caspilot-data';
 export const REQUIRED_CHECKS = ['ci', 'secret-scan'];
 const OK = new Set(['success', 'neutral', 'skipped']);
-// Accepts `## QA PASS @ <sha>` and QA's `QA VERDICT PASS @ <sha>`; the verdict must start a line.
-const VERDICT = /^(?:##\s*)?QA (?:VERDICT )?(PASS|FAIL)\s*@\s*([0-9a-f]{7,40})\b/im;
+// Accepts `## QA PASS|FAIL @ <sha>` and QA's `QA VERDICT <WORD> @ <sha>` (D-053); any VERDICT word but PASS blocks
+// (e.g. INCONCLUSIVE). The verdict must start a line.
+const VERDICT = /^(?:##\s*QA (PASS|FAIL)|QA VERDICT ([A-Z]+))\s*@\s*([0-9a-f]{7,40})\b/im;
 
 // Returns the PR number the tool call would merge, or null when the call is not a merge.
 export function mergeTarget(input) {
@@ -27,11 +28,11 @@ export function mergeTarget(input) {
 // Pure verdict: the newest QA comment must be PASS at the head sha, and every required check must have passed at the head.
 export function evaluate({ headSha, comments, checkRuns }) {
   const problems = [];
-  const verdicts = comments.map((c) => VERDICT.exec(c.body ?? '')).filter(Boolean);
+  const verdicts = comments.map((c) => VERDICT.exec(c.body ?? '')).filter(Boolean).map((m) => ({ word: (m[1] ?? m[2]).toUpperCase(), sha: m[3] }));
   const last = verdicts.at(-1);
   if (!last) problems.push('no "## QA PASS @ <sha>" or "QA VERDICT PASS @ <sha>" comment on the PR');
-  else if (last[1].toUpperCase() !== 'PASS') problems.push(`latest QA verdict is ${last[1]} @ ${last[2]}`);
-  else if (!headSha.startsWith(last[2].toLowerCase())) problems.push(`QA PASS is @ ${last[2]}, but the head is ${headSha.slice(0, 7)}; QA must re-check the new head`);
+  else if (last.word !== 'PASS') problems.push(`latest QA verdict is ${last.word} @ ${last.sha}`);
+  else if (!headSha.startsWith(last.sha.toLowerCase())) problems.push(`QA PASS is @ ${last.sha}, but the head is ${headSha.slice(0, 7)}; QA must re-check the new head`);
   for (const name of REQUIRED_CHECKS) {
     const runs = checkRuns.filter((r) => r.name === name);
     if (!runs.length) problems.push(`required check "${name}" has not run on ${headSha.slice(0, 7)}`);

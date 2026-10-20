@@ -35,6 +35,12 @@ describe('evaluate (D-013)', () => {
     expect(evaluate({ headSha: HEAD, comments: [{ body: 'The earlier `QA VERDICT PASS @ 5ee9085` wording' }], checkRuns: green })[0]).toContain('no "## QA PASS @ <sha>"');
   });
 
+  it('blocks on any other QA VERDICT word after a PASS, such as INCONCLUSIVE', () => {
+    expect(evaluate({ headSha: HEAD, comments: [pass(), { body: 'QA VERDICT INCONCLUSIVE @ 5ee9085\n\npreview down' }], checkRuns: green })[0]).toBe('latest QA verdict is INCONCLUSIVE @ 5ee9085');
+    expect(evaluate({ headSha: HEAD, comments: [{ body: 'QA VERDICT INCONCLUSIVE @ 5ee9085' }, { body: 'QA VERDICT PASS @ 5ee9085' }], checkRuns: green })).toEqual([]);
+    expect(evaluate({ headSha: HEAD, comments: [pass(), { body: '## QA requested @ 5ee9085' }, { body: '## QA re-requested @ 5ee9085' }], checkRuns: green })).toEqual([]);
+  });
+
   it('blocks when a required check is missing, pending or red, or any other check failed', () => {
     expect(evaluate({ headSha: HEAD, comments: [pass()], checkRuns: green.slice(0, 1) })).toEqual(['required check "secret-scan" has not run on 5ee9085']);
     expect(evaluate({ headSha: HEAD, comments: [pass()], checkRuns: [green[0], { name: 'secret-scan', status: 'in_progress', conclusion: null }] })).toHaveLength(1);
