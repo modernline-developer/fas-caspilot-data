@@ -3,6 +3,7 @@
 // F-508f: generate (staff and admin) and review (admin only). RLS from #231 enforces the same rules in the database.
 import { redirect } from "next/navigation";
 import { startOrOpen } from "@/lib/application/handoff";
+import { AwardAbstracts } from "@/lib/grants/award-abstract";
 import { createStrategyDraft } from "@/lib/strategy/generate";
 import { fakeEnabled, fakeGenerate } from "@/lib/strategy/fake";
 import { createClient } from "@/lib/supabase/server";
@@ -18,6 +19,8 @@ export type GenerateState = { error: string } | null;
 export async function generateStrategy(_prev: GenerateState, form: FormData): Promise<GenerateState> {
   const { client, role, orgId } = await caller(), opportunityId = String(form.get("opportunityId") ?? "");
   if (!client || !orgId || (role !== "staff" && role !== "admin")) return { error: "Only staff and admins can draft a strategy." };
+  // #386 (a): load the past winners' published abstracts first so the draft's copy guard and citations can use them; never blocks the draft.
+  if (!fakeEnabled() && opportunityId) await AwardAbstracts.beforeDraft(opportunityId);
   const id = await createStrategyDraft(client, orgId, opportunityId, new Date(), fakeEnabled() ? fakeGenerate : undefined)
     .then((r) => r.id, (e: unknown) => void console.error("[strategy] generate failed", { message: e instanceof Error ? e.message : "unknown" }));
   if (!id) return { error: "Couldn't start a draft from the stored rows. Try again." };

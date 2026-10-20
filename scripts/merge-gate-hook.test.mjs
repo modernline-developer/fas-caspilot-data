@@ -24,9 +24,21 @@ describe('evaluate (D-013)', () => {
   });
 
   it('blocks without a QA verdict, with a stale PASS, or when FAIL is newest', () => {
-    expect(evaluate({ headSha: HEAD, comments: [], checkRuns: green })).toEqual(['no "## QA PASS @ <sha>" comment on the PR']);
+    expect(evaluate({ headSha: HEAD, comments: [], checkRuns: green })).toEqual(['no "## QA PASS @ <sha>" or "QA VERDICT PASS @ <sha>" comment on the PR']);
     expect(evaluate({ headSha: HEAD, comments: [pass('abc1234')], checkRuns: green })[0]).toContain('QA must re-check the new head');
     expect(evaluate({ headSha: HEAD, comments: [pass(), { body: '## QA FAIL @ 5ee9085' }], checkRuns: green })[0]).toContain('latest QA verdict is FAIL');
+  });
+
+  it('accepts the "QA VERDICT PASS|FAIL @ <sha>" form QA posts, at the start of a line only', () => {
+    expect(evaluate({ headSha: HEAD, comments: [{ body: 'QA VERDICT PASS @ 5ee9085\n\n- PASS: ci green' }], checkRuns: green })).toEqual([]);
+    expect(evaluate({ headSha: HEAD, comments: [pass(), { body: 'QA VERDICT FAIL @ 5ee9085' }], checkRuns: green })[0]).toContain('latest QA verdict is FAIL');
+    expect(evaluate({ headSha: HEAD, comments: [{ body: 'The earlier `QA VERDICT PASS @ 5ee9085` wording' }], checkRuns: green })[0]).toContain('no "## QA PASS @ <sha>"');
+  });
+
+  it('blocks on any other QA VERDICT word after a PASS, such as INCONCLUSIVE', () => {
+    expect(evaluate({ headSha: HEAD, comments: [pass(), { body: 'QA VERDICT INCONCLUSIVE @ 5ee9085\n\npreview down' }], checkRuns: green })[0]).toBe('latest QA verdict is INCONCLUSIVE @ 5ee9085');
+    expect(evaluate({ headSha: HEAD, comments: [{ body: 'QA VERDICT INCONCLUSIVE @ 5ee9085' }, { body: 'QA VERDICT PASS @ 5ee9085' }], checkRuns: green })).toEqual([]);
+    expect(evaluate({ headSha: HEAD, comments: [pass(), { body: '## QA requested @ 5ee9085' }, { body: '## QA re-requested @ 5ee9085' }], checkRuns: green })).toEqual([]);
   });
 
   it('blocks when a required check is missing, pending or red, or any other check failed', () => {
