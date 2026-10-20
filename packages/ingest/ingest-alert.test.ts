@@ -155,9 +155,9 @@ it('n8n alert workflow is inactive and opens an ingest-alert issue', () => {
   const text = readFileSync('n8n/ingest-failure-alert.json', 'utf8');
   const wf = JSON.parse(text) as { active: boolean; nodes: { type: string }[] };
   expect(wf.active).toBe(false);
-  expect(wf.nodes.map((n) => n.type)).toEqual(['n8n-nodes-base.webhook', 'n8n-nodes-base.github', 'n8n-nodes-base.set', 'n8n-nodes-base.emailSend', 'n8n-nodes-base.github']);
+  expect(wf.nodes.map((n) => n.type)).toEqual(['n8n-nodes-base.webhook', 'n8n-nodes-base.github', 'n8n-nodes-base.code', 'n8n-nodes-base.github', 'n8n-nodes-base.set', 'n8n-nodes-base.emailSend', 'n8n-nodes-base.github']);
   expect(text).toContain('"label": "ingest-alert"');
-  expect(text).toContain('$json.body.ingestRunId');
+  expect(text).toContain("$('Ingest failure webhook').item.json.body.ingestRunId");
   expect(text).toContain('Delivered-by: n8n');
   expect(text).not.toMatch(/gh[pousr]_|github_pat_/);
 });
@@ -165,48 +165,51 @@ it('n8n alert workflow is inactive and opens an ingest-alert issue', () => {
 describe('IngestAlert GitHub fallback', () => {
   const p = IngestAlert.payload('synthetic-source', new Error('boom'), {}, 'run-synth-1');
   const env = { INGEST_ALERT_WEBHOOK_URL: 'http://127.0.0.1/hook', INGEST_ALERT_GITHUB_TOKEN: 'synth-gh' };
-  const recorder = (n8n: Response | Error, gh: Response = Response.json({ number: 7 }, { status: 201 })) => {
-    const calls: Array<{ url: string; body: Record<string, unknown> }> = [];
+  /** Call 1 is n8n; then GitHub: GET lists open ingest-alert issues (`open`), POST opens one (`gh`). */
+  const recorder = (n8n: Response | Error, gh: Response = Response.json({ number: 7 }, { status: 201 }), open: () => Response = () => Response.json([])) => {
+    const calls: Array<{ url: string; method: string; body: Record<string, unknown> }> = [];
     const f = async (url: RequestInfo | URL, init?: RequestInit) => {
-      calls.push({ url: String(url), body: JSON.parse(String(init?.body)) as Record<string, unknown> });
-      if (calls.length > 1) return gh;
+      calls.push({ url: String(url), method: init?.method ?? 'GET', body: init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {} });
+      if (calls.length > 1) return init?.method ? gh : open();
       if (n8n instanceof Error) throw n8n;
       return n8n;
     };
-    return { calls, f: f as typeof fetch };
+    return { calls, f: f as typeof fetch, posts: () => calls.slice(1).filter((c) => c.method === 'POST') };
   };
 
   it('opens a labeled issue when n8n returns a Cloudflare challenge', async () => {
     const info = vi.spyOn(console, 'info').mockImplementation(() => {});
-    const { calls, f } = recorder(new Response(null, { status: 403, headers: { 'cf-mitigated': 'challenge' } }));
+    const { calls, f, posts } = recorder(new Response(null, { status: 403, headers: { 'cf-mitigated': 'challenge' } }));
     expect(await IngestAlert.notify(p, env, f)).toBe(true);
-    expect(calls[1]?.url).toBe('https://api.github.com/repos/aimogga/fas-caspilot-data/issues');
-    expect(calls[1]?.body).toMatchObject({ title: 'Ingest failed: synthetic-source', labels: ['ingest-alert'] });
-    expect(calls[1]?.body.body).toContain('run-synth-1');
-    expect(calls[1]?.body.body).toContain('Error: boom');
-    expect(calls[1]?.body.body).toContain('Delivered-by: app-fallback');
+    expect(calls[1]).toMatchObject({ url: 'https://api.github.com/repos/aimogga/fas-caspilot-data/issues?labels=ingest-alert&state=open&per_page=100', method: 'GET' });
+    const [post] = posts();
+    expect(post?.url).toBe('https://api.github.com/repos/aimogga/fas-caspilot-data/issues');
+    expect(post?.body).toMatchObject({ title: 'Ingest failed: synthetic-source', labels: ['ingest-alert'] });
+    expect(post?.body.body).toContain('run-synth-1');
+    expect(post?.body.body).toContain('Error: boom');
+    expect(post?.body.body).toContain('Delivered-by: app-fallback');
     expect(info).toHaveBeenCalledWith('ingest-alert: opened issue #7 for run run-synth-1');
     info.mockRestore();
   });
 
   it('falls back to GitHub when the webhook request throws', async () => {
-    const { calls, f } = recorder(new Error('network down'));
+    const { f, posts } = recorder(new Error('network down'));
     expect(await IngestAlert.notify(p, env, f)).toBe(true);
-    expect(calls[1]?.url).toContain('/issues');
+    expect(posts()[0]?.url).toContain('/issues');
   });
 
   it('treats a 2xx Cloudflare challenge as undelivered and falls back', async () => {
-    const { calls, f } = recorder(new Response('<html>Just a moment...</html>', { status: 200, headers: { 'cf-mitigated': 'challenge' } }));
+    const { f, posts } = recorder(new Response('<html>Just a moment...</html>', { status: 200, headers: { 'cf-mitigated': 'challenge' } }));
     expect(await IngestAlert.notify(p, env, f)).toBe(true);
-    expect(calls).toHaveLength(2);
+    expect(posts()).toHaveLength(1);
   });
 
   it('returns false without an opened-issue log when GitHub rejects the issue', async () => {
     const info = vi.spyOn(console, 'info').mockImplementation(() => {});
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const { calls, f } = recorder(new Response(null, { status: 502 }), Response.json({ message: 'Bad credentials' }, { status: 401 }));
+    const { f, posts } = recorder(new Response(null, { status: 502 }), Response.json({ message: 'Bad credentials' }, { status: 401 }));
     expect(await IngestAlert.notify(p, env, f)).toBe(false);
-    expect(calls).toHaveLength(2);
+    expect(posts()).toHaveLength(1);
     expect(info).not.toHaveBeenCalled();
     expect(warn).toHaveBeenCalledWith('ingest alert: GitHub issue fallback failed with HTTP 401');
     info.mockRestore();
@@ -217,6 +220,40 @@ describe('IngestAlert GitHub fallback', () => {
     const { calls, f } = recorder(new Response(null, { status: 200 }));
     expect(await IngestAlert.notify(p, env, f)).toBe(true);
     expect(calls).toHaveLength(1);
+  });
+
+  it('one issue per failure streak: an open issue for the source means no second issue (TP-0013)', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const open = () => Response.json([{ number: 12, state: 'open', title: 'Ingest failed: synthetic-source' }]);
+    const { calls, f, posts } = recorder(new Response(null, { status: 502 }), undefined, open);
+    expect(await IngestAlert.notify(p, env, f)).toBe(true);
+    expect(calls).toHaveLength(2);
+    expect(posts()).toEqual([]);
+    expect(info).toHaveBeenCalledWith('ingest-alert: issue #12 already open for synthetic-source; run run-synth-1 not re-alerted');
+    info.mockRestore();
+  });
+
+  it("another source's open issue, or a pull request with the same title, does not count as the streak", async () => {
+    const open = () => Response.json([
+      { number: 3, state: 'open', title: 'Ingest failed: census-saipe' },
+      { number: 4, state: 'open', title: 'Ingest failed: synthetic-source', pull_request: { url: 'x' } },
+    ]);
+    const { f, posts } = recorder(new Response(null, { status: 502 }), undefined, open);
+    expect(await IngestAlert.notify(p, env, f)).toBe(true);
+    expect(posts()).toHaveLength(1);
+  });
+
+  it('a failed or malformed open-issue listing still opens the issue (fail open)', async () => {
+    for (const open of [() => new Response('{}', { status: 500 }), () => Response.json({ message: 'x' }), () => new Response('not-json')]) {
+      const { f, posts } = recorder(new Response(null, { status: 502 }), undefined, open);
+      expect(await IngestAlert.notify(p, env, f)).toBe(true);
+      expect(posts()).toHaveLength(1);
+    }
+    const thrown = recorder(new Response(null, { status: 502 }), undefined, () => {
+      throw new Error('offline');
+    });
+    expect(await IngestAlert.notify(p, env, thrown.f)).toBe(true);
+    expect(thrown.posts()).toHaveLength(1);
   });
 
   it('skips without throwing when no token is set', async () => {

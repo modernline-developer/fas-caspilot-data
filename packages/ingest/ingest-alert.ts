@@ -80,7 +80,32 @@ export class IngestAlert {
     return IngestAlert.githubIssue(payload, env, httpFetch);
   }
 
-  /** Fallback when n8n is unreachable: opens the same issue the n8n workflow would. */
+  /**
+   * The open `Ingest failed: <source>` issue is the failure streak (TP-0013), the same rule the n8n workflow applies.
+   * Returns its number, or null when there is none or the listing fails (fail open: a broken lookup still alerts).
+   */
+  static async openStreakIssue(
+    source: string,
+    repo: string,
+    headers: Record<string, string>,
+    httpFetch: typeof fetch,
+  ): Promise<number | null> {
+    try {
+      const res = await httpFetch(`https://api.github.com/repos/${repo}/issues?labels=ingest-alert&state=open&per_page=100`, { headers });
+      const list = res.ok ? ((await res.json().catch(() => null)) as unknown) : null;
+      if (!Array.isArray(list)) {
+        return null;
+      }
+      const hit = (list as { number?: number; title?: string; pull_request?: unknown }[]).find(
+        (i) => !i.pull_request && i.title === `Ingest failed: ${source}`,
+      );
+      return hit?.number ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Fallback when n8n is unreachable: opens the same issue the n8n workflow would, unless the streak's issue is already open. */
   static async githubIssue(
     payload: IngestAlertPayload,
     env: Record<string, string | undefined>,
@@ -92,14 +117,20 @@ export class IngestAlert {
       return false;
     }
     const repo = env.INGEST_ALERT_GITHUB_REPO || 'aimogga/fas-caspilot-data';
+    const headers = {
+      accept: 'application/vnd.github+json',
+      authorization: `Bearer ${token}`,
+      'content-type': 'application/json',
+    };
+    const open = await IngestAlert.openStreakIssue(payload.source, repo, headers, httpFetch);
+    if (open !== null) {
+      console.info(`ingest-alert: issue #${open} already open for ${payload.source}; run ${payload.ingestRunId} not re-alerted`);
+      return true;
+    }
     try {
       const res = await httpFetch(`https://api.github.com/repos/${repo}/issues`, {
         method: 'POST',
-        headers: {
-          accept: 'application/vnd.github+json',
-          authorization: `Bearer ${token}`,
-          'content-type': 'application/json',
-        },
+        headers,
         body: JSON.stringify({
           title: `Ingest failed: ${payload.source}`,
           body: `Source: ${payload.source}\nAt: ${payload.at}\nIngest run: ${payload.ingestRunId}\nError: ${payload.error}\nDelivered-by: app-fallback`,

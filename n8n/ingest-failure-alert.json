@@ -27,6 +27,59 @@
     {
       "parameters": {
         "authentication": "accessToken",
+        "resource": "repository",
+        "operation": "getIssues",
+        "owner": {
+          "__rl": true,
+          "mode": "name",
+          "value": "aimogga"
+        },
+        "repository": {
+          "__rl": true,
+          "mode": "name",
+          "value": "fas-caspilot-data"
+        },
+        "returnAll": true,
+        "getRepositoryIssuesFilters": {
+          "labels": "ingest-alert",
+          "state": "open"
+        }
+      },
+      "id": "alert-list-open",
+      "name": "List open alert issues",
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        240,
+        0
+      ],
+      "credentials": {
+        "githubApi": {
+          "id": "gn2OlMUtslG8jTGi",
+          "name": "GitHub account"
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const t = `Ingest failed: ${$('Ingest failure webhook').first().json.body.source}`;\nconst hit = $input.all().some(({ json: i }) => !i.pull_request && i.state === 'open' && i.title === t);\nreturn hit ? [] : [{ json: {}, pairedItem: { item: 0 } }];"
+      },
+      "id": "alert-streak",
+      "name": "Skip if streak open",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ],
+      "notes": "TP-0013: one alert per failure streak. No items out = no new issue, no email."
+    },
+    {
+      "parameters": {
+        "authentication": "accessToken",
         "resource": "issue",
         "operation": "create",
         "owner": {
@@ -39,8 +92,8 @@
           "mode": "name",
           "value": "fas-caspilot-data"
         },
-        "title": "=Ingest failed: {{$json.body.source}}",
-        "body": "=Source: {{$json.body.source}}\nAt: {{$json.body.at}}\nIngest run: {{$json.body.ingestRunId}}\nError: {{$json.body.error}}\nDelivered-by: n8n",
+        "title": "=Ingest failed: {{$('Ingest failure webhook').item.json.body.source}}",
+        "body": "=Source: {{$('Ingest failure webhook').item.json.body.source}}\nAt: {{$('Ingest failure webhook').item.json.body.at}}\nIngest run: {{$('Ingest failure webhook').item.json.body.ingestRunId}}\nError: {{$('Ingest failure webhook').item.json.body.error}}\nDelivered-by: n8n",
         "labels": [
           {
             "label": "ingest-alert"
@@ -53,7 +106,7 @@
       "type": "n8n-nodes-base.github",
       "typeVersion": 1.1,
       "position": [
-        240,
+        720,
         0
       ],
       "credentials": {
@@ -107,7 +160,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        480,
+        960,
         0
       ]
     },
@@ -127,7 +180,7 @@
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2.1,
       "position": [
-        720,
+        1200,
         0
       ],
       "credentials": {
@@ -174,7 +227,7 @@
       "type": "n8n-nodes-base.github",
       "typeVersion": 1.1,
       "position": [
-        960,
+        1440,
         160
       ],
       "credentials": {
@@ -187,6 +240,28 @@
   ],
   "connections": {
     "Ingest failure webhook": {
+      "main": [
+        [
+          {
+            "node": "List open alert issues",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List open alert issues": {
+      "main": [
+        [
+          {
+            "node": "Skip if streak open",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skip if streak open": {
       "main": [
         [
           {

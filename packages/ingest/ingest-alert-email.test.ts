@@ -40,7 +40,9 @@ function emailOut(body: IngestAlertPayload, github: Record<string, unknown>): { 
 describe('n8n ingest-failure-alert email path (F-201 AC2, D-047)', () => {
   it('emails George after the GitHub issue, addresses from n8n env only, and ships inactive', () => {
     expect(wf.active).toBe(false);
-    expect(next('Ingest failure webhook')).toEqual(['Open GitHub issue']);
+    expect(next('Ingest failure webhook')).toEqual(['List open alert issues']);
+    expect(next('List open alert issues')).toEqual(['Skip if streak open']);
+    expect(next('Skip if streak open')).toEqual(['Open GitHub issue']);
     expect(next('Open GitHub issue')).toEqual(['Format email alert']);
     expect(next('Format email alert')).toEqual(['Send alert email']);
     expect(email.type).toBe('n8n-nodes-base.emailSend');
@@ -97,6 +99,53 @@ describe('n8n ingest-failure-alert email path (F-201 AC2, D-047)', () => {
     expect(noIssue.text).toContain('Ingest run: none');
     expect(noIssue.text).toContain('Issue: not opened');
     expect(emailOut({ ...body, source: 'a\r\nBcc: x' }, {}).subject).toBe('FAS Evidence: ingest failed (a Bcc: x)');
+  });
+});
+
+/** Runs the `Skip if streak open` Code node's own JS on the listing's items, with a stand-in for `$()`. */
+function streak(source: string, listed: Record<string, unknown>[]): unknown[] {
+  const code = String(node('Skip if streak open').parameters.jsCode);
+  const $ = () => ({ first: () => ({ json: { body: { source } } }) });
+  const $input = { all: () => listed.map((json) => ({ json })) };
+  return new Function('$', '$input', code)($, $input) as unknown[];
+}
+
+describe('one alert per failure streak (TP-0013)', () => {
+  const list = node('List open alert issues');
+
+  it('lists open ingest-alert issues, and an empty or failed listing still reaches the issue and email nodes', () => {
+    expect(list.type).toBe('n8n-nodes-base.github');
+    expect(list.parameters).toMatchObject({ resource: 'repository', operation: 'getIssues', returnAll: true, getRepositoryIssuesFilters: { labels: 'ingest-alert', state: 'open' } });
+    expect(list.credentials?.githubApi).toEqual(node('Open GitHub issue').credentials?.githubApi);
+    expect(list.onError).toBe('continueRegularOutput');
+    expect((list as Node & { alwaysOutputData?: boolean }).alwaysOutputData).toBe(true);
+    expect(node('Skip if streak open').parameters.mode).toBe('runOnceForAllItems');
+  });
+
+  it('first failure (no open issue for the source) → one item on to Open GitHub issue and the email', () => {
+    expect(streak('census-saipe', [{}])).toHaveLength(1);
+    expect(streak('census-saipe', [{ number: 3, state: 'open', title: 'Ingest failed: census-sahie' }])).toHaveLength(1);
+  });
+
+  it('repeat failure (open issue for the same source) → no items, so no new issue and no email', () => {
+    expect(streak('census-saipe', [{ number: 3, state: 'open', title: 'Ingest failed: census-sahie' }, { number: 9, state: 'open', title: 'Ingest failed: census-saipe' }])).toEqual([]);
+  });
+
+  it('a listing error, a closed issue or a pull request with the same title does not suppress the alert', () => {
+    expect(streak('census-saipe', [{ error: 'GitHub 502' }])).toHaveLength(1);
+    expect(streak('census-saipe', [{ number: 9, state: 'closed', title: 'Ingest failed: census-saipe' }])).toHaveLength(1);
+    expect(streak('census-saipe', [{ number: 9, state: 'open', title: 'Ingest failed: census-saipe', pull_request: {} }])).toHaveLength(1);
+  });
+
+  it('Open GitHub issue reads the alert from the webhook node, not from the Code node item it receives', () => {
+    const body: IngestAlertPayload = { source: 'census-saipe', status: 'error', error: 'boom', ingestRunId: 'run-synth-9', at: '2099-01-01T00:00:00.000Z' };
+    const open = node('Open GitHub issue').parameters;
+    expect(fill(String(open.title), { body, json: {} })).toBe('Ingest failed: census-saipe');
+    expect(fill(String(open.body), { body, json: {} })).toBe('Source: census-saipe\nAt: 2099-01-01T00:00:00.000Z\nIngest run: run-synth-9\nError: boom\nDelivered-by: n8n');
+  });
+
+  it('the item it passes on keeps its pairing with the webhook item, so later $().item lookups resolve', () => {
+    expect(streak('census-saipe', [{}, {}])).toEqual([{ json: {}, pairedItem: { item: 0 } }]);
   });
 });
 
