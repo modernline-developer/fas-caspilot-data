@@ -370,6 +370,14 @@ describe('data checks (synthetic)', () => {
     expect(evalFreshness([src({status: 'paused', last_success_at: null})], [], now).status).toBe('GREEN');
   });
 
+  it('freshness (#386): an "on request" source is never stale by the calendar, but its failed requests still count', () => {
+    const req = src({cadence: 'on request', last_success_at: null});
+    expect(evalFreshness([req], [], now)).toMatchObject({status: 'GREEN', findings: [], details: ['synthetic-src: last success never']});
+    const fail = (h) => ({source_id: 's1', status: 'error', started_at: hoursAgo(h)});
+    expect(evalFreshness([req], [fail(3)], now)).toMatchObject({status: 'YELLOW', findings: ['synthetic-src: failed in the last 24h']});
+    expect(evalFreshness([req], [fail(3), fail(27)], now).status).toBe('RED');
+  });
+
   it('sanity: flags missing counties, ±20% row swings and null spikes', () => {
     expect(evalSanity([...counties(29, '2098'), ...counties(29, '2099')], {s1: 'syn'}).status).toBe('GREEN');
     expect(evalSanity(counties(28, '2099'), {s1: 'syn'}).findings).toEqual(['syn/x 2099: 28/29 counties']);
