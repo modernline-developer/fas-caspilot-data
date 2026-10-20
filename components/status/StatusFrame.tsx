@@ -13,7 +13,7 @@ export async function getViewer(): Promise<Viewer> {
   return { signedIn: !!user, role, home: roleHome(role) };
 }
 
-export function StatusFrame({ viewer, children }: { viewer: Viewer; children: ReactNode }) {
-  if (viewer.signedIn) return <AppShell>{children}</AppShell>;
+export function StatusFrame({ viewer, forbidden = false, children }: { viewer: Viewer; forbidden?: boolean; children: ReactNode }) {
+  if (viewer.signedIn) return <AppShell forbidden={forbidden}>{children}</AppShell>;
   return <SignedOutFrame>{children}</SignedOutFrame>;
 }

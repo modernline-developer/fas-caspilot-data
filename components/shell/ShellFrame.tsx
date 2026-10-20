@@ -42,7 +42,7 @@ function NavLinks({ groups, role, pathname, onNavigate }: { groups: NavGroup[]; 
   ));
 }
 
-export function ShellFrame({ role, roleLabel, name, showSynthetic, freshnessChip = null, children }: { role: string; roleLabel: string; name: string; showSynthetic: boolean; freshnessChip?: TopBarChip | null; children: ReactNode }) {
+export function ShellFrame({ role, roleLabel, name, showSynthetic, freshnessChip = null, forbidden = false, children }: { role: string; roleLabel: string; name: string; showSynthetic: boolean; freshnessChip?: TopBarChip | null; forbidden?: boolean; children: ReactNode }) {
   const pathname = usePathname();
   const { groups, footer } = navForRole(role);
   const here = sectionFor(pathname, role);
@@ -96,7 +96,7 @@ export function ShellFrame({ role, roleLabel, name, showSynthetic, freshnessChip
             </details>
           </div>
           <div data-slot="topbar-sub">
-            <nav data-slot="crumbs" aria-label="Breadcrumb"><ol><li aria-current="page">{crumbFor(role, pathname, PRODUCT_NAME)}</li></ol></nav>
+            <nav data-slot="crumbs" aria-label="Breadcrumb"><ol><li aria-current="page">{crumbFor(role, pathname, PRODUCT_NAME, forbidden)}</li></ol></nav>
             <AggregateFreshnessChip role={role} chip={freshnessChip} />
             {showSynthetic ? <span data-slot="env-badge">Synthetic data</span> : null}
           </div>

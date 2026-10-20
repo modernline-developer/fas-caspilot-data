@@ -6,7 +6,8 @@ import { createClient } from "@/lib/supabase/server";
 import { roleLabel, syntheticBadgeVisible } from "@/lib/shell/nav";
 import { ShellFrame } from "./ShellFrame";
 
-export async function AppShell({ children }: { children: ReactNode }) {
+/** `forbidden`: the 403 page, whose crumb reads "No access" instead of the blocked page's name. */
+export async function AppShell({ children, forbidden = false }: { children: ReactNode; forbidden?: boolean }) {
   const supabase = await createClient();
   if (!supabase) {
     return (
@@ -24,7 +25,7 @@ export async function AppShell({ children }: { children: ReactNode }) {
   // DS-05b top-bar chip: loaded here with the user's session (auth cookies are httpOnly, so the browser cannot); a failure only hides the chip.
   const freshnessChip = await FreshnessPage.load(supabase, new Date(), role, { vintages: false }).then((v) => v.chip).catch(() => null);
   return (
-    <ShellFrame role={role} roleLabel={roleLabel(role)} name={user.email ?? "Signed in"} showSynthetic={syntheticBadgeVisible(process.env.NEXT_PUBLIC_ENV)} freshnessChip={freshnessChip}>
+    <ShellFrame role={role} roleLabel={roleLabel(role)} name={user.email ?? "Signed in"} showSynthetic={syntheticBadgeVisible(process.env.NEXT_PUBLIC_ENV)} freshnessChip={freshnessChip} forbidden={forbidden}>
       {children}
     </ShellFrame>
   );
