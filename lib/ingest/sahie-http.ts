@@ -128,7 +128,8 @@ export class SahieHttp {
       const text = await request.text();
       year = text.length === 0 ? undefined : SahieHttp.readYear(JSON.parse(text) as unknown);
     } catch (e) {
-      console.error('[ingest] failed', { source, stage: 'request', message: SahieHttp.payload(source, e, env).error });
+      const payload = SahieHttp.payload(source, e, env);
+      console.error('[ingest] failed', { source, sourceId: source, stage: 'request', message: payload.error, ingestRunId: payload.ingestRunId });
       return Response.json({ error: 'bad request' }, { status: 400 });
     }
     try {
@@ -136,7 +137,7 @@ export class SahieHttp {
       return Response.json({ ok: true, ingestRunId: result.ingestRunId, rowsLoaded: result.rowsLoaded });
     } catch (e) {
       const payload = SahieHttp.payload(source, e, env);
-      console.error('[ingest] failed', { source, stage: 'run', message: payload.error });
+      console.error('[ingest] failed', { source, sourceId: source, stage: 'run', message: payload.error, ingestRunId: payload.ingestRunId });
       await IngestAlert.notify(payload, env, deps.alertFetch);
       const status = e instanceof Error && 'httpStatus' in e && typeof e.httpStatus === 'number' ? e.httpStatus : 500;
       return Response.json({ error: status === 500 || !(e instanceof Error) ? 'ingest failed' : e.message }, { status });
