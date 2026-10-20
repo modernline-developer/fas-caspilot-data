@@ -80,8 +80,8 @@ describe('CountyPanel', () => {
     expect(out).toMatch(/<li data-fips="49035"[^>]*><span tabindex="-1" data-term="rank" data-value="1 of 26" data-source="Need score version v2"[^>]*>1<\/span><a [^>]*href="\?county=49035"/);
     expect(out).toMatch(/aria-label="Salt Lake County, rank 1 of 26, need score \+1\.74, FAS county"/);
     expect(out).toMatch(/data-term="need_score" data-value="\+1\.74"[^>]*>\+1\.74<\/span>/);
-    expect(out).toMatch(/data-term="fas_county"[^>]*>[^]*? FAS county<\/span><\/a>/);
-    expect(out).toMatch(/Summit County<\/span><\/a>/);
+    expect(out).toMatch(/data-term="fas_county"[^>]*>[^]*? FAS county<\/span><\/span><\/a>/);
+    expect(out).toMatch(/Summit County<\/span><\/span><\/a>/);
     expect((out.match(/data-slot="explain-trigger"[^>]*>(Rank|Need score)</g) ?? []).length).toBe(2);
     expect(out).toContain('data-slot="explain-layer"');
   });
@@ -104,8 +104,8 @@ describe('CountyPanel', () => {
     expect(out).toMatch(/<li data-fips="49035"[^>]*><span tabindex="-1" data-term="rank" data-value="1 of 26" data-source="Need score version v2"[^>]*>1<\/span><a [^>]*href="\?county=49035"/);
     expect(out).toMatch(/aria-label="Salt Lake County, rank 1 of 26, need score \+1\.74, FAS county"/);
     expect(out).toMatch(/data-term="need_score" data-value="\+1\.74"[^>]*>\+1\.74<\/span>/);
-    expect(out).toMatch(/data-term="fas_county"[^>]*>[^]*? FAS county<\/span><\/a>/);
-    expect(out).toMatch(/Summit County<\/span><\/a>/);
+    expect(out).toMatch(/data-term="fas_county"[^>]*>[^]*? FAS county<\/span><\/span><\/a>/);
+    expect(out).toMatch(/Summit County<\/span><\/span><\/a>/);
     expect((out.match(/data-slot="explain-trigger"[^>]*>(Rank|Need score)</g) ?? []).length).toBe(2);
     expect(out).toContain('data-slot="explain-layer"');
   });
@@ -117,6 +117,18 @@ describe('CountyPanel', () => {
     const none = renderToStaticMarkup(createElement(CountyPanel, { county: null, columns, version: 'v2', rankedCount: 0, sources, top: [] }));
     expect(none).toContain(SELECT_PROMPT);
     expect(none).not.toContain('Highest need');
+  });
+
+  it('#423: a long name next to the FAS badge is not ellipsized at the base width', () => {
+    const top = [row({ fips: '49037', name: 'San Juan County', fas: true, rank: '4 of 26', score: '+0.80' })];
+    const out = renderToStaticMarkup(createElement(CountyPanel, { county: null, columns, version: 'v2', rankedCount: 26, sources, top }));
+    const rowHtml = out.slice(out.indexOf('data-fips="49037"'), out.indexOf('</li>', out.indexOf('data-fips="49037"')));
+    expect(rowHtml).toContain('San Juan County');
+    expect(rowHtml).toMatch(/data-slot="county-name"[^>]*class="break-normal"/);
+    expect(rowHtml).not.toContain('truncate');
+    expect(rowHtml).toMatch(/class="[^"]*\bflex-wrap\b[^"]*"/);
+    expect(rowHtml).toMatch(/class="[^"]*\bmin-h-11\b/);
+    expect(rowHtml).toMatch(/San Juan County<\/span>[\s\S]*FAS county/);
   });
 
   it('F-210c: a flagged county shows "Low reliability" in words with the input and CV, and the card names the source row', () => {

@@ -47,7 +47,10 @@ export function evaluateStaleness(apiJson, now) {
     if (newest == null || at > newest) newest = at;
   }
   if (newest == null) return { ok: false, reason: 'no successful schedule run' };
-  if (now - newest >= STALE_AFTER_MS) return { ok: false, reason: 'stale' };
+  if (now - newest >= STALE_AFTER_MS) {
+    const hours = Math.round((now - newest) / 3600000);
+    return { ok: false, reason: `stale (last successful schedule run ${hours}h ago)` };
+  }
   return { ok: true, ageMs: now - newest };
 }
 

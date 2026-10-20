@@ -1,3 +1,4 @@
+import { readFileSync } from 'fs';
 import { describe, it, expect, vi } from 'vitest';
 import { spawnSync } from 'child_process';
 import { evaluateStaleness, main, FETCH_TIMEOUT_MS } from './audit-staleness.mjs';
@@ -75,8 +76,20 @@ describe('evaluateStaleness', () => {
   it('23h59m59s old created_at passes', () => {
     expect(evaluateStaleness(body([run({ created_at: '2026-10-09T12:00:01.000Z' })]), Date.parse('2026-10-10T12:00:00.000Z')).ok).toBe(true);
   });
-  it('exactly 24h old created_at fails', () => {
-    expect(evaluateStaleness(body([run({ created_at: '2026-10-09T12:00:00.000Z' })]), Date.parse('2026-10-10T12:00:00.000Z')).ok).toBe(false);
+  it('exactly 24h old created_at fails and names how old the last success is', () => {
+    const r = evaluateStaleness(body([run({ created_at: '2026-10-09T12:00:00.000Z' })]), Date.parse('2026-10-10T12:00:00.000Z'));
+    expect(r.ok).toBe(false);
+    expect(r.reason).toBe('stale (last successful schedule run 24h ago)');
+  });
+});
+
+describe('nightly-audit.yml trigger (#404)', () => {
+  const yaml = readFileSync('.github/workflows/nightly-audit.yml', 'utf8');
+  it('does not run on pull_request, keeps the nightly schedule, and cancels a superseded run', () => {
+    expect(yaml).not.toMatch(/^\s*pull_request:/m);
+    expect(yaml).toMatch(/cron:\s*'23 9 \* \* \*'/);
+    expect(yaml).toMatch(/workflow_dispatch:/);
+    expect(yaml).toMatch(/cancel-in-progress:\s*true/);
   });
 });
 

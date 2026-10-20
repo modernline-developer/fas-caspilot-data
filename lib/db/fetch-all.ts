@@ -24,7 +24,6 @@ export async function fetchAll<T>(page: (from: number, to: number) => Page<T>, s
  * order in SQL), so neither the row cap nor the text order across sources (`FY2026` sorts above `2024`) decides it.
  */
 export async function latestVintages(client: SupabaseClient): Promise<{ source_id: string; vintage: string }[]> {
-  const { data, error } = await client.from('public_indicator_latest_vintage').select('source_id,vintage');
-  if (error) throw new Error(error.message);
-  return (data ?? []) as { source_id: string; vintage: string }[];
+  return fetchAll((from, to) =>
+    client.from('public_indicator_latest_vintage').select('source_id,vintage').order('source_id').range(from, to));
 }
