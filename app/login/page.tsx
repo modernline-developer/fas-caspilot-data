@@ -1,6 +1,7 @@
 'use client';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { CircleAlert } from 'lucide-react';
 import { Page, FormField, Skeleton } from '@/components/layout';
 import { ExplainCard, Hint } from '@/components/trust/explain';
 import { Wordmark } from '@/components/shell/ShellFrame';
@@ -76,7 +77,8 @@ function LoginForm() {
       <p data-slot="login-subtitle">Use the email your administrator invited.</p>
       {!client ? (
         <Alert variant="destructive">
-          <AlertTitle>{UNAVAILABLE_ERROR}</AlertTitle>
+          <CircleAlert aria-hidden data-slot="alert-marker" />
+          <AlertTitle className="font-semibold">{UNAVAILABLE_ERROR}</AlertTitle>
           <AlertDescription>{UNAVAILABLE_HINT}</AlertDescription>
         </Alert>
       ) : (
@@ -89,7 +91,8 @@ function LoginForm() {
           ) : null}
           {error ? (
             <Alert variant="destructive" ref={alertRef} tabIndex={-1}>
-              <AlertTitle>{error.title}</AlertTitle>
+              <CircleAlert aria-hidden data-slot="alert-marker" />
+              <AlertTitle className="font-semibold">{error.title}</AlertTitle>
               <AlertDescription>{error.hint}</AlertDescription>
             </Alert>
           ) : null}

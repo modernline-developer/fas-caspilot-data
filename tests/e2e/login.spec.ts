@@ -78,6 +78,9 @@ for (const width of WIDTHS) {
     await expect(alert).not.toContainText(/5 attempts|15 minutes/);
     await expect(alert).not.toContainText(/invalid login credentials/i);
     await expect(alert).toBeFocused();
+    // #58: semibold title with the "!" marker; the icon is decoration, the words carry the message.
+    await expect(alert.locator("[data-slot=alert-marker]")).toHaveAttribute("aria-hidden", "true");
+    expect(await alert.locator("[data-slot=alert-title]").evaluate((el) => getComputedStyle(el).fontWeight)).toBe("600");
     const alertBottom = await alert.evaluate((el) => el.getBoundingClientRect().bottom);
     const emailTop = await page.locator("#email").evaluate((el) => el.getBoundingClientRect().top);
     expect(alertBottom).toBeLessThanOrEqual(emailTop);
