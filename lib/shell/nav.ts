@@ -69,7 +69,7 @@ export function navActive(role: string, item: NavItem, pathname: string): boolea
 
 const ROLE_LABEL: Record<string, string> = { admin: "Admin", staff: "Staff", board_viewer: "Board · read-only" };
 export function roleLabel(role: string): string {
-  return ROLE_LABEL[role] ?? "Unknown";
+  return Object.hasOwn(ROLE_LABEL, role) ? ROLE_LABEL[role] : "No role assigned";
 }
 
 export function syntheticBadgeVisible(env: string | undefined): boolean {

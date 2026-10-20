@@ -40,6 +40,13 @@ describe("DS-02 nav", () => {
   });
 });
 
+describe("account menu role label (#101)", () => {
+  it("reads No role assigned for a user with no role, and the usual labels otherwise", () => {
+    for (const role of ["unknown", "", "other", "constructor", "toString"]) expect(roleLabel(role)).toBe("No role assigned");
+    expect([roleLabel("admin"), roleLabel("staff"), roleLabel("board_viewer")]).toEqual(["Admin", "Staff", "Board · read-only"]);
+  });
+});
+
 describe("shell breadcrumb", () => {
   it("shows Account not set up for a user with no role, whatever the URL", () => {
     for (const role of ["unknown", "", "other", "constructor", "toString"]) {
