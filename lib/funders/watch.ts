@@ -3,7 +3,7 @@
  * only other request). Pure parsing, robots and hashing; `runWatch` does the I/O with injected fetch and client. */
 import { createHash } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { readCapped, safeGet, systemLookup, type Lookup } from './safe-fetch';
+import { pinnedFetch, readCapped, safeGet, systemLookup, type Lookup } from './safe-fetch';
 
 export const USER_AGENT = 'FAS Evidence funder watch (Family Advocacy Services nonprofit; contact via fas-evidence.vercel.app)';
 export const TIMEOUT_MS = 10_000, MAX_ITEMS = 10, MAX_BYTES = 1_000_000;
@@ -68,7 +68,7 @@ const get = (f: Fetch, url: string, lookup: Lookup) => safeGet(f, url, { ...INIT
 const retryAfter = (r: Response): string => { const v = r.headers.get('retry-after'); return v ? `, retry after ${/^\d+$/.test(v) ? `${v}s` : v}` : ''; };
 
 /** One run over every funder with a URL. Per host: robots.txt once, then at most one content request; later funders on that host wait for tomorrow. */
-export async function runWatch(client: SupabaseClient, fetcher: Fetch = fetch, now = new Date(), lookup: Lookup = systemLookup, clock = Date.now): Promise<WatchResult> {
+export async function runWatch(client: SupabaseClient, fetcher: Fetch = pinnedFetch, now = new Date(), lookup: Lookup = systemLookup, clock = Date.now): Promise<WatchResult> {
   const res = await client.from('funder').select('id,org_id,website_url,rss_url').or('website_url.not.is.null,rss_url.not.is.null');
   if (res.error) throw new Error(res.error.message);
   const robots = new Map<string, string>(), used = new Set<string>(), out: WatchResult = { checked: 0, changed: 0, skipped: [] };
