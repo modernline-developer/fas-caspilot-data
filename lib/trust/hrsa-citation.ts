@@ -38,6 +38,18 @@ export function ahrfSources(): HrsaSource[] {
   return AHRF_GROUPS.map((g) => ({ source: g.source, year: g.year }));
 }
 
+/** Sources for the fields a section actually shows, in group order, duplicates collapsed. */
+export function sourcesFor(fields: readonly string[]): HrsaSource[] {
+  const want = new Set(fields), seen = new Set<string>(), out: HrsaSource[] = [];
+  for (const g of AHRF_GROUPS) {
+    const key = `${g.source}\0${g.year}`;
+    if (!g.fields.some((f) => want.has(f)) || seen.has(key)) continue;
+    seen.add(key);
+    out.push({ source: g.source, year: g.year });
+  }
+  return out;
+}
+
 /** `Original sources: Name (year); …` with duplicate source-and-year pairs dropped. */
 export function hrsaSourceLine(sources: readonly HrsaSource[]): string {
   const seen = new Set<string>();

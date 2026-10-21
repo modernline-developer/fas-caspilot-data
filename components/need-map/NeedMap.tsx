@@ -90,7 +90,10 @@ export function NeedMap({ data, fas = false, selected = null }: { data: NeedTabl
       </figure>
       {/* Panel: the right column from 1024, scrolling normally (the map is the sticky block, DS-23); below 1024 it follows the legend. */}
       <div className="lg:col-span-5">
-        <CountyPanel county={selected} columns={data.columns} version={data.version} rankedCount={counties.filter((c) => c.status === "Ranked").length} sources={data.sources} counties={counties} top={topCounties(data.rows)} fas={fas} options={pickerOptions(data.rows, selected)} />
+        <CountyPanel
+          county={selected} columns={data.columns} version={data.version} rankedCount={counties.filter((c) => c.status === "Ranked").length}
+          sources={data.sources} counties={counties} top={topCounties(data.rows)} fas={fas} options={pickerOptions(data.rows, selected)} ahrf={data.ahrf ?? null}
+        />
       </div>
     </div>
     </MapHover>

@@ -1,6 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { fetchAll } from '../db/fetch-all';
 import { COUNTIES } from '../synthetic/generate';
+import { AHRF_FIELDS } from '../trust/hrsa-citation';
+import { ahrfPanel, type AhrfPanelModel, type Audience } from './ahrf-panel';
 import { NeedBins } from './bins';
 import { FasCounties, type FasRow } from './fas-counties';
 import { NeedRank } from './rank';
@@ -8,12 +10,14 @@ import type { NeedComponent } from '../need-score/compute';
 import { PARTIAL_OK } from '../need-score/derived';
 import { reliabilityFlags, type ShownFlag } from '../need-score/reliability';
 
+const AHRF_CODE = new Set<string>(AHRF_FIELDS);
+
 export type ConfigRow = { version: string; created_at: string; approved_by: string | null; weights?: Record<string, number> | null };
 export type ScoreRow = { version: string; geo_fips: string; score: number | string; components?: Record<string, NeedComponent> | null };
 export type IndicatorRow = { source_id: string; indicator_code: string; geo_fips: string; value: number | string | null; moe: number | string | null; unit: string | null; vintage: string };
 export type SourceRow = { id: string; name: string; last_success_at: string | null };
 export type NeedInput = { configs: ConfigRow[]; scores: ScoreRow[]; indicators: IndicatorRow[]; sources: SourceRow[]; fas: FasRow[] };
-export type BuildOptions = { fas?: boolean };
+export type BuildOptions = { fas?: boolean; county?: string; audience?: Audience };
 export type CountyRow = {
   fips: string; name: string; fas: boolean; rank: string; score: string; bin: string; status: string; cells: Record<string, string>; value: number | null; binNo: number | null;
   /** Numeric indicator values behind `cells` (null when not loaded or not published), for comparisons. */ values: Record<string, number | null>;
@@ -23,7 +27,7 @@ export type CountyRow = {
 export type Column = { code: string; label: string; note: string; unit: string | null };
 export type ColumnSource = { code: string; name: string; vintage: string; asOf: string };
 /** `rows` honours the FAS filter; `counties` is always all 29 (the map greys non-FAS counties instead of dropping them). */
-export type NeedTableData = { version: string | null; hasData: boolean; columns: Column[]; sources: ColumnSource[]; rows: CountyRow[]; counties: CountyRow[]; footer: string };
+export type NeedTableData = { version: string | null; hasData: boolean; columns: Column[]; sources: ColumnSource[]; rows: CountyRow[]; counties: CountyRow[]; footer: string; /** Selected county, trimmed for the audience. */ ahrf?: AhrfPanelModel | null };
 
 export const NOT_YET = 'Not available yet';
 export const NOT_PUBLISHED = 'Not published';
@@ -148,7 +152,7 @@ export class NeedMapQuery {
   static build(input: NeedInput, opts: BuildOptions = {}): NeedTableData {
     const config = NeedMapQuery.approved(input.configs), version = config?.version ?? null;
     const fas = FasCounties.fromRows(input.fas);
-    const indicators = NeedMapQuery.latest(input.indicators);
+    const indicators = NeedMapQuery.latest(input.indicators.filter((i) => !AHRF_CODE.has(i.indicator_code)));
     const codes = [...new Set(indicators.map((i) => i.indicator_code))].sort();
     const sources = codes.map((code) => NeedMapQuery.columnSource(indicators.find((i) => i.indicator_code === code) as IndicatorRow, input.sources));
     const columns = sources.map((s) => ({ code: s.code, label: NeedMapQuery.label(s.code), note: `${s.name} ${s.vintage}`, unit: indicators.find((i) => i.indicator_code === s.code)?.unit ?? null }));
@@ -189,12 +193,11 @@ export class NeedMapQuery {
     for (const r of [configs, scores, sources, fas]) {
       if (r.error) throw new Error(r.error.message);
     }
-    return NeedMapQuery.build({
-      configs: configs.data ?? [],
-      scores: scores.data ?? [],
-      indicators,
-      sources: sources.data ?? [],
-      fas: fas.data ?? [],
+    const built = NeedMapQuery.build({
+      configs: configs.data ?? [], scores: scores.data ?? [], indicators, sources: sources.data ?? [], fas: fas.data ?? [],
     }, opts);
+    const county = opts.county && /^49\d{3}$/.test(opts.county) ? opts.county : '';
+    const scored = built.counties.map((c) => ({ fips: c.fips, score: c.value }));
+    return { ...built, ahrf: county ? ahrfPanel(indicators, county, opts.audience ?? 'public', scored) : null };
   }
 }
