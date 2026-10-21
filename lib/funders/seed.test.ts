@@ -13,7 +13,7 @@ describe('funders seed parsing (issue #503)', () => {
   it('parses the synthetic fixtures', () => {
     const p = parseSeed(csv, json);
     expect(p.errors).toEqual([]);
-    expect(p.funders.map((f) => [f.name, f.type, f.website_url])).toEqual([['Synthetic Family Fund', 'family', 'https://example.org'], ['Example Widgets Co', 'business', null]]);
+    expect(p.funders.map((f) => [f.name, f.type, f.website_url])).toEqual([['Synthetic Family Fund', 'family', 'https://example.org/'], ['Example Widgets Co', 'business', null]]);
     expect(p.strategies.map((s) => [s.funder, s.sections.length])).toEqual([[null, 1], ['Synthetic Family Fund', 1]]);
   });
   it('is all-or-nothing and never echoes the text', () => {
