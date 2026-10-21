@@ -1,5 +1,5 @@
 {
-  "name": "CasePilot FAS",
+  "name": "FAS Evidence",
   "user": "ubuntu",
   "install": "bash .cursor/install.sh",
   "start": "bash .cursor/start.sh"
