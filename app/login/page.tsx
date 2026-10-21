@@ -5,12 +5,12 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { CircleAlert } from 'lucide-react';
 import { Page, FormField, Skeleton } from '@/components/layout';
 import { ExplainCard, Hint } from '@/components/trust/explain';
-import { Wordmark } from '@/components/shell/ShellFrame';
+import { Wordmark } from '@/components/shell/Wordmark';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ORGANIZATION_NAME, PRODUCT_NAME } from '@/lib/branding';
-import { createClient } from '@/lib/supabase/client';
+import { supabaseConfigured } from '@/lib/supabase/configured';
 import { safeRedirect } from '@/lib/auth/role-guards';
 import { LOGIN_UNAVAILABLE, mapLoginError, UNAVAILABLE_ERROR, UNAVAILABLE_HINT, type LoginError } from '@/lib/auth/login-errors';
 import { syntheticBadgeVisible } from '@/lib/shell/nav';
@@ -42,7 +42,7 @@ function LoginForm() {
   const params = useSearchParams();
   const rawRedirect = params.get('redirect');
   const expired = params.get('reason') === 'expired';
-  const client = createClient();
+  const client = supabaseConfigured();
   useEffect(() => {
     if (error) alertRef.current?.focus();
   }, [error]);
