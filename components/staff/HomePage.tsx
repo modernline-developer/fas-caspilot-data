@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Grid, PageHeader, Stack } from "@/components/layout";
 import { HighlightsCard } from "@/components/staff/HighlightsCard";
+import { FundingCard } from "@/components/staff/FundingCard";
 import { NewsCard } from "@/components/staff/NewsCard";
 import { HomeTiles } from "@/components/staff/HomeTiles";
 import { TodoList } from "@/components/staff/TodoList";
@@ -12,6 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { NOT_AVAILABLE } from "@/lib/dashboard/cards";
 import { latestCompleteQuarter } from "@/lib/dashboard/filters";
 import type { FreshnessPageView } from "@/lib/freshness/query";
+import { Funding, type FundingCard as FundingData } from "@/lib/home/funding";
 import { Highlights, type Highlight } from "@/lib/home/highlights";
 import { dateEyebrow, firstName, greeting, sourceName, StaffHome, summary, vintageWords, type StaffHomeData } from "@/lib/staff/home";
 import { loadNews } from "@/lib/news/feed";
@@ -54,16 +56,17 @@ function PublicSources({ view }: { view: FreshnessPageView | null }) {
 /** A role's home (DS-10a): dated eyebrow, greeting, one sentence about the quarter, three KPI cards, then public sources beside that role's quick links. */
 export async function HomePage({ heading, links, actions, tag }: Props) {
   const now = new Date(), newsLoad = loadNews();
-  let data: StaffHomeData | null = null, name: string | null = null, highlights: Highlight[] | null = null;
+  let data: StaffHomeData | null = null, name: string | null = null, highlights: Highlight[] | null = null, funding: FundingData[] | null = null;
   try {
     const client = await createClient();
     if (client) {
       const user = (await client.auth.getUser()).data.user;
       name = firstName(user?.user_metadata);
       const meta = user?.app_metadata ?? {};
-      [data, highlights] = await Promise.all([
+      [data, highlights, funding] = await Promise.all([
         StaffHome.load(client, now, typeof meta.role === "string" ? meta.role : null, typeof meta.org_id === "string" ? meta.org_id : null),
         Highlights.load(client).catch((e: unknown) => { console.error(`[${tag}] highlights failed`, { message: e instanceof Error ? e.message : "unknown" }); return null; }),
+        Funding.load(client, now).catch((e: unknown) => { console.error(`[${tag}] funding failed`, { message: e instanceof Error ? e.message : "unknown" }); return null; }),
       ]);
     }
   } catch (e) {
@@ -85,6 +88,10 @@ export async function HomePage({ heading, links, actions, tag }: Props) {
       <Grid cols={2}>
         <HighlightsCard items={highlights} />
         <NewsCard view={news} />
+      </Grid>
+      <Grid cols={2}>
+        <FundingCard kind="government" card={funding?.[0] ?? null} />
+        <FundingCard kind="foundation" card={funding?.[1] ?? null} />
       </Grid>
       <TodoList view={data?.todo ?? null} />
       <Grid cols={2}>
