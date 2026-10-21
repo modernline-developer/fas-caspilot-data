@@ -17,5 +17,6 @@ describe("grant topics", () => {
     expect(parseTopic("nope")).toBeNull();
     expect(parseTopic(["mental-health", "x"])).toBeNull();
     expect(parseTopic(undefined)).toBeNull();
+    for (const key of ["constructor", "toString", "__proto__", "hasOwnProperty"]) expect(parseTopic(key)).toBeNull();
   });
 });

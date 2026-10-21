@@ -7,8 +7,8 @@ export const MENTAL_HEALTH_TERMS: string[] = ['mental health', 'behavioral healt
 export const TOPICS = { 'mental-health': 'Mental health' } as const;
 export type Topic = keyof typeof TOPICS;
 
-/** The topic named in the page's `?topic=` value; anything else (missing, repeated, unknown) means no filter. */
-export const parseTopic = (v: string | string[] | undefined): Topic | null => (typeof v === 'string' && v in TOPICS ? (v as Topic) : null);
+/** The topic named in the page's `?topic=` value; anything else (missing, repeated, unknown, or an inherited key like `constructor`) means no filter. */
+export const parseTopic = (v: string | string[] | undefined): Topic | null => (typeof v === 'string' && Object.hasOwn(TOPICS, v) ? (v as Topic) : null);
 
 /** True when the title or description holds a mental-health term; "physical therapy" and "trauma center" style senses do not count (see `hasTheme`). */
 export const isMentalHealth = (title: string, description: string | null): boolean => {
