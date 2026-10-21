@@ -3,10 +3,12 @@ import { expect, test, type Page } from "@playwright/test";
 
 /** DS-10a/b staff and admin home: dated greeting, one sentence, three explained KPI cards, the "Needs you" list, public sources in words beside the quick links. */
 test.setTimeout(120_000);
+/** Falls back to the local seed password (supabase/seed.sql); set E2E_PASSWORD for other targets (same as PR #507). */
+const PASSWORD = process.env.E2E_PASSWORD ?? "testpass123";
 async function signIn(page: Page, email: string) {
   await page.goto("/login");
   await page.fill("#email", email);
-  await page.fill("#password", "testpass123");
+  await page.fill("#password", PASSWORD);
   await Promise.all([page.waitForURL((url) => !url.pathname.includes("/login"), { timeout: 10000 }), page.click("button[type=submit]")]);
 }
 const axe = (page: Page) => new AxeBuilder({ page }).analyze().then((r) => r.violations.filter((v) => v.impact === "serious" || v.impact === "critical"));
@@ -22,14 +24,17 @@ for (const [email, path, primary, heading] of [["staff@example.test", "/staff", 
       await expect(page.locator("[data-slot=page-header] p").first()).toHaveText(WEEKDAY);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Good (morning|afternoon|evening)$/);
       await expect(page.locator("[data-slot=page-header]").getByRole("link", { name: primary })).toBeVisible();
-      // AC2: one sentence in words, never an example number from the artboard.
-      await expect(page.locator("[data-slot=home-summary]")).toHaveText(/^(Families|Too few families|No first sessions|This quarter's numbers)/);
+      // AC2: one sentence in words, never an example number from the artboard. With no FAS applications (fas-dev after the
+      // synthetic cleanup) it is the not-started sentence; with seed or real data it is one of the data sentences.
+      await expect(page.locator("[data-slot=home-summary]")).toHaveText(/^(Families|Too few families|No first sessions|This quarter's numbers|No applications yet\. FAS applications haven't started\.$)/);
       // AC3 + AC4: three cards; every state is named; the hatch only with a footer n between 1 and 10.
       const tiles = page.locator("[data-slot=home-tile]");
       await expect(tiles).toHaveCount(3);
       expect(await tiles.evaluateAll((els) => els.map((e) => e.getAttribute("data-metric")))).toEqual(["m1", "m2", "m4"]);
+      // 'not-started' is valid only when the summary is the not-started sentence (no FAS applications yet).
+      const notStarted = (await page.locator("[data-slot=home-summary]").textContent())?.trim() === "No applications yet. FAS applications haven't started.";
       for (const t of await tiles.all()) {
-        await expect(t).toHaveAttribute("data-state", /^(value|suppressed|no-data|not-available|error)$/);
+        await expect(t).toHaveAttribute("data-state", notStarted ? /^(value|suppressed|no-data|not-started|not-available|error)$/ : /^(value|suppressed|no-data|not-available|error)$/);
         await expect(t.locator("h2 [data-slot=explain-trigger]")).toHaveText(/.+/);
         const state = await t.getAttribute("data-state");
         if (state === "suppressed") await expect(t.locator("[data-slot=source-footer]")).toHaveText(/n < 11 ·/);
@@ -88,7 +93,11 @@ for (const [email, path, primary, heading] of [["staff@example.test", "/staff", 
   });
 }
 
+// other@example.test exists only in supabase/seed.sql. Run this test only against the local seed (PLAYWRIGHT_BASE_URL unset)
+// or when E2E_SEED_USERS=1 says the target has the seed users; hosted previews skip it.
+const SEED_USERS = !process.env.PLAYWRIGHT_BASE_URL || process.env.E2E_SEED_USERS === "1";
 test("staff home shows not-started cards when the org has no application or episode rows in the period", async ({ page }) => {
+  test.skip(!SEED_USERS, "other@example.test is a seed-only user; set E2E_SEED_USERS=1 if the target has it");
   await signIn(page, "other@example.test");
   expect((await page.goto("/staff"))?.status()).toBe(200);
   await expect(page.locator("[data-slot=home-summary]")).toHaveText("No applications yet. FAS applications haven't started.");
