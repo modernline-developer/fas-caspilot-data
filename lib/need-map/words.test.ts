@@ -35,6 +35,10 @@ describe('DS-11b map words', () => {
     const rich = hoverWords(find('49033'), data.counties, columns, 'v2-synthetic');
     expect([rich.rows[0], rich.rows[3]]).toEqual([['Rank', '1 of 26'], ['FAS county', undefined]]);
   });
+  it('D-042 amendment: a partial county says so beside its need score', () => {
+    const partial = hoverWords({ ...find('49011'), partial: ['Juvenile court filings per 1,000 residents'] }, data.counties, columns, 'v2-synthetic');
+    expect(partial.rows[1]).toEqual(['Need score', '−0.80 (partial: no juvenile court filings)']);
+  });
   it('explains a county with no score instead of inventing a rank', () => {
     const daggett = hoverWords(find('49009'), data.counties, columns, 'v2-synthetic');
     expect(daggett.term.plain).toBe('No need score, so no rank or band. Its public measures are in the county panel.');

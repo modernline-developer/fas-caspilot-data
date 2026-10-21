@@ -47,7 +47,7 @@ for (const [variant, query, scope] of [["grant", "variant=grant&county=49035", "
     expect(await axe(page)).toEqual([]);
     expect(await page.setViewportSize({ width: 375, height: 800 }).then(() => page.evaluate(() => document.documentElement.scrollWidth))).toBe(375);
     await page.setViewportSize({ width: 816, height: 1056 });
-    const print = page.getByRole("button", { name: "Print / Save as PDF" });
+    const print = page.getByRole("button", { name: "Print / Save as PDF", exact: true });
     await expect(print).toBeVisible().then(() => page.emulateMedia({ media: "print" }));
     await expect(print).toBeHidden();
     await expect(page.locator("[data-slot=packet-controls]")).toBeHidden();
@@ -145,12 +145,12 @@ test("AC2: figure tiles share one explain layer; hover, focus and Enter show the
   expect(await axe(page)).toEqual([]);
 });
 
-test("AC3: Variant, County and both downloads carry hints that read the same on hover and on focus; 44 px triggers at 375", async ({ page }) => {
+test("AC3: Variant, County, Print / Save as PDF and both downloads carry hints that read the same on hover and on focus; 44 px triggers at 375", async ({ page }) => {
   await signIn(page, "staff@example.test");
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, "/staff/packets?variant=grant&county=49035");
   const controls =page.locator("[data-slot=packet-controls]"), tip = page.locator("[data-slot=tooltip-content]").first();
-  await expect(controls.locator("[data-slot=hint-trigger]")).toHaveCount(4);
+  await expect(controls.locator("[data-slot=hint-trigger]")).toHaveCount(5);
   const same = async (name: string, pattern: RegExp) => {
     const trigger = controls.getByRole("button", { name: `About ${name}`, exact: true });
     await hoverUntil(trigger, tip);
@@ -166,11 +166,12 @@ test("AC3: Variant, County and both downloads carry hints that read the same on 
   await same("County", /^Limits the grant attachment to one Utah county/);
   await same("Download Word (.docx)", /^A Word file of this packet.*month or quarter only/);
   await same("Download CSV appendix", /^A spreadsheet of the figures only.*month or quarter only\.$/);
+  await same("Print / Save as PDF", /^Opens your browser's print window: choose Save as PDF\..*same privacy checks/);
   await expect(page.locator("#variant")).toHaveAccessibleName("Variant");
   await page.setViewportSize({ width: 375, height: 812 });
   await open(page, "/staff/packets?variant=grant&county=49035");
   const triggers = controls.locator("[data-slot=hint-trigger]");
-  await expect(triggers).toHaveCount(4);
+  await expect(triggers).toHaveCount(5);
   for (const t of await triggers.all()) {
     await expect(t).toBeVisible();
     const b = (await t.boundingBox())!;

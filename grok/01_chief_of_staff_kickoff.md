@@ -24,7 +24,7 @@ The source of truth for *what* to build is the repo: read `AGENTS.md`, `docs/PRD
 
 | Bot | Owns | Gets from you | Gives back |
 |---|---|---|---|
-| **Engineer Supervisor** | Turning plan milestones into task packets (`Route: Claude` / `Route: Copilot`); pinging QA and Design on `READY FOR QA`; squash-merging after QA PASS (D-053) | Approved phase plan | Merged PRs + QA requests |
+| **Engineer Supervisor** | Turning plan milestones into task packets (`Route: Claude` / `Route: Copilot`); pinging QA on `READY FOR QA` (Design is paused, D-057); squash-merging after QA PASS (D-053) | Approved phase plan | Merged PRs + QA requests |
 | **Engineer (Claude Code)** | All features and long coding, in Claude Code cloud sessions on `claude/*` branches, one packet at a time (D-051) | Packet issues labeled `Route: Claude` (via Supervisor) | PR + one `harness/progress/` entry file (D-041, D-052) + `READY FOR QA @ <sha>` |
 | **Copilot** | Small issues of about 150 lines or fewer, labeled `Route: Copilot` (`harness/COPILOT_ROUTING.md`) | Issues labeled `Route: Copilot` | PR + one `harness/progress/` entry file |
 | **Deep Research** | Verifying data sources, licenses, API details, NOFO criteria, award records | Research questions | Source cards with citations, dates and VERIFIED / ESTIMATE / INFERENCE labels |

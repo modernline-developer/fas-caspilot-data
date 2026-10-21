@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOARD_FOOTER, CRUMB, crumbFor, HIDDEN_LABELS, navActive, navForRole, roleLabel, syntheticBadgeVisible } from "./nav";
+import { BOARD_FOOTER, CRUMB, crumbFor, NO_ACCESS_CRUMB, HIDDEN_LABELS, navActive, navForRole, roleLabel, syntheticBadgeVisible } from "./nav";
 
 describe("DS-02 nav", () => {
   it("shows only existing routes for each role", () => {
@@ -40,6 +40,13 @@ describe("DS-02 nav", () => {
   });
 });
 
+describe("account menu role label (#101)", () => {
+  it("reads No role assigned for a user with no role, and the usual labels otherwise", () => {
+    for (const role of ["unknown", "", "other", "constructor", "toString"]) expect(roleLabel(role)).toBe("No role assigned");
+    expect([roleLabel("admin"), roleLabel("staff"), roleLabel("board_viewer")]).toEqual(["Admin", "Staff", "Board · read-only"]);
+  });
+});
+
 describe("shell breadcrumb", () => {
   it("shows Account not set up for a user with no role, whatever the URL", () => {
     for (const role of ["unknown", "", "other", "constructor", "toString"]) {
@@ -47,6 +54,14 @@ describe("shell breadcrumb", () => {
         expect(crumbFor(role, path, "FAS Evidence")).toBe("Account not set up");
       }
     }
+  });
+
+  it("reads No access on the 403 page for every role, whatever page they were blocked from (#87)", () => {
+    expect(NO_ACCESS_CRUMB).toBe("No access");
+    for (const role of ["admin", "staff", "board_viewer"]) {
+      for (const path of ["/staff", "/admin", "/board", "/403", "/nope"]) expect(crumbFor(role, path, "FAS Evidence", true), `${role} ${path}`).toBe("No access");
+    }
+    for (const role of ["unknown", "", "constructor"]) expect(crumbFor(role, "/admin", "FAS Evidence", true)).toBe("Account not set up");
   });
 
   it("keeps the existing crumbs for roles that have a home", () => {

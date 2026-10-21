@@ -21,3 +21,18 @@ export function reliabilityFlags(components: Record<string, NeedComponent> | nul
 export function flagRows(f: ShownFlag): [string, string][] {
   return [['Input', f.label], ['CV', `${f.cv.toFixed(1)}%`], ['Value', String(f.value)], ['Source row', `${f.source} ${f.vintage}`], ['Ingest run', f.ingest_run_id ?? 'Not recorded']];
 }
+
+/** D-042 amendment: a county scored without an input its source did not publish for it. */
+export const PARTIAL_SCORE = {
+  id: 'partial_score',
+  title: 'Partial score',
+  plain: "Utah Courts did not publish juvenile court filings for this county, so its score uses the other inputs with their weights scaled up. It is still ranked; read it with care.",
+} as const;
+
+/** What a screen reader hears on the marker, without opening its card. */
+export const PARTIAL_LABEL = 'Partial score, no juvenile court filings';
+
+/** Explain-card rows for a partial score: what is missing and how the weights changed. */
+export function partialRows(missing: string[]): [string, string][] {
+  return [['Missing input', missing.join(', ')], ['Weights', 'The remaining weights are scaled to sum to 1 (D-042 amendment)']];
+}

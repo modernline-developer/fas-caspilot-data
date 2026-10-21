@@ -16,7 +16,7 @@ describe("error frame viewer", () => {
     await expect(resolveErrorViewer(() => Promise.resolve(viewer))).resolves.toEqual(viewer);
     expect(shellDisplayName("admin@example.test")).toBe("admin@example.test");
     expect(shellDisplayName(null)).toBe("Signed in");
-    expect(readFileSync(join(root, "components/shell/AppShell.tsx"), "utf8")).toMatch(/name=\{user\.email \?\? "Signed in"\}/);
+    expect(readFileSync(join(root, "components/shell/ShellLoader.tsx"), "utf8")).toMatch(/name=\{user\.email \?\? "Signed in"\}/);
     expect(readFileSync(join(root, "components/status/ErrorFrame.tsx"), "utf8")).toMatch(/name=\{shellDisplayName\(viewer\.email\)\}/);
     expect(readFileSync(join(root, "components/status/ErrorFrame.tsx"), "utf8")).not.toMatch(/name="Signed in"/);
   });

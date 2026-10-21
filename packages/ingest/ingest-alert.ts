@@ -1,9 +1,12 @@
+/** Public-source ingest metadata only. No `kind` means failure. `issueNumber` is the open alert issue a recovery closes (fallback only; n8n looks it up). */
 export type IngestAlertPayload = {
   source: string;
-  status: 'error';
+  status: 'error' | 'ok';
+  kind?: 'failure' | 'recovered';
   error: string;
   ingestRunId: string | null;
   at: string;
+  issueNumber?: number;
 };
 
 /** Posts failed runs to the n8n alert webhook. Never throws: a broken alert must not mask the ingest error. */
@@ -36,7 +39,12 @@ export class IngestAlert {
     now: Date = new Date(),
   ): IngestAlertPayload {
     const raw = error instanceof Error ? error.message : 'ingest failed';
-    return { source, status: 'error', error: IngestAlert.redact(raw, env), ingestRunId, at: now.toISOString() };
+    return { source, status: 'error', kind: 'failure', error: IngestAlert.redact(raw, env), ingestRunId, at: now.toISOString() };
+  }
+
+  /** Ends a failure streak: n8n closes the open `Ingest failed: <source>` issue and emails once (the fallback closes `issueNumber`). */
+  static recovered(source: string, issueNumber: number, now: Date = new Date()): IngestAlertPayload {
+    return { source, status: 'ok', kind: 'recovered', error: '', ingestRunId: null, at: now.toISOString(), issueNumber };
   }
 
   /** Shared secret checked by the n8n Webhook node's Header Auth; omitted when unset. */
@@ -80,7 +88,7 @@ export class IngestAlert {
     return IngestAlert.githubIssue(payload, env, httpFetch);
   }
 
-  /** Fallback when n8n is unreachable: opens the same issue the n8n workflow would. */
+  /** Fallback when n8n is unreachable: opens (or, on recovery, closes) the same issue the n8n workflow would. */
   static async githubIssue(
     payload: IngestAlertPayload,
     env: Record<string, string | undefined>,
@@ -92,15 +100,20 @@ export class IngestAlert {
       return false;
     }
     const repo = env.INGEST_ALERT_GITHUB_REPO || 'aimogga/fas-caspilot-data';
+    const recovered = payload.kind === 'recovered';
+    if (recovered && !payload.issueNumber) return false;
+    const headers = { accept: 'application/vnd.github+json', authorization: `Bearer ${token}`, 'content-type': 'application/json' };
+    // TP-0013: the open `Ingest failed: <source>` issue is the streak; a repeat failure adds nothing.
+    const open = recovered ? null : await IngestAlert.openIssue(payload.source, repo, headers, httpFetch);
+    if (open) {
+      console.info(`ingest-alert: issue #${open} already open for ${payload.source}; not opening another`);
+      return true;
+    }
     try {
-      const res = await httpFetch(`https://api.github.com/repos/${repo}/issues`, {
-        method: 'POST',
-        headers: {
-          accept: 'application/vnd.github+json',
-          authorization: `Bearer ${token}`,
-          'content-type': 'application/json',
-        },
-        body: JSON.stringify({
+      const res = await httpFetch(`https://api.github.com/repos/${repo}/issues${recovered ? `/${payload.issueNumber}` : ''}`, {
+        method: recovered ? 'PATCH' : 'POST',
+        headers,
+        body: JSON.stringify(recovered ? { state: 'closed' } : {
           title: `Ingest failed: ${payload.source}`,
           body: `Source: ${payload.source}\nAt: ${payload.at}\nIngest run: ${payload.ingestRunId}\nError: ${payload.error}\nDelivered-by: app-fallback`,
           labels: ['ingest-alert'],
@@ -111,11 +124,23 @@ export class IngestAlert {
         return false;
       }
       const issue = (await res.json().catch(() => null)) as { number?: number } | null;
-      console.info(`ingest-alert: opened issue #${issue?.number} for run ${payload.ingestRunId}`);
+      console.info(`ingest-alert: ${recovered ? 'closed' : 'opened'} issue #${issue?.number} for run ${payload.ingestRunId}`);
       return true;
     } catch {
       console.warn('ingest alert: GitHub issue fallback request failed');
       return false;
+    }
+  }
+
+  /** Number of the open `Ingest failed: <source>` issue, or null. A failed listing returns null so the alert still goes out (fail open). */
+  static async openIssue(source: string, repo: string, headers: Record<string, string>, httpFetch: typeof fetch): Promise<number | null> {
+    try {
+      const res = await httpFetch(`https://api.github.com/repos/${repo}/issues?labels=ingest-alert&state=open&per_page=100`, { method: 'GET', headers });
+      if (!res.ok) return null;
+      const issues = (await res.json().catch(() => [])) as Array<{ number?: number; title?: string }>;
+      return issues.find((i) => i.title === `Ingest failed: ${source}`)?.number ?? null;
+    } catch {
+      return null;
     }
   }
 }

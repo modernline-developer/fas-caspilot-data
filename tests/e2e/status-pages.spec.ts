@@ -69,6 +69,7 @@ test("403 for board on /staff shows plain-text guidance in the shell", async ({ 
   await expect(card.getByRole("link", { name: "Go to Board dashboard" })).toHaveAttribute("href", "/board");
   await expect(card.locator("[data-slot=status-footnote] code")).toHaveText("/staff");
   await expect(page.locator("[data-slot=app-shell]")).toBeVisible();
+  await expect(page.locator("[data-slot=crumbs]")).toHaveText("No access"); // #87: not the blocked page's crumb
   expect(await card.innerText()).not.toMatch(LEAKS);
   // DS-14: the H1 takes focus on load, the role name explains itself the same way on hover and focus, no claim the app cannot keep.
   await expect(card.locator("h1")).toBeFocused();

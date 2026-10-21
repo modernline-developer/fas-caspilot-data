@@ -5,9 +5,10 @@ import { NeedBins } from './bins';
 import { FasCounties, type FasRow } from './fas-counties';
 import { NeedRank } from './rank';
 import type { NeedComponent } from '../need-score/compute';
+import { PARTIAL_OK } from '../need-score/derived';
 import { reliabilityFlags, type ShownFlag } from '../need-score/reliability';
 
-export type ConfigRow = { version: string; created_at: string; approved_by: string | null };
+export type ConfigRow = { version: string; created_at: string; approved_by: string | null; weights?: Record<string, number> | null };
 export type ScoreRow = { version: string; geo_fips: string; score: number | string; components?: Record<string, NeedComponent> | null };
 export type IndicatorRow = { source_id: string; indicator_code: string; geo_fips: string; value: number | string | null; moe: number | string | null; unit: string | null; vintage: string };
 export type SourceRow = { id: string; name: string; last_success_at: string | null };
@@ -17,6 +18,7 @@ export type CountyRow = {
   fips: string; name: string; fas: boolean; rank: string; score: string; bin: string; status: string; cells: Record<string, string>; value: number | null; binNo: number | null;
   /** Numeric indicator values behind `cells` (null when not loaded or not published), for comparisons. */ values: Record<string, number | null>;
   /** F-210c: inputs marked low reliability in this county's stored score (still scored, never hidden). */ flags?: ShownFlag[];
+  /** D-042 amendment: labels of the inputs a partial score was computed without (empty for a full score). */ partial?: string[];
 };
 export type Column = { code: string; label: string; note: string; unit: string | null };
 export type ColumnSource = { code: string; name: string; vintage: string; asOf: string };
@@ -69,7 +71,8 @@ export class NeedMapQuery {
   /** Row label: `<Name> County, rank n of N, need score ±x.xx` or `<Name> County, not published`; `, FAS county` appended for service counties. */
   static rowLabel(row: CountyRow): string {
     const base = row.status === 'Ranked' ? `${row.name}, rank ${row.rank}, need score ${row.score}` : `${row.name}, ${row.status.toLowerCase()}`;
-    return row.fas ? `${base}, FAS county` : base;
+    const part = row.status === 'Ranked' && row.partial?.length ? `${base}, partial score` : base;
+    return row.fas ? `${part}, FAS county` : part;
   }
 
   static eyebrow(role: unknown): string {
@@ -129,6 +132,12 @@ export class NeedMapQuery {
     });
   }
 
+  /** D-042 amendment: `PARTIAL_OK` inputs the approved weights use that a stored score has no component for, as labels. */
+  static partial(weights: Record<string, number> | null | undefined, components: Record<string, NeedComponent> | null | undefined): string[] {
+    if (!weights || !components || Object.keys(components).length === 0) return [];
+    return Object.keys(weights).filter((k) => PARTIAL_OK.has(k) && !(k in components)).map(NeedMapQuery.label);
+  }
+
   /** `latest` is the newest `last_success_at` among the sources in use (ISO). */
   static footer(version: string | null, sources: ColumnSource[], latest: string | null): string {
     const names = [...new Set(sources.map((s) => s.name))].join(', ') || NOT_YET;
@@ -137,7 +146,7 @@ export class NeedMapQuery {
 
   /** All 29 counties; `opts.fas` keeps FAS service counties only, each with its statewide rank. */
   static build(input: NeedInput, opts: BuildOptions = {}): NeedTableData {
-    const version = NeedMapQuery.approved(input.configs)?.version ?? null;
+    const config = NeedMapQuery.approved(input.configs), version = config?.version ?? null;
     const fas = FasCounties.fromRows(input.fas);
     const indicators = NeedMapQuery.latest(input.indicators);
     const codes = [...new Set(indicators.map((i) => i.indicator_code))].sort();
@@ -146,7 +155,7 @@ export class NeedMapQuery {
     const latest = input.sources.filter((s) => indicators.some((i) => i.source_id === s.id)).map((s) => s.last_success_at ?? '').sort().at(-1) || null;
     const scored = COUNTIES.map((c) => {
       const hit = input.scores.find((s) => s.version === version && s.geo_fips === c.fips);
-      return { fips: c.fips, score: hit ? Number(hit.score) : null, flags: NeedMapQuery.flags(hit?.components, input.sources) };
+      return { fips: c.fips, score: hit ? Number(hit.score) : null, flags: NeedMapQuery.flags(hit?.components, input.sources), partial: hit ? NeedMapQuery.partial(config?.weights, hit.components) : [] };
     });
     const ranks = NeedRank.rank(scored);
     const bins = NeedBins.assign(scored);
@@ -161,7 +170,7 @@ export class NeedMapQuery {
         rank: ranks.has(c.fips) ? `${ranks.get(c.fips)} of ${ranks.size}` : missing,
         score: score === null ? missing : NeedMapQuery.signed(score),
         bin: bins.has(c.fips) ? `${bins.get(c.fips)} of ${binMax}` : missing,
-        value: score, binNo: bins.get(c.fips) ?? null, flags: scored[i]?.flags ?? [] };
+        value: score, binNo: bins.get(c.fips) ?? null, flags: scored[i]?.flags ?? [], partial: scored[i]?.partial ?? [] };
     });
     counties.sort((a, b) => (ranks.get(a.fips) ?? Infinity) - (ranks.get(b.fips) ?? Infinity) || a.name.localeCompare(b.name));
     const rows = counties.filter((r) => !opts.fas || r.fas);
@@ -171,7 +180,7 @@ export class NeedMapQuery {
 
   static async load(client: SupabaseClient, opts: BuildOptions = {}): Promise<NeedTableData> {
     const [configs, scores, indicators, sources, fas] = await Promise.all([
-      client.from('need_score_config').select('version,created_at,approved_by'),
+      client.from('need_score_config').select('version,created_at,approved_by,weights'),
       client.from('need_score').select('version,geo_fips,score,components'),
       fetchAll<IndicatorRow>((from, to) => client.from('public_indicator').select('source_id,indicator_code,geo_fips,value,moe,unit,vintage').order('id').range(from, to)),
       client.from('source_registry').select('id,name,last_success_at'),

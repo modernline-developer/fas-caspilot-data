@@ -1,12 +1,20 @@
 // F-504c: n8n entry for the weekly fit-score recompute. Token auth is fail-closed; no FAS client data passes through here.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { IngestAlert } from '../../packages/ingest/ingest-alert';
+import { RateLimiter } from '../ingest/rate-limit';
 import { SahieHttp } from '../ingest/sahie-http';
+import { WinnerProfileHttp } from '../ingest/winner-profile-http';
+import { ProPublica } from '../../packages/ingest/propublica';
+import { AwardAbstracts } from './award-abstract';
 import { MatchQuery } from './match-query';
 
-export type RecomputeResult = { org_id: string; scored: number; config_id: string | null; reason?: string };
-export type RecomputeDeps = { env?: Record<string, string | undefined>; now?: Date; client?: SupabaseClient; recompute?: typeof MatchQuery.recompute };
+export type AbstractsRefresh = { opportunities: number; fetched: number; failed: number };
+export type RecomputeResult = { org_id: string; scored: number; config_id: string | null; reason?: string; abstracts?: AbstractsRefresh; profiles?: AbstractsRefresh };
+export type RecomputeDeps = { env?: Record<string, string | undefined>; now?: Date; client?: SupabaseClient; recompute?: typeof MatchQuery.recompute;
+  refresh?: (opportunityId: string) => Promise<{ fetched: number } | null>; refreshProfiles?: (opportunityId: string) => Promise<{ fetched: number } | null> };
 const SOURCE = 'grants-recompute';
+/** Best open matches whose past winners' abstracts and Form 990 profiles are refreshed after each weekly run (30-day caches; polite rate limits). */
+export const ABSTRACTS_TOP = 3;
 
 export class RecomputeHttp {
   /** Body is optional; `{ org_id }` narrows the run to one org. Anything else is a 400. */
@@ -33,9 +41,40 @@ export class RecomputeHttp {
     const now = deps.now ?? new Date();
     const recompute = deps.recompute ?? MatchQuery.recompute.bind(MatchQuery);
     const out: RecomputeResult[] = [];
+    // #402's beforeDraft: never throws, capped per opportunity; anything but "done" counts as failed.
+    const refresh = deps.refresh ?? ((oppId: string) => AwardAbstracts.beforeDraft(oppId, { env, client, now }).then((p) => (p.status === 'done' ? { fetched: p.fetched } : null)));
+    // One ProPublica limiter for the whole run (30/min across every opportunity); the weekly path may wait out the minute, a draft may not.
+    const limiter = new RateLimiter({ perMinute: ProPublica.PER_MINUTE });
+    const refreshProfiles = deps.refreshProfiles ?? ((oppId: string) => WinnerProfileHttp.refresh(oppId, { env, client, now, limiter, timeoutMs: 120_000 }));
     for (const id of await RecomputeHttp.orgIds(client, orgId)) {
       const r = await recompute(client, id, now);
-      out.push({ org_id: id, scored: r.scored, config_id: r.configId, ...(r.reason ? { reason: r.reason } : {}) });
+      const top = r.configId && !r.reason ? await RecomputeHttp.refreshTop(client, id, r.configId, now, { abstracts: refresh, profiles: refreshProfiles }) : undefined;
+      out.push({ org_id: id, scored: r.scored, config_id: r.configId, ...(r.reason ? { reason: r.reason } : {}), ...(top ?? {}) });
+    }
+    return out;
+  }
+
+  /** F-506b/c: abstracts and winner profiles follow the matches. The top scored rows written by this run (score > 0) get each refresh; a failure is counted, never fatal. */
+  static async refreshTop<K extends string>(client: SupabaseClient, orgId: string, configId: string, now: Date, refreshers: Record<K, NonNullable<RecomputeDeps['refresh']>>): Promise<Record<K, AbstractsRefresh>> {
+    const kinds = Object.keys(refreshers) as K[], counts = () => Object.fromEntries(kinds.map((k) => [k, { opportunities: 0, fetched: 0, failed: 0 }])) as Record<K, AbstractsRefresh>;
+    let top: { opportunity_id: string }[];
+    try {
+      const { data, error } = await client.from('match_result').select('opportunity_id').eq('org_id', orgId).eq('config_id', configId)
+        .gte('computed_at', now.toISOString()).gt('score', 0).order('score', { ascending: false }).limit(ABSTRACTS_TOP);
+      if (error) throw new Error(error.message);
+      top = (data ?? []) as { opportunity_id: string }[];
+    } catch {
+      console.error('[grants] top matches query failed; abstracts and winner profiles not refreshed');
+      const out = counts();
+      for (const k of kinds) out[k].failed = 1;
+      return out;
+    }
+    const out = counts();
+    for (const { opportunity_id } of top) {
+      for (const k of kinds) {
+        const r = await refreshers[k](opportunity_id);
+        if (r) { out[k].opportunities++; out[k].fetched += r.fetched; } else out[k].failed++;
+      }
     }
     return out;
   }

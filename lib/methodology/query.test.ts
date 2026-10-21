@@ -78,8 +78,21 @@ describe('F-210 methodology query', () => {
     expect(view?.limits).toEqual([
       ['Court filings are juvenile court only.', 'Justice court is left out (mostly traffic); district-court family cases (divorce, custody, protective orders) cannot be separated yet.'],
       ['Filings and population years can differ.', 'The per-1,000 rate divides Utah State Courts FY2026 filings by Census ACS 5-year 2024 population.'],
+      ['A county with no published juvenile court filings gets a partial score.', 'It is scored on the other inputs, with their weights scaled up to sum to 1, and is labeled partial on the need map and below (D-042 amendment).'],
       ['A county with no designated mental health shortage area counts as a shortage score of 0.', 'No designation means less shortage, so the county is still scored from its other inputs (D-042).'],
     ]);
     expect(MethodologyQuery.build(seed(), 'production')?.limits).toEqual([]);
+  });
+
+  it('D-042 amendment: lists each county whose stored v3 score has no juvenile filings component as partial', () => {
+    const weights = { uninsured_rate: 0.5, court_filings_juvenile_per_1000: 0.5 };
+    const comp = { value: 1, z: 0, weight: 1, vintage: '2023', source_id: SAHIE, ingest_run_id: 'run-u' };
+    const view = MethodologyQuery.build({ ...seed(), configs: [{ version: 'v3', weights, created_at: '2026-10-18', approved_by: ADMIN }], scores: [
+      { version: 'v3', geo_fips: '49009', score: 0.2, components: { uninsured_rate: { ...comp, base_weight: 0.5 } } },
+      { version: 'v3', geo_fips: '49035', score: 0.1, components: { uninsured_rate: { ...comp, weight: 0.5 }, court_filings_juvenile_per_1000: { ...comp, weight: 0.5 } } },
+    ] }, 'production');
+    expect(view?.partial).toEqual([{ fips: '49009', name: 'Daggett County', missing: ['Juvenile court filings per 1,000 residents'] }]);
+    expect(view?.scored).toBe(2);
+    expect(MethodologyQuery.build(seed(), 'production')?.partial).toEqual([]);
   });
 });

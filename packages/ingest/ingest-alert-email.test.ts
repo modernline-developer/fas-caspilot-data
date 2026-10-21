@@ -38,13 +38,14 @@ function emailOut(body: IngestAlertPayload, github: Record<string, unknown>): { 
 }
 
 describe('n8n ingest-failure-alert email path (F-201 AC2, D-047)', () => {
-  it('emails George after the GitHub issue, addresses from n8n env only, and ships inactive', () => {
+  it('emails George after the GitHub issue, with literal addresses (n8n blocks $env in nodes), and ships inactive', () => {
     expect(wf.active).toBe(false);
-    expect(next('Ingest failure webhook')).toEqual(['Open GitHub issue']);
+    expect(next('Ingest failure webhook')).toEqual(['List open alert issues']);
     expect(next('Open GitHub issue')).toEqual(['Format email alert']);
+    expect(next('Close GitHub issue')).toEqual(['Format email alert']);
     expect(next('Format email alert')).toEqual(['Send alert email']);
     expect(email.type).toBe('n8n-nodes-base.emailSend');
-    expect(email.parameters).toMatchObject({ toEmail: '={{ $env.ALERT_EMAIL_TO }}', fromEmail: '={{ $env.ALERT_EMAIL_FROM }}', emailFormat: 'text' });
+    expect(email.parameters).toMatchObject({ toEmail: 'george@connectionscs.com', fromEmail: 'george@casepilot.io', emailFormat: 'text' });
     // Send Email v2.1+ appends "This email was sent automatically with n8n" unless appendAttribution is false (George, 2026-10-19).
     expect(email.parameters.options).toMatchObject({ appendAttribution: false });
     // Reuses the SMTP credential George already has on n8n (the one the weekly grant digest sends with), so import links it.
@@ -64,7 +65,7 @@ describe('n8n ingest-failure-alert email path (F-201 AC2, D-047)', () => {
     expect(failed!.map((c) => c.node)).toEqual(['Mark email failure on issue']);
     const mark = node('Mark email failure on issue');
     expect(mark.type).toBe('n8n-nodes-base.github');
-    expect(mark.parameters).toMatchObject({ resource: 'issue', operation: 'edit', issueNumber: "={{ $('Open GitHub issue').item.json.number }}" });
+    expect(mark.parameters).toMatchObject({ resource: 'issue', operation: 'edit', issueNumber: "={{ $('Format email alert').item.json.number }}" });
     const edit = mark.parameters.editFields as { body: string; labels: { label: string }[] };
     expect(edit.labels.map((l) => l.label)).toEqual(['ingest-alert', 'email-failed']);
     const body: IngestAlertPayload = { source: 'census-saipe', status: 'error', error: 'boom', ingestRunId: 'run-synth-9', at: '2099-01-01T00:00:00.000Z' };
@@ -75,11 +76,12 @@ describe('n8n ingest-failure-alert email path (F-201 AC2, D-047)', () => {
     expect(opened.split('\n').slice(0, 4).map((l) => l.split(':')[0])).toEqual(text.split('\n').slice(0, 4).map((l) => l.split(':')[0]));
   });
 
-  it('no n8n export holds a Slack webhook URL or token, and the alert workflow holds no literal email address', () => {
+  it('no n8n export holds a Slack webhook URL or token, and the alert workflow holds only the two approved addresses', () => {
     for (const f of readdirSync('n8n').filter((x) => x.endsWith('.json'))) {
       expect(readFileSync(`n8n/${f}`, 'utf8'), f).not.toMatch(/hooks\.slack\.com|xox[abposr]-/);
     }
-    expect(readFileSync('n8n/ingest-failure-alert.json', 'utf8')).not.toMatch(/[\w.+-]+@[\w-]+\.[\w.]+/);
+    const addresses = readFileSync('n8n/ingest-failure-alert.json', 'utf8').match(/[\w.+-]+@[\w-]+\.[\w.]+/g) ?? [];
+    expect(new Set(addresses)).toEqual(new Set(['george@casepilot.io', 'george@connectionscs.com']));
   });
 
   it('email carries source, error, run id, time and the GitHub issue link; the subject cannot carry a line break', () => {
@@ -97,6 +99,58 @@ describe('n8n ingest-failure-alert email path (F-201 AC2, D-047)', () => {
     expect(noIssue.text).toContain('Ingest run: none');
     expect(noIssue.text).toContain('Issue: not opened');
     expect(emailOut({ ...body, source: 'a\r\nBcc: x' }, {}).subject).toBe('FAS Evidence: ingest failed (a Bcc: x)');
+  });
+});
+
+describe('one email per failure streak, plus one on recovery (F-201 hardening)', () => {
+  type Cond = { leftValue: string; rightValue: unknown; operator: { operation: string } };
+  const fields = (name: string, body: Partial<IngestAlertPayload>, json: unknown) =>
+    Object.fromEntries((node(name).parameters.assignments as { assignments: { name: string; value: string }[] }).assignments
+      .map((a) => [a.name, evalExpr(a.value, { body: body as IngestAlertPayload, json: json as Record<string, unknown> })]));
+  const passes = (name: string, json: Record<string, unknown>) => (node(name).parameters.conditions as { conditions: Cond[] }).conditions.every((c) => {
+    const l = evalExpr(c.leftValue, { body: {} as IngestAlertPayload, json });
+    return c.operator.operation === 'gt' ? Number(l) > Number(c.rightValue) : l === c.rightValue;
+  });
+  /** Webhook body + the GitHub open-issue listing → which branch runs: open a new issue, close one, or nothing. */
+  const route = (body: Partial<IngestAlertPayload>, listing: unknown) => {
+    const found = fields('Find open issue', body, listing);
+    return { found, action: passes('New failure streak?', found) ? 'open' : passes('Recovered with open issue?', found) ? 'close' : 'skip' };
+  };
+  const fail: Partial<IngestAlertPayload> = { source: 'census-saipe', kind: 'failure', error: 'boom' };
+  const issue = (number: number, source: string, extra = {}) => ({ number, title: `Ingest failed: ${source}`, state: 'open', ...extra });
+
+  it('looks up open alert issues first, then branches: new streak → open issue, recovered with an issue → close it', () => {
+    expect(next('List open alert issues')).toEqual(['Find open issue']);
+    expect(next('Find open issue')).toEqual(['New failure streak?']);
+    expect(wf.connections['New failure streak?']!.main.map((o) => o.map((c) => c.node))).toEqual([['Open GitHub issue'], ['Recovered with open issue?']]);
+    expect(wf.connections['Recovered with open issue?']!.main.map((o) => o.map((c) => c.node))).toEqual([['Close GitHub issue'], []]);
+    expect(node('List open alert issues').onError).toBe('continueRegularOutput');
+    expect(node('Close GitHub issue').parameters).toMatchObject({ operation: 'edit', editFields: { state: 'closed' } });
+  });
+
+  it('first failure opens an issue and emails; a repeat in the same streak sends nothing; a failed lookup still alerts', () => {
+    expect(route(fail, { body: [issue(3, 'other-src')] }).action).toBe('open');
+    expect(route(fail, { body: [issue(5, 'census-saipe')] }).action).toBe('skip');
+    expect(route({ ...fail, kind: undefined }, { body: [issue(5, 'census-saipe', { pull_request: {} })] }).action).toBe('open');
+    expect(route(fail, { error: { message: 'Bad credentials' } }).action).toBe('open');
+  });
+
+  it('the new-streak issue carries source, time, run and error although its input is the Find open issue item', () => {
+    const body = { ...fail, status: 'error', ingestRunId: 'run-synth-9', at: '2099-01-01T00:00:00.000Z' } as IngestAlertPayload;
+    const { found, action } = route(body, { body: [issue(3, 'other-src')] });
+    expect(action).toBe('open');
+    const open = node('Open GitHub issue').parameters;
+    expect(fill(String(open.title), { body, json: found })).toBe('Ingest failed: census-saipe');
+    expect(fill(String(open.body), { body, json: found })).toBe('Source: census-saipe\nAt: 2099-01-01T00:00:00.000Z\nIngest run: run-synth-9\nError: boom\nDelivered-by: n8n');
+  });
+
+  it('recovery closes the open issue and emails "recovered" once; with no open issue it sends nothing', () => {
+    const rec = IngestAlert.recovered('census-saipe', 5, new Date('2099-01-03T00:00:00Z'));
+    expect(route(rec, { body: [issue(5, 'census-saipe')] })).toMatchObject({ action: 'close', found: { issueNumber: 5 } });
+    expect(route(rec, { body: [] }).action).toBe('skip');
+    const { subject, text } = emailOut(rec, { html_url: 'https://github.com/syn/repo/issues/5', number: 5 });
+    expect(subject).toBe('FAS Evidence: ingest recovered (census-saipe)');
+    expect(text).toContain('Ingest recovered: census-saipe\nError: none (succeeded again; issue closed)');
   });
 });
 

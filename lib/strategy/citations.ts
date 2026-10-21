@@ -34,9 +34,24 @@ export function numbersIn(text: string): number[] {
   return out;
 }
 
-/** A written number matches a stored value at its own rounding (or 0.5%); fractions (rates, |v| ≤ 1) also match as percents. */
-export const matches = (n: number, facts: Fact[]) => facts.some((f) => Object.values(f.values).some((v) => v !== null &&
-  (Math.abs(v) <= 1 ? [v, v * 100] : [v]).some((c) => Math.abs(n - c) <= Math.max(0.005 * Math.abs(c), 0.5 * (Number.isInteger(n) ? 1 : 0.1)))));
+const MONEY_KEY = /award|amount|median|min|max|floor|ceiling|revenue|expenses/;
+/** How a stored value reads to a non-data reader: fraction rates as percents (0.675 → 67.5%), money as dollars (1520 → $1,520). The prompt shows it beside each value. */
+export function displayValue(f: Fact, key: string, v: number): string {
+  if (/year/.test(key)) return String(v);
+  if (f.source?.unit === 'percent') return `${v}%`;
+  const own = key === 'value'; // a metric's label names what its `value` is; `n` stays a count
+  if (Math.abs(v) <= 1 && (/share|rate/.test(key) || (own && /\b(rate|share)\b/i.test(f.label)))) return `${Math.round(v * 1000) / 10}%`;
+  if (MONEY_KEY.test(key) || (own && /\bUSD\b/.test(f.label))) return `$${Math.round(v).toLocaleString('en-US')}`;
+  return v.toLocaleString('en-US');
+}
+
+const roundTo = (c: number, d: number) => Math.round(c * 10 ** d + 1e-9) / 10 ** d;
+/** A written number is the stored value, or its percent form for a fraction, at the written number's own rounding: 0.675 matches 0.675, 67.5% or 68%, never 67%; 1520 matches $1,520, never $1,500. */
+export const matchesValue = (n: number, v: number) => (Math.abs(v) <= 1 ? [v, v * 100] : [v])
+  .some((c) => Math.abs(n - roundTo(c, (String(n).split('.')[1] ?? '').length)) < 1e-9 * Math.max(1, Math.abs(n)));
+/** A written number matches a value of a cited fact, or a number written in its label or vintage ("12 months ending"). */
+export const matches = (n: number, facts: Fact[]) => facts.some((f) => Object.values(f.values).some((v) => v !== null && matchesValue(n, v))
+  || numbersIn(`${f.label} ${f.source?.vintage ?? ''}`).includes(n));
 
 /** 12+ consecutive words shared with a stored award description or abstract. */
 export function copyHits(texts: { path: string; text: string }[], abstracts: Snapshot['abstracts'], n = 12): CitationReport['copied'] {

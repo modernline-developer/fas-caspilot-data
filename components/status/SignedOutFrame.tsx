@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Page } from "@/components/layout";
-import { Wordmark } from "@/components/shell/ShellFrame";
+import { Wordmark } from "@/components/shell/Wordmark";
 
 export function SignedOutFrame({ children }: { children: ReactNode }) {
   return (

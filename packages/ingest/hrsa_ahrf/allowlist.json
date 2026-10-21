@@ -1,0 +1,145 @@
+{
+  "vintage": "AHRF 2024-25",
+  "fields": [
+    {
+      "variable": "hpsa_mentl_hlth_25",
+      "source": "HRSA Data Warehouse",
+      "year": "2025"
+    },
+    {
+      "variable": "hpsa_prim_care_25",
+      "source": "HRSA Data Warehouse",
+      "year": "2025"
+    },
+    {
+      "variable": "np_npi_24",
+      "source": "CMS NPI File",
+      "year": "2024"
+    },
+    {
+      "variable": "pa_npi_24",
+      "source": "CMS NPI File",
+      "year": "2024"
+    },
+    {
+      "variable": "aprn_npi_24",
+      "source": "CMS NPI File",
+      "year": "2024"
+    },
+    {
+      "variable": "fedly_qualfd_hlth_ctr_24",
+      "source": "CMS Provider of Services",
+      "year": "2024"
+    },
+    {
+      "variable": "rural_hlth_clincs_24",
+      "source": "CMS Provider of Services",
+      "year": "2024"
+    },
+    {
+      "variable": "comn_mentl_hlth_ctr_24",
+      "source": "CMS Provider of Services",
+      "year": "2024"
+    },
+    {
+      "variable": "nhsc_mentl_hlth_sites_24",
+      "source": "HRSA DNHSC",
+      "year": "2024"
+    },
+    {
+      "variable": "nhsc_fte_mentl_hlth_provdr_24",
+      "source": "HRSA DNHSC",
+      "year": "2024"
+    },
+    {
+      "variable": "pers_povty_0_17_pct_23",
+      "source": "Census SAIPE",
+      "year": "2023"
+    },
+    {
+      "variable": "pers_povty_0_17_23",
+      "source": "Census SAIPE",
+      "year": "2023"
+    },
+    {
+      "variable": "child_povty_famls_5_17_pct_23",
+      "source": "Census SAIPE",
+      "year": "2023"
+    },
+    {
+      "variable": "child_povty_famls_5_17_23",
+      "source": "Census SAIPE",
+      "year": "2023"
+    },
+    {
+      "variable": "pers_noins_lt19_pct_22",
+      "source": "Census SAHIE",
+      "year": "2022"
+    },
+    {
+      "variable": "pers_noins_lt19_22",
+      "source": "Census SAHIE",
+      "year": "2022"
+    },
+    {
+      "variable": "births_3yr_avg_23",
+      "source": "NCHS Natality",
+      "year": "2021-2023"
+    },
+    {
+      "variable": "lo_birth_wgt_3yr_avg_23",
+      "source": "NCHS Natality",
+      "year": "2021-2023"
+    },
+    {
+      "variable": "disbld_civ_nonnstl_lt18_23",
+      "source": "Census ACS",
+      "year": "2019-2023"
+    },
+    {
+      "variable": "disbld_civ_nonnstl_lt18_pct_23",
+      "source": "Census ACS",
+      "year": "2019-2023"
+    },
+    {
+      "variable": "disbld_civ_nonnstl_18_64_23",
+      "source": "Census ACS",
+      "year": "2019-2023"
+    },
+    {
+      "variable": "disbld_civ_nonnstl_18_64_pct_23",
+      "source": "Census ACS",
+      "year": "2019-2023"
+    },
+    {
+      "variable": "hhld_publc_assistnc_incom_23",
+      "source": "Census ACS",
+      "year": "2019-2023"
+    },
+    {
+      "variable": "hhld_ssi_23",
+      "source": "Census ACS",
+      "year": "2019-2023"
+    },
+    {
+      "variable": "food_stamp_recpnt_snap_est_22",
+      "source": "Census SNAP File",
+      "year": "2022"
+    },
+    {
+      "variable": "unemply_rate_ge16_24",
+      "source": "BLS",
+      "year": "2024"
+    },
+    {
+      "variable": "rural_urban_contnm_23",
+      "source": "ERS/USDA",
+      "year": "2023"
+    },
+    {
+      "variable": "popn_est_24",
+      "source": "Census County Pop Est",
+      "year": "2024"
+    }
+  ]
+}

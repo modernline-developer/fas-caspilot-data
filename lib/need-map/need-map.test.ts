@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { ErrorState } from '@/components/layout';
 import { NeedTable } from '@/components/need-map/NeedTable';
 import { NeedBins } from './bins';
-import { NOT_PUBLISHED, NOT_YET, NeedMapQuery, type IndicatorRow, type NeedInput } from './query';
+import { NOT_PUBLISHED, NOT_YET, NeedMapQuery, type IndicatorRow, type NeedInput, type ScoreRow } from './query';
 import { NeedRank } from './rank';
 
 const ind = (fips: string, value: number | null, vintage = '2024', unit = 'percent'): IndicatorRow =>
@@ -177,5 +177,32 @@ describe('F-210c low reliability on the need map', () => {
     expect(salt?.flags).toEqual([{ code: 'uninsured_rate', value: 9.2, cv: 42.1, vintage: '2024', source_id: 's1', ingest_run_id: 'run-1', label: 'Uninsured rate', source: 'Census SAHIE' }]);
     expect(utah?.flags).toEqual([]);
     expect(NeedMapQuery.build(input()).counties.every((c) => c.flags?.length === 0)).toBe(true);
+  });
+});
+
+describe('D-042 amendment: partial scores on the need map', () => {
+  const comp = { value: 9.2, z: 1, weight: 1, vintage: '2024', source_id: 's1', ingest_run_id: 'run-1' };
+  const weights = { uninsured_rate: 0.8, court_filings_juvenile_per_1000: 0.2 };
+  const configs = [{ version: 'v3', created_at: '2026-10-18', approved_by: 'u1', weights }];
+  const scores: ScoreRow[] = [{ version: 'v3', geo_fips: '49009', score: '0.4', components: { uninsured_rate: { ...comp, base_weight: 0.8 } } },
+    { version: 'v3', geo_fips: '49035', score: '1.5', components: { uninsured_rate: { ...comp, weight: 0.8 }, court_filings_juvenile_per_1000: { ...comp, weight: 0.2 } } }];
+
+  it('a county scored without juvenile filings is ranked and labeled partial in data, row label, table and ranked list; full scores are not', async () => {
+    const data = NeedMapQuery.build(input({ configs, scores }));
+    const daggett = data.counties.find((c) => c.fips === '49009'), salt = data.counties.find((c) => c.fips === '49035');
+    expect([daggett?.status, daggett?.rank, daggett?.partial]).toEqual(['Ranked', '2 of 2', ['Juvenile court filings per 1,000 residents']]);
+    expect(salt?.partial).toEqual([]);
+    expect(NeedMapQuery.rowLabel({ ...daggett!, fas: false })).toBe('Daggett County, rank 2 of 2, need score +0.40, partial score');
+    expect(NeedMapQuery.rowLabel(salt!)).not.toContain('partial');
+    const table = renderToStaticMarkup(createElement(NeedTable, { data }));
+    expect(table.match(/Ranked \(partial score\)/g)).toHaveLength(1);
+    const { RankedList } = await import('@/components/need-map/RankedList');
+    expect(renderToStaticMarkup(createElement(RankedList, { data })).match(/data-slot="partial-score"/g)).toHaveLength(1);
+  });
+
+  it('older configs without weights, and scores without components, are never partial', () => {
+    expect(NeedMapQuery.build(input()).counties.every((c) => c.partial?.length === 0)).toBe(true);
+    expect(NeedMapQuery.partial(weights, null)).toEqual([]);
+    expect(NeedMapQuery.partial(null, { uninsured_rate: comp })).toEqual([]);
   });
 });

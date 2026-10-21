@@ -24,8 +24,8 @@ import {
   supabaseRest,
   evalFreshness,
   evalSanity,
-  checkData, evalGrants, evalRls, checkGrantsAndRls, checkMainCi, checkDeploys,
-  classifyProbe, unmatchedAlertIssues, checkIngestAlerts, N8N_MARKER, checkSuppression, evalSuppression,
+  checkData, evalGrants, evalRls, checkGrantsAndRls, pingGrantsGovKey, checkMainCi, checkDeploys,
+  classifyProbe, unmatchedAlertIssues, checkIngestAlerts, N8N_MARKER, staleAlertActions, checkStaleAlerts, checkSuppression, evalSuppression,
   evalAgentsCommands, findingKey, plannedIssues, canClear, syncAuditIssues, evalRuntime, RUNTIME_LIMIT_MS,
   readOpenRouterSpend, checkCostCaps, checkAdvisors, evalAdvisors, FAS_DEV_REF, testEnv, API_KEYS, SERVICE_CREDENTIALS,
 } from './nightly-audit.mjs';
@@ -437,13 +437,37 @@ describe('grants, RLS and main CI checks (synthetic)', () => {
   const g = {id: 'g1', name: 'grants-gov', last_success_at: null};
   const pursuing = [{status: 'pursuing', opportunity: {title: 'Syn Grant', close_date: '2099-06-20'}}, {status: 'pursuing', opportunity: {title: 'Far', close_date: '2099-09-01'}}];
 
-  it('grants: RED when key unused 25+ days, GREEN when recent, lists 14d pursuing deadlines', () => {
+  it('grants: RED when unused 30+ days, YELLOW at 26d, GREEN when recent; lists 14d pursuing deadlines', () => {
     expect(evalGrants([g], [], [], now)).toMatchObject({status: 'RED'});
+    expect(evalGrants([g], [{source_id: 'g1', status: 'success', started_at: daysAgo(26)}], [], now)).toMatchObject({
+      status: 'YELLOW', findings: ['Grants.gov key at risk of 30-day lapse'],
+    });
+    expect(evalGrants([g], [{source_id: 'g1', status: 'success', started_at: daysAgo(31)}], [], now)).toMatchObject({status: 'RED'});
     const r = evalGrants([g], [{source_id: 'g1', status: 'success', started_at: daysAgo(3)}], pursuing, now);
     expect(r.status).toBe('GREEN');
     expect(r.details.join(' ')).toContain('Syn Grant 2099-06-20');
     expect(r.details.join(' ')).not.toContain('Far');
     expect(evalGrants([], [], [], now).status).toBe('SKIPPED');
+    // Prefer source id grants_gov over a name match.
+    const byId = {id: 'grants_gov', name: 'other', last_success_at: daysAgo(3)};
+    expect(evalGrants([byId], [{source_id: 'grants_gov', status: 'success', started_at: daysAgo(3)}], [], now).status).toBe('GREEN');
+  });
+
+  it('pingGrantsGovKey: SKIPPED without key; GREEN/YELLOW from mocked HTTP status only', async () => {
+    expect(await pingGrantsGovKey({})).toMatchObject({status: 'SKIPPED', reason: 'needs SIMPLER_GRANTS_API_KEY'});
+    let seenUrl = '';
+    const ok = await pingGrantsGovKey({SIMPLER_GRANTS_API_KEY: 'not-a-secret'}, async (url, init) => {
+      seenUrl = String(url);
+      expect(init.headers['X-API-Key']).toBe('not-a-secret');
+      expect(String(init.body)).not.toContain('not-a-secret');
+      return new Response('{}', {status: 200});
+    });
+    expect(ok).toEqual({status: 'GREEN', findings: [], details: ['Grants.gov key ping HTTP 200']});
+    expect(JSON.stringify(ok)).not.toContain('not-a-secret');
+    expect(seenUrl).toContain('opportunities/search');
+    const bad = await pingGrantsGovKey({SIMPLER_GRANTS_API_KEY: 'not-a-secret'}, async () => new Response('', {status: 401}));
+    expect(bad).toMatchObject({status: 'YELLOW', findings: ['Grants.gov key ping HTTP 401']});
+    expect(JSON.stringify(bad)).not.toContain('not-a-secret');
   });
 
   it('rls: RED per violating relation, GREEN when none', () => {
@@ -486,9 +510,12 @@ describe('F-601 QA mutation kills (synthetic)', () => {
     return overall;
   };
 
-  it('grants key last used 30 days ago (but within the query window) is RED', () => {
-    const g = {id: 'g1', name: 'grants-gov', last_success_at: daysAgo(30)};
-    expect(evalGrants([g], [{source_id: 'g1', status: 'success', started_at: daysAgo(26)}], [], now)).toMatchObject({status: 'RED'});
+  it('grants key last used 26 days ago (within the query window) is YELLOW; 31 days is RED', () => {
+    const g = {id: 'g1', name: 'grants-gov', last_success_at: daysAgo(40)};
+    expect(evalGrants([g], [{source_id: 'g1', status: 'success', started_at: daysAgo(26)}], [], now)).toMatchObject({
+      status: 'YELLOW', findings: ['Grants.gov key at risk of 30-day lapse'],
+    });
+    expect(evalGrants([g], [{source_id: 'g1', status: 'success', started_at: daysAgo(31)}], [], now)).toMatchObject({status: 'RED'});
   });
 
   it('past pursuing deadlines are excluded from the 14-day list', () => {
@@ -896,6 +923,8 @@ describe('F-601b check 4: Supabase advisors, fas-dev only (mocked fetch, no netw
   const allow = JSON.parse(readFileSync('harness/advisor-allowlist.json', 'utf-8'));
   const sd = (name) => ({name: 'authenticated_security_definer_function_executable', title: 'Signed-In Users Can Execute SECURITY DEFINER Function', level: 'WARN', metadata: {name, schema: 'public'}});
   const leaked = {name: 'auth_leaked_password_protection', title: 'Leaked Password Protection Disabled', level: 'WARN', metadata: {type: 'auth', entity: 'Auth'}};
+  // Mechanics fixture: the real allowlist is empty since fas-dev turned leaked-password protection on (F-602).
+  const fixture = [{lint: leaked.name, name: 'Auth', reason: 'test fixture', reviewer: 'test', expires: '2026-12-31'}];
   const api = (sec, perf = [], status = 200) => {
     const calls = [];
     const f = async (url, init) => { calls.push({url, init}); return {ok: status < 400, status, json: async () => ({lints: url.endsWith('/security') ? sec : perf})}; };
@@ -915,21 +944,25 @@ describe('F-601b check 4: Supabase advisors, fas-dev only (mocked fetch, no netw
   });
   it('SKIPPED without SUPABASE_ACCESS_TOKEN; with it reads both advisor sets for fas-dev with the bearer token', async () => {
     expect(await checkAdvisors({}, api([]))).toMatchObject({status: 'SKIPPED', reason: 'needs SUPABASE_ACCESS_TOKEN'});
-    const f = api([sd('intake_rollback'), sd('org_settings_save'), leaked, {...leaked, name: 'x_info', level: 'INFO'}]);
-    const r = await checkAdvisors({SUPABASE_ACCESS_TOKEN: 'tok'}, f, {allow, today: TODAY});
+    const f = api([leaked, {...leaked, name: 'x_info', level: 'INFO'}]);
+    const r = await checkAdvisors({SUPABASE_ACCESS_TOKEN: 'tok'}, f, {allow: fixture, today: TODAY});
     expect(f.calls.map(c => c.url)).toEqual([`https://api.supabase.com/v1/projects/${FAS_DEV_REF}/advisors/security`, `https://api.supabase.com/v1/projects/${FAS_DEV_REF}/advisors/performance`]);
     expect(f.calls[0].init.headers.authorization).toBe('Bearer tok');
     expect(r.status).toBe('GREEN');
-    expect(r.details).toContain('security advisors: 3 WARN/ERROR lint(s)');
+    expect(r.details).toContain('security advisors: 1 WARN/ERROR lint(s)');
+    // F-602: org_settings_save and intake_rollback are service-role only now, so the lint showing up again is a finding, not allowlisted.
+    for (const fn of ['org_settings_save', 'intake_rollback']) expect(evalAdvisors({security: [sd(fn)]}, allow, TODAY).status).toBe('YELLOW');
+    // F-602: leaked-password protection is on in fas-dev, so the lint coming back (protection turned off) is a finding too.
+    expect(evalAdvisors({security: [leaked]}, allow, TODAY)).toMatchObject({status: 'YELLOW', findings: ['advisor security WARN auth_leaked_password_protection on Auth: Leaked Password Protection Disabled']});
   });
   it('unlisted WARN is YELLOW, unlisted security ERROR is RED, grouped MCP form is read, expired or invalid entries are findings', () => {
     const w = evalAdvisors({security: [sd('other_fn')]}, allow, TODAY);
     expect(w).toMatchObject({status: 'YELLOW', findings: ['advisor security WARN authenticated_security_definer_function_executable on other_fn: Signed-In Users Can Execute SECURITY DEFINER Function']});
     expect(evalAdvisors({security: [{name: 'rls_disabled_in_public', title: 'RLS Disabled', level: 'ERROR', metadata: {name: 't1'}}]}, allow, TODAY).status).toBe('RED');
     expect(evalAdvisors({performance: [{name: 'unindexed_foreign_keys', title: 'FK', level: 'ERROR', metadata: {name: 't1'}}]}, allow, TODAY).status).toBe('YELLOW');
-    const grouped = {name: sd('').name, title: 't', level: 'WARN', findings: [{metadata: {name: 'intake_rollback'}}, {metadata: {name: 'new_fn'}}]};
+    const grouped = {name: sd('').name, title: 't', level: 'WARN', findings: [{metadata: {name: 'new_fn'}}]};
     expect(evalAdvisors({security: [grouped]}, allow, TODAY).findings).toEqual(['advisor security WARN authenticated_security_definer_function_executable on new_fn: t']);
-    const exp = evalAdvisors({security: [leaked]}, allow, '2027-01-01');
+    const exp = evalAdvisors({security: [leaked]}, fixture, '2027-01-01');
     expect(exp.status).toBe('YELLOW');
     expect(exp.findings[0]).toMatch(/auth_leaked_password_protection on Auth: allowlist entry expired 2026-12-31/);
     expect(evalAdvisors({security: [leaked]}, [{lint: leaked.name, name: 'Auth'}], TODAY).findings[0]).toMatch(/allowlist entry 1 invalid/);
@@ -950,5 +983,45 @@ describe('F-601b check 4: Supabase advisors, fas-dev only (mocked fetch, no netw
     expect(res.checks.privacy.findings).toContain('advisor security WARN x on y: t');
     expect(res.checks.privacy.impl).toContain('Supabase advisors (fas-dev)');
     expect(generateReport(res)).toContain('Spend: LLM spend vs $25/mo: $1.00 of $25.00');
+  });
+});
+
+describe('F-201 stale-source re-alert (synthetic)', () => {
+  const now = new Date('2099-06-15T09:00:00Z');
+  const daysAgo = (d) => new Date(now - d * 86400000).toISOString();
+  const src = (o) => ({name: 'synthetic-src', cadence: 'weekly', status: 'active', last_success_at: daysAgo(1), ...o});
+  const issue = (o) => ({number: 4, title: 'Ingest failed: synthetic-src', state: 'open', created_at: daysAgo(20), ...o});
+
+  it('alerts a source past its cadence however old the failure, once per open issue; skips on-request and paused sources', () => {
+    expect(staleAlertActions([src({last_success_at: daysAgo(30)})], [], now)).toEqual([
+      {kind: 'failure', source: 'synthetic-src', error: `no successful run since ${daysAgo(30).slice(0, 10)} (weekly cadence)`}]);
+    expect(staleAlertActions([src({last_success_at: null, cadence: 'annual'})], [], now)[0].error).toBe('no successful run since ever (annual cadence)');
+    expect(staleAlertActions([src({last_success_at: null, cadence: 'on request'})], [], now)).toEqual([]);
+    expect(staleAlertActions([src({last_success_at: daysAgo(7)})], [], now)).toEqual([]);
+    expect(staleAlertActions([src({last_success_at: daysAgo(30)})], [issue()], now)).toEqual([]);
+    expect(staleAlertActions([src({last_success_at: daysAgo(30), status: 'paused'})], [], now)).toEqual([]);
+    expect(staleAlertActions([src({last_success_at: daysAgo(30)})], [issue({state: 'closed'}), issue({pull_request: {}})], now)).toHaveLength(1);
+  });
+
+  it('sends recovered when the source succeeded after its issue opened', () => {
+    expect(staleAlertActions([src()], [issue()], now)).toEqual([{kind: 'recovered', source: 'synthetic-src', issueNumber: 4}]);
+    expect(staleAlertActions([src({last_success_at: daysAgo(25)})], [issue()], now)).toEqual([]);
+  });
+
+  it('delivers only when INGEST_REALERT=true, goes YELLOW when an alert is undelivered, and the audit job never hands its test run these vars', async () => {
+    const env = {GITHUB_TOKEN: 'synth', GITHUB_REPOSITORY: 'o/r', INGEST_REALERT: 'true'};
+    const rest = async () => [src({name: 'a-src', last_success_at: null}), src()];
+    const f = async () => Response.json([issue()]);
+    const sent = [];
+    expect(await checkStaleAlerts(rest, env, f, now, async (p) => { sent.push(p); return true; }))
+      .toMatchObject({status: 'GREEN', details: ['a-src: failure alert sent', 'synthetic-src: recovered alert sent']});
+    expect(sent.map((p) => [p.source, p.kind, p.issueNumber])).toEqual([['a-src', 'failure', undefined], ['synthetic-src', 'recovered', 4]]);
+    expect(await checkStaleAlerts(rest, env, f, now, async () => false))
+      .toMatchObject({status: 'YELLOW', findings: ['a-src: failure alert not delivered', 'synthetic-src: recovered alert not delivered']});
+    const dry = await checkStaleAlerts(rest, {...env, INGEST_REALERT: 'false'}, f, now, async () => { throw new Error('must not send'); });
+    expect(dry.details).toEqual(['a-src: would send failure alert (INGEST_REALERT not true)', 'synthetic-src: would send recovered alert (INGEST_REALERT not true)']);
+    expect((await checkStaleAlerts(null, env, f, now)).status).toBe('SKIPPED');
+    expect((await checkStaleAlerts(rest, env, async () => new Response(null, {status: 403}), now)).findings).toEqual(['stale re-alert: could not run (issues HTTP 403)']);
+    expect(Object.keys(testEnv({INGEST_REALERT: 'true', INGEST_ALERT_SECRET: 's', INGEST_ALERT_GITHUB_TOKEN: 't', PATH: '/bin'}))).toEqual(['PATH']);
   });
 });

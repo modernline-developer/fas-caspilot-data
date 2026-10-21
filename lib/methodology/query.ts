@@ -4,7 +4,7 @@ import { COUNTIES } from '../synthetic/generate';
 import { NeedMapQuery, NOT_PUBLISHED, NOT_YET, type IndicatorRow, type ScoreRow, type SourceRow } from '../need-map/query';
 import { syntheticBadgeVisible } from '../shell/nav';
 import type { NeedParams } from '../need-score/compute';
-import { DERIVED, ZERO_WHEN_NONE } from '../need-score/derived';
+import { DERIVED, PARTIAL_OK, ZERO_WHEN_NONE } from '../need-score/derived';
 import type { ShownFlag } from '../need-score/reliability';
 import { indicatorCodes, inputLabel, sourceLabel } from './labels';
 
@@ -19,9 +19,11 @@ export type Draft = { version: string; createdLabel: string };
 /** F-210c: an input is `checked` for reliability when its stored rows carry a MOE. */
 export type CheckedInput = { key: string; label: string; checked: boolean };
 export type CountyFlags = { fips: string; name: string; flags: ShownFlag[] };
+/** D-042 amendment: a county with a partial score and the inputs it is missing (labels). */
+export type CountyPartial = { fips: string; name: string; missing: string[] };
 export type MethodologyView = {
   version: string; approvedLabel: string; synthetic: boolean; singleInput: boolean; draft: Draft | null;
-  inputs: InputRow[]; weights: WeightRow[]; sum: string; params: NeedParams; checked: CheckedInput[]; limits: [string, string][]; flagged: CountyFlags[]; mismatch: string | null; notPublished: string | null; footer: string; scored: number; counties: number;
+  inputs: InputRow[]; weights: WeightRow[]; sum: string; params: NeedParams; checked: CheckedInput[]; limits: [string, string][]; flagged: CountyFlags[]; partial: CountyPartial[]; mismatch: string | null; notPublished: string | null; footer: string; scored: number; counties: number;
 };
 
 export class MethodologyQuery {
@@ -48,6 +50,9 @@ export class MethodologyQuery {
     if (per && pop) {
       out.push(['Court filings are juvenile court only.', 'Justice court is left out (mostly traffic); district-court family cases (divorce, custody, protective orders) cannot be separated yet.']);
       out.push(['Filings and population years can differ.', `The per-1,000 rate divides ${per.source} ${per.vintage} filings by ${pop.source} ${pop.vintage} population.`]);
+    }
+    if (inputs.some((r) => PARTIAL_OK.has(r.key))) {
+      out.push(['A county with no published juvenile court filings gets a partial score.', 'It is scored on the other inputs, with their weights scaled up to sum to 1, and is labeled partial on the need map and below (D-042 amendment).']);
     }
     if (inputs.some((r) => ZERO_WHEN_NONE[r.key])) {
       out.push(['A county with no designated mental health shortage area counts as a shortage score of 0.', 'No designation means less shortage, so the county is still scored from its other inputs (D-042).']);
@@ -89,7 +94,11 @@ export class MethodologyQuery {
       const flags = NeedMapQuery.flags(input.scores.find((s) => s.version === approved.version && s.geo_fips === c.fips)?.components, input.sources);
       return flags.length ? [{ fips: c.fips, name: `${c.name} County`, flags }] : [];
     });
-    return { version: approved.version, approvedLabel: NeedMapQuery.monthYear(approved.created_at), synthetic, singleInput, draft, inputs, weights, sum: String(sum), params: approved.params ?? {}, checked, limits, flagged, mismatch, notPublished, footer, scored, counties: COUNTIES.length };
+    const partial = COUNTIES.flatMap((c) => {
+      const missing = NeedMapQuery.partial(approved.weights, input.scores.find((s) => s.version === approved.version && s.geo_fips === c.fips)?.components);
+      return missing.length ? [{ fips: c.fips, name: `${c.name} County`, missing }] : [];
+    });
+    return { version: approved.version, approvedLabel: NeedMapQuery.monthYear(approved.created_at), synthetic, singleInput, draft, inputs, weights, sum: String(sum), params: approved.params ?? {}, checked, limits, flagged, partial, mismatch, notPublished, footer, scored, counties: COUNTIES.length };
   }
 
   static async load(client: SupabaseClient, env?: string): Promise<MethodologyView | null> {

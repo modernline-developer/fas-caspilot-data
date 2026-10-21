@@ -38,7 +38,7 @@ export default async function ForbiddenPage({ searchParams }: { searchParams: Pr
   const href = viewer.home ?? "/login";
   const label = viewer.home ? `Go to ${homeLabel(viewer.role)}` : "Go to sign in";
   return (
-    <StatusFrame viewer={viewer}>
+    <StatusFrame viewer={viewer} forbidden>
       <StatusCard
         icon={<Lock />}
         eyebrow="Error 403 · No permission"

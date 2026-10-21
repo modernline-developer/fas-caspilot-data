@@ -61,9 +61,15 @@ jobs:
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
           VERCEL_TEAM_ID: ${{ secrets.VERCEL_TEAM_ID }}
           INGEST_ALERT_WEBHOOK_URL: https://n8n.casepilot.io/webhook/ingest-failure-alert
+          # F-201 stale-source re-alert: sends only on scheduled/dispatched runs on main; PR runs list what they would send.
+          INGEST_ALERT_SECRET: ${{ secrets.INGEST_ALERT_SECRET }}
+          INGEST_ALERT_GITHUB_TOKEN: ${{ github.token }}
+          INGEST_REALERT: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && 'true' || 'false' }}
           # F-601b: D-009 dollar caps and fas-dev advisors. A missing secret is an empty string, and that reader prints SKIPPED naming it.
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          # F-501 AC3: one authenticated search so the Grants.gov key is not disabled after 30 days unused. SKIPPED when unset.
+          SIMPLER_GRANTS_API_KEY: ${{ secrets.SIMPLER_GRANTS_API_KEY }}
         run: |
           DATE=$(date -u +%Y-%m-%d)
           echo "audit_date=$DATE" >> $GITHUB_OUTPUT
