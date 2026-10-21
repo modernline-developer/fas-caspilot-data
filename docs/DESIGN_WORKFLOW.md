@@ -49,7 +49,7 @@
 - [ ] Matches the spec scope; nothing extra. Hand-written diff ≤ 400 lines.
 - [ ] Uses tokens only. No raw hex or ad-hoc px outside the scale (4/8/12/16/24/32/48/64). No inline styles.
 - [ ] Type: Inter for UI, Source Serif 4 for H1/H2/display, tabular numbers for metrics.
-- [ ] Brand: "FAS Evidence" type wordmark only. No CasePilot text anywhere user-visible (UI, `<title>`, metadata, emails, exports).
+- [ ] Brand: "FAS Evidence" type wordmark only, in the UI, `<title>`, metadata, emails and exports.
 - [ ] States present: empty, loading (skeleton), error (plain language, no raw Supabase or env text), permission-denied (real 403 status).
 - [ ] Trust rules, where data appears:
   - suppressed n<11 plus complementary suppression;

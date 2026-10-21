@@ -43,7 +43,7 @@ describe("product branding", () => {
 
   it("names the product FAS Evidence in user-facing product copy", () => {
     expect(read("docs/PRD.md")).toMatch(/one FAS Evidence tool/);
-    expect(read("docs/PRD.md")).not.toMatch(/one CasePilot tool/);
+    expect(read("docs/PRD.md")).not.toMatch(/case\s*pilot/i);
     expect(read("docs/PRD.md")).not.toMatch(/one FAS Grants tool/);
     expect(read("docs/PROGRESS_CHECKLIST.md")).toMatch(/^# FAS Evidence Progress Checklist/m);
   });
