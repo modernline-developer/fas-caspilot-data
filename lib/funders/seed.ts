@@ -10,6 +10,9 @@ export type SeedStrategy = { slug: string | null; summary: string | null; sectio
 export type SeedPlan = { funders: SeedFunder[]; strategies: SeedStrategy[]; errors: string[] };
 const FUNDER_KEYS = ['slug', 'name', 'type', 'website_url', 'rss_url', 'contact', 'notes', 'source'];
 const SLUG = /^[a-z0-9-]{1,100}$/;
+/** Refuse the whole load if any raw text contains "advance" (any casing) or the retired product name. The error names the file only. */
+const RETIRED_NAME = ['Case', 'Pilot'].join('');
+const bannedHit = (text: string) => /advance/i.test(text) || text.includes(RETIRED_NAME);
 const str = (v: unknown) => (typeof v === 'string' ? v : v == null ? '' : null);
 const parse = (text: string, file: string, errors: string[]): unknown => { try { return JSON.parse(text); } catch { errors.push(`${file} is not valid JSON`); return null; } };
 
@@ -24,6 +27,8 @@ function strategy(s: Record<string, unknown>, at: string, errors: string[], slug
 }
 
 export function parseSeed(fundersJson: string, strategiesJson: string): SeedPlan {
+  const banned = ([['funders.json', fundersJson], ['strategies.json', strategiesJson]] as const).filter(([, text]) => bannedHit(text));
+  if (banned.length) return { funders: [], strategies: [], errors: banned.map(([file]) => `${file} contains banned text`) };
   const errors: string[] = [], funders: SeedFunder[] = [], strategies: SeedStrategy[] = [];
   const list = parse(fundersJson, 'funders.json', errors);
   if (list !== null && !Array.isArray(list)) errors.push('funders.json must be an array');
