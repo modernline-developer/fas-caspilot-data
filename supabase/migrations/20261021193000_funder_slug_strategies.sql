@@ -16,12 +16,14 @@ CREATE UNIQUE INDEX funder_org_slug_idx ON funder (org_id, slug);
 CREATE TABLE funder_strategies (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   org_id uuid NOT NULL REFERENCES org(id),
-  funder_id uuid REFERENCES funder(id) ON DELETE CASCADE,
+  funder_id uuid,
   summary text CHECK (length(summary) <= 2000),
   sections jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(sections) = 'array'),
   source_doc text CHECK (length(source_doc) <= 300),
   updated_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (id, org_id));
+-- Composite FK: a strategy's funder must be in the same org (MATCH SIMPLE: a general strategy with funder_id NULL is not checked).
+ALTER TABLE funder_strategies ADD CONSTRAINT funder_strategies_funder_org_fkey FOREIGN KEY (funder_id, org_id) REFERENCES funder (id, org_id) ON DELETE CASCADE;
 CREATE UNIQUE INDEX funder_strategies_funder_idx ON funder_strategies (org_id, funder_id) WHERE funder_id IS NOT NULL;
 CREATE UNIQUE INDEX funder_strategies_general_idx ON funder_strategies (org_id) WHERE funder_id IS NULL;
 ALTER TABLE funder_strategies ENABLE ROW LEVEL SECURITY;

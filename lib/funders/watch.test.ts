@@ -38,6 +38,8 @@ describe('robots.txt', () => {
   });
 });
 
+const PUB = async () => ['93.184.216.34'];
+
 describe('runWatch', () => {
   const funders = [
     { id: 'f1', org_id: 'o1', website_url: 'https://a.test/', rss_url: 'https://a.test/feed' },
@@ -57,20 +59,20 @@ describe('runWatch', () => {
   });
   it('fetches each host at most once, honours robots, prefers the feed and stores a change', async () => {
     const inserted: unknown[] = [];
-    const r = await runWatch(db(inserted), site, new Date('2026-10-21T13:00:00Z'));
+    const r = await runWatch(db(inserted), site, new Date('2026-10-21T13:00:00Z'), PUB);
     expect(site.mock.calls.map((c) => c[0])).toEqual(['https://a.test/robots.txt', 'https://a.test/feed', 'https://c.test/robots.txt']);
     expect(r).toEqual({ checked: 1, changed: 1, skipped: [{ funder_id: 'f2', reason: 'host already fetched this run' }, { funder_id: 'f3', reason: 'disallowed by robots.txt' }] });
     expect(inserted[0]).toMatchObject({ funder_id: 'f1', org_id: 'o1', kind: 'feed', source_url: 'https://a.test/feed', items: [{ title: 'Grant round & dates' }] });
   });
   it('an unchanged hash is not a change; a failing site is skipped, not fatal', async () => {
-    expect((await runWatch(db([], true), site)).changed).toBe(0);
+    expect((await runWatch(db([], true), site, undefined, PUB)).changed).toBe(0);
     const down = vi.fn(async (u: string) => (u.endsWith('robots.txt') ? new Response('', { status: 404 }) : new Response('x', { status: 503 })));
-    expect((await runWatch(db([]), down)).skipped.map((s) => s.reason)).toContain('HTTP 503');
+    expect((await runWatch(db([]), down, undefined, PUB)).skipped.map((s) => s.reason)).toContain('HTTP 503');
   });
   it('the ingest route needs the bearer token', async () => {
     const env = { INGEST_TOKEN: 'not-a-secret' };
     expect((await handleFunderWatch(new Request('http://x', { method: 'POST' }), { env })).status).toBe(401);
-    const ok = await handleFunderWatch(new Request('http://x', { method: 'POST', headers: { authorization: 'Bearer not-a-secret' } }), { env, client: db([]), fetcher: site as typeof fetch });
+    const ok = await handleFunderWatch(new Request('http://x', { method: 'POST', headers: { authorization: 'Bearer not-a-secret' } }), { env, client: db([]), fetcher: site as typeof fetch, lookup: PUB });
     expect(ok.status).toBe(200);
   });
 });
@@ -81,5 +83,22 @@ describe('latestUpdates', () => {
       { funder_id: 'f2', checked_at: '2026-10-20T13:00:00Z', items: [{ title: 'C', link: 'https://b.test/2', date: '2026-10-19T00:00:00Z' }] }];
     expect(latestUpdates(rows, [{ id: 'f1', name: 'Test Fund' }, { id: 'f2', name: 'Other' }])).toEqual([
       { funder: 'Test Fund', title: 'A', link: 'https://a.test/1', date: '2026-10-21' }, { funder: 'Other', title: 'C', link: 'https://b.test/2', date: '2026-10-19' }]);
+  });
+});
+
+describe('runWatch limits', () => {
+  const PUB = async () => ['93.184.216.34'];
+  const rows = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `f${i}`, org_id: 'o1', website_url: `https://h${i}.test/`, rss_url: null }));
+  const db = (data: unknown[]) => ({ from: (t: string) => (t === 'funder' ? { select: () => ({ or: async () => ({ data, error: null }) }) }
+    : { upsert: () => ({ select: async () => ({ data: [], error: null }) }) }) }) as unknown as SupabaseClient;
+  it('reports Retry-After on 429 and skips a funder whose URL is private', async () => {
+    const f = async (u: string) => (u.endsWith('robots.txt') ? new Response('') : new Response('', { status: 429, headers: { 'retry-after': '120' } }));
+    const r = await runWatch(db([...rows(1), { id: 'bad', org_id: 'o1', website_url: 'http://169.254.169.254/', rss_url: null }]), f, new Date(), PUB);
+    expect(r.skipped).toEqual([{ funder_id: 'f0', reason: 'HTTP 429, retry after 120s' }, { funder_id: 'bad', reason: 'blocked private address' }]);
+  });
+  it('caps hosts per run so the route stays under its 300 s limit', async () => {
+    const r = await runWatch(db(rows(45)), async () => new Response('<title>t</title>'), new Date(), PUB);
+    expect(r.checked).toBe(40);
+    expect(r.skipped.filter((s) => s.reason.startsWith('run limit')).length).toBe(5);
   });
 });

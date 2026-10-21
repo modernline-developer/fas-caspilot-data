@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { feedUrl, GAP_MS, loadNews, merge, parseGdelt, query, REVALIDATE_SECONDS, resetNewsCache, TOPICS } from './feed';
+import { EMPTY_TTL_MS, feedUrl, GAP_MS, loadNews, merge, parseGdelt, query, REVALIDATE_SECONDS, resetNewsCache, TOPICS } from './feed';
 
 const courts = TOPICS[0];
 const art = (title: string, url: string, seendate = '20261020T150000Z', domain = 'ksl.com') => ({ title, url, seendate, domain });
@@ -46,14 +46,29 @@ describe('loadNews: sequential, cached, never throws', () => {
   });
   it('is empty when every query fails, then stale after a good run', async () => {
     const none = async () => {};
-    expect(await loadNews(vi.fn(async () => { throw new Error('offline'); }), 8, none)).toEqual({ state: 'empty', items: [] });
+    const down = vi.fn(async () => { throw new Error('offline'); });
+    expect(await loadNews(down, 8, none)).toEqual({ state: 'empty', items: [] });
+    expect(await loadNews(down, 8, none)).toEqual({ state: 'empty', items: [] }); // empty result cached: no new queries
+    expect(down).toHaveBeenCalledTimes(TOPICS.length);
+    const t = Date.now() + EMPTY_TTL_MS + 1;
+    vi.spyOn(Date, 'now').mockReturnValue(t);
     await loadNews(vi.fn(async () => ok(body(art('Utah custody court case', 'https://n.test/k')))), 8, none);
     const again = vi.fn(async () => ok('Please limit requests'));
     expect((await loadNews(again, 8, none)).state).toBe('items');
     expect(again).not.toHaveBeenCalled();
-    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + REVALIDATE_SECONDS * 1000 + 1);
+    vi.spyOn(Date, 'now').mockReturnValue(t + REVALIDATE_SECONDS * 1000 + 1);
     const v = await loadNews(again, 8, none);
     expect([v.state, v.items[0]?.url]).toEqual(['stale', 'https://n.test/k']);
     vi.restoreAllMocks();
+  });
+  it('a cold cache waits only briefly, then shows empty while the run finishes in the background', async () => {
+    let release = () => {};
+    const gate = new Promise<void>((r) => { release = r; });
+    const f = vi.fn(async () => ok(body(art('Utah custody court case', 'https://n.test/slow'))));
+    const t0 = Date.now();
+    expect(await loadNews(f, 8, () => gate, 20)).toEqual({ state: 'empty', items: [] });
+    expect(Date.now() - t0).toBeLessThan(1000);
+    release();
+    await vi.waitFor(async () => expect((await loadNews(f, 8, async () => {}, 20)).state).toBe('items'));
   });
 });
