@@ -121,6 +121,12 @@ describe('DOCX and CSV exports (F-404)', () => {
     }
     const bad = buildPacket(input()); bad.sections[1]?.paragraphs.push('Court order dated 2024-07-01 for case_id 12 (3 of 14).');
     expect(scan(docxText(bad))).toEqual(['2024-07-01', 'case_id', '(3 of 14)']);
+    const badFigure = buildPacket(input());
+    badFigure.sections[1]?.figures.push({ label: 'case_id on 2024-07-01 (n = 7)', value: '7', kind: 'count', sourceLabel: 'FAS records', asOf: 'Oct 2024' });
+    const expected = ['2024-07-01', 'case_id', 'n = 7'];
+    expect(scan(docxText(badFigure))).toEqual(expected);
+    expect(scan(packetToCsv(badFigure).split('\r\n'))).toEqual(expected);
+    expect(assertPacket(badFigure).map((v) => v.rule)).toEqual(['exact-date', 'case-field', 'small-cell', 'small-cell']);
     const pictured = buildPacket(input()), captions = docxText(pictured);
     expect(pictured.pictures.length).toBeGreaterThan(0);
     for (const pic of pictured.pictures) expect(captions).toContain(pictureCaption(pic));
