@@ -17,6 +17,7 @@
     "review-page": "node scripts/design-review-page.mjs",
     "test:e2e": "playwright test",
     "seed:synthetic": "node --experimental-strip-types --no-warnings=ExperimentalWarning lib/synthetic/cli.ts",
+    "funders:seed": "node --experimental-strip-types --no-warnings=ExperimentalWarning scripts/funders-seed.mjs",
     "knowledge:import": "node --experimental-strip-types --no-warnings=ExperimentalWarning scripts/knowledge-import.mjs",
     "eval:grants": "node --experimental-strip-types --no-warnings=ExperimentalWarning scripts/grant-match-eval.mjs",
     "eval:llm": "LLM_EVAL=1 node --conditions=react-server --experimental-transform-types --no-warnings=ExperimentalWarning scripts/llm-bakeoff.mjs"

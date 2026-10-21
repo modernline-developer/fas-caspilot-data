@@ -1,0 +1,6 @@
+{
+  "general": { "slug": "general", "name": "General", "summary": "Fictional general strategy for tests.", "sections": [{ "heading": "Approach", "body_markdown": "- Thank donors **promptly**\n- Share [public data](https://example.org)" }], "source_doc": "synthetic.md" },
+  "funders": [
+    { "slug": "synthetic-family-fund", "name": "Synthetic Family Fund", "summary": "A fictional summary.", "sections": [{ "heading": "Ask", "body_markdown": "A fictional ask." }], "source_doc": "synthetic.md", "rank": 1, "recommended_action": "Send a fictional note." }
+  ]
+}
