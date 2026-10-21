@@ -2,7 +2,7 @@
 // Issue #503: load funders and strategies from files kept OUTSIDE the repo (never commit FAS's real strategy text or EINs).
 // Usage: pnpm funders:seed <funders.csv> <strategies.json> --org <org uuid> [--dry-run]
 // Local Supabase only: SUPABASE_URL must be 127.0.0.1/localhost. There is no override for hosted databases.
-// All-or-nothing parse; errors name the row and field, never the text. Re-running adds funders again; strategies are replaced per funder.
+// All-or-nothing parse; errors name the row and field, never the text. Re-running is idempotent: funders upsert on org + name, strategies are replaced.
 import { createClient } from '@supabase/supabase-js';
 import { readFileSync, realpathSync } from 'node:fs';
 import { dirname, relative, resolve, sep } from 'node:path';
@@ -37,7 +37,7 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
   assertLocal(env.SUPABASE_URL);
   if (!env.SUPABASE_SERVICE_ROLE_KEY) throw new Error('SUPABASE_SERVICE_ROLE_KEY is required (local: supabase status -o env)');
   const db = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
-  const ins = await db.from('funder').insert(plan.funders.map((f) => ({ ...f, org_id: a.org }))).select('id,name');
+  const ins = await db.from('funder').upsert(plan.funders.map((f) => ({ ...f, org_id: a.org })), { onConflict: 'org_id,name_key' }).select('id,name');
   if (ins.error) throw new Error(`funder insert failed (${ins.error.code})`);
   const id = new Map(ins.data.map((r) => [r.name.toLowerCase(), r.id]));
   for (const s of plan.strategies) {
