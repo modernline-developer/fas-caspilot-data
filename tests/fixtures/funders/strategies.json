@@ -1,0 +1,4 @@
+[
+  { "funder": null, "summary": "Fictional general strategy for tests.", "sections": [{ "heading": "Approach", "body_markdown": "- Thank donors **promptly**\n- Share [public data](https://example.org)" }], "source_doc": "synthetic.md" },
+  { "funder": "Synthetic Family Fund", "sections": [{ "heading": "Ask", "body_markdown": "A fictional ask." }] }
+]
