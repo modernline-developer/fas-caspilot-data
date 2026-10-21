@@ -1,7 +1,7 @@
 // F-504: read the approved match_config, score open opportunities into match_result, and read them back for the panel.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { fetchAll } from '../db/fetch-all';
-import { AwardHistoryQuery, type StoredAward, summarize } from './award-history';
+import { type StoredAward, summarize } from './award-history';
 import { type FitBand, fitBand } from './band';
 import { checkEligibility, fromMatchFlags } from './eligibility';
 import { loadedEvidence } from './evidence';
@@ -18,7 +18,8 @@ export type MatchItem = { id: string; opportunityId?: string; title: string; fun
 /** DS-12b: stored `award_history` rows on the opportunity's Assistance Listing, summarised; null when there is no listing or no rows (the line is then omitted). */
 export type AwardLine = { count: number; median: number | null };
 export type MatchList = { config: { id: string; draft: boolean } | null; asOf: string | null; rows: MatchItem[] };
-type Opp = { title: string; description: string | null; funder: string | null; close_date: string | null; award_floor: number | string | null; award_ceiling: number | string | null; assistance_listing: string | null };
+type Opp = { title: string; funder: string | null; close_date: string | null; award_floor: number | string | null; award_ceiling: number | string | null; assistance_listing: string | null };
+const mentalHealthFlag = (flags: unknown): boolean => !!flags && typeof flags === 'object' && (flags as { mental_health?: unknown }).mental_health === true;
 type ResultRow = { id: string; opportunity_id: string; score: number | string | null; components: unknown; flags: unknown; computed_at: string; opportunity: Opp | null };
 const num = (v: number | string | null) => (v === null ? null : Number(v));
 const OPP_COLS = 'id,source,title,funder,assistance_listing,posted_date,close_date,award_floor,award_ceiling,eligibility,description,raw';
@@ -47,7 +48,8 @@ export class MatchQuery {
     const opps = await fetchAll<OpportunityInput & { id: string }>((a, b) => client.from('opportunity').select(OPP_COLS).or(`close_date.is.null,close_date.gte.${today(now)}`).order('id').range(a, b));
     const rows = opps.map((o) => {
       const e = checkEligibility(o, org, now);
-      return toMatchResultRow(orgId, o.id, scoreOpportunity(o, org, e, config, now), e, now);
+      const row = toMatchResultRow(orgId, o.id, scoreOpportunity(o, org, e, config, now), e, now);
+      return { ...row, flags: { ...row.flags, mental_health: isMentalHealth(o.title, o.description ?? null) } };
     });
     const up = rows.length ? await client.from('match_result').upsert(rows, { onConflict: 'org_id,opportunity_id,config_id' }) : { error: null };
     if (up.error) throw new Error(up.error.message);
@@ -58,7 +60,7 @@ export class MatchQuery {
   static async list(client: SupabaseClient, orgId: string, now: Date): Promise<MatchList> {
     const config = await MatchQuery.config(client);
     if (config === null) return { config: null, asOf: null, rows: [] };
-    const cols = 'id,opportunity_id,score,components,flags,computed_at,opportunity(title,description,funder,close_date,award_floor,award_ceiling,assistance_listing)';
+    const cols = 'id,opportunity_id,score,components,flags,computed_at,opportunity(title,funder,close_date,award_floor,award_ceiling,assistance_listing)';
     const data = await fetchAll<ResultRow>((a, b) => client.from('match_result').select(cols).eq('org_id', orgId).eq('config_id', config.id).order('id').range(a, b) as never);
     const pipe = await client.from('pipeline_status').select('opportunity_id,status').eq('org_id', orgId);
     if (pipe.error) throw new Error(pipe.error.message);
@@ -70,7 +72,7 @@ export class MatchQuery {
       try { flags = fromMatchFlags(r.flags); } catch { /* malformed stored flags read as unknown */ }
       const o = r.opportunity as NonNullable<ResultRow['opportunity']>, score = Number(r.score ?? 0), components = Array.isArray(r.components) ? (r.components as Component[]) : [];
       return { id: r.id, opportunityId: r.opportunity_id, title: o.title, funder: o.funder ?? 'Funder not recorded', closes: o.close_date ? `closes ${fmt(o.close_date, { month: 'short', day: 'numeric', year: 'numeric' })}` : 'no close date',
-        award: awardRange(num(o.award_floor), num(o.award_ceiling)), status: status.get(r.opportunity_id) ?? null, mentalHealth: isMentalHealth(o.title, o.description), score,
+        award: awardRange(num(o.award_floor), num(o.award_ceiling)), status: status.get(r.opportunity_id) ?? null, mentalHealth: mentalHealthFlag(r.flags), score,
         eligibility: MatchQuery.eligibilityLabel(flags), components, flags: flags.flags, awards: awards.get(o.assistance_listing ?? '') ?? null, band: fitBand(score, config.params, components) };
     }).sort((a, b) => b.score - a.score || a.title.localeCompare(b.title));
     const newest = open.map((r) => r.computed_at).sort().at(-1);
@@ -82,7 +84,7 @@ export class MatchQuery {
   static async awardLines(client: SupabaseClient, listings: (string | null)[]): Promise<Map<string, AwardLine>> {
     const wanted = [...new Set(listings.filter((l): l is string => !!l))], out = new Map<string, AwardLine>();
     if (wanted.length === 0) return out;
-    const data = await fetchAll<StoredAward>((a, b) => client.from('award_history').select(AwardHistoryQuery.COLUMNS).in('assistance_listing', wanted).order('id').range(a, b) as never);
+    const data = await fetchAll<StoredAward>((a, b) => client.from('award_history').select('assistance_listing,amount').in('assistance_listing', wanted).order('id').range(a, b) as never);
     const byListing = new Map<string, StoredAward[]>();
     for (const r of data) if (r.assistance_listing) byListing.set(r.assistance_listing, [...(byListing.get(r.assistance_listing) ?? []), { ...r, amount: r.amount === null ? null : Number(r.amount) }]);
     for (const [listing, rows] of byListing) { const { count, median } = summarize(rows); out.set(listing, { count, median }); }

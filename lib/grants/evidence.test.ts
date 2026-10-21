@@ -49,7 +49,9 @@ describe('F-504e evidence readiness from FAS records', () => {
       opportunity: { data: [{ ...asks, id: 'opp-1' }] }, outcome_measure: { count: 20 }, m4_m5_m6_episodes: { count: 30 }, m1_court_to_first_session: { count: 3 },
     }[t] ?? {}));
     expect(await MatchQuery.recompute(client, 'org-1', NOW)).toEqual({ scored: 1, configId: 'v1-draft' });
-    const part = (upserts[0] as { components: { key: string; value: number; reason: string }[] }[])[0]!.components.find((c) => c.key === 'evidence_readiness');
+    const stored = (upserts[0] as { components: { key: string; value: number; reason: string }[]; flags: { mental_health?: boolean } }[])[0]!;
+    expect(stored.flags.mental_health).toBe(true);
+    const part = stored.components.find((c) => c.key === 'evidence_readiness');
     expect([part?.value, part?.reason]).toEqual([1, 'Asks for outcomes, cost evidence; FAS has outcomes, cost loaded (2 of 2)']);
   });
 });

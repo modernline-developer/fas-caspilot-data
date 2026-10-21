@@ -3,15 +3,15 @@ const ALL: UserRole[] = ['admin', 'staff', 'board_viewer'];
 const RULES: Record<string, UserRole[]> = {
   '/login': ALL, '/': ALL, '/staff': ['admin', 'staff'], '/admin': ['admin'], '/board': ALL, '/dashboard': ['admin', 'staff'], '/need-map': ALL, '/methodology': ALL, '/home': ALL,
   '/data-freshness': ['admin', 'staff'],
-  '/data-sources': ALL,
+  '/data-sources': ALL, '/settings': ALL,
   '/api/packets': ALL, '/api/exports': ALL,
   '/api/intake': ['admin', 'staff'],
   '/api/grants': ['admin', 'staff'], '/api/staff': ['admin', 'staff'],
 };
-const GUARDED_PREFIXES = ['/admin', '/staff', '/board', '/dashboard', '/need-map', '/methodology', '/home', '/data-freshness', '/data-sources', '/api/packets', '/api/intake', '/api/grants', '/api/exports', '/api/staff'] as const;
+const GUARDED_PREFIXES = ['/admin', '/staff', '/board', '/dashboard', '/need-map', '/methodology', '/home', '/data-freshness', '/data-sources', '/settings', '/api/packets', '/api/intake', '/api/grants', '/api/exports', '/api/staff'] as const;
 export type GuardedPrefix = (typeof GUARDED_PREFIXES)[number];
 const DECODE_PASSES = 8;
-const NOROLE_ALLOWED = ['/403', '/login', '/api/auth/signout', '/set-password', '/auth/confirm', '/api/auth/set-password', '/forgot-password', '/api/auth/forgot-password'] as const;
+const NOROLE_ALLOWED = ['/403', '/login', '/api/auth/signout', '/set-password', '/auth/confirm', '/api/auth/set-password', '/forgot-password', '/api/auth/forgot-password', '/settings'] as const;
 
 function decodeFully(path: string): string | null {
   let current = path;

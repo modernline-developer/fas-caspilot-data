@@ -21,7 +21,7 @@ import { shownN } from "@/lib/dashboard/shown-n";
 import { NeedMapQuery, type NeedTableData } from "@/lib/need-map/query";
 import { orgScoped } from "@/lib/packets/audit";
 import { whyHidden } from "@/lib/trust/glossary";
-import { createClient } from "@/lib/supabase/server";
+import { getVerifiedUser } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { cn } from "@/lib/utils";
 
@@ -39,12 +39,16 @@ export default async function BoardPage() {
   try {
     // Board viewers cannot read FAS record rows (RLS: admin/staff only), so the aggregates are computed server-side with the
     // service role and only MetricsQuery's suppressed numbers reach the page; without the key the user's session is used.
-    const client = createServiceClient() ?? (await createClient());
-    // The county need section loads beside the metrics; a failed need load only words that section as not available.
-    [data, need] = client ? await Promise.all([BoardQuery.load(client, now), NeedMapQuery.load(client).catch(warn("county need"))]) : [null, null];
-    // F-303d: the quarter's totals entered as totals, read for the viewer's own org only (the service role sees every org), suppressed by aggregateTotals.
-    const orgId = (await (await createClient())?.auth.getUser())?.data.user?.app_metadata?.org_id;
-    if (client && typeof orgId === "string") aggregates = await AggregatesQuery.load(orgScoped(client, orgId), filters.period).then((rows) => (rows ? aggregateTotals(rows, ALL) : null), warn("aggregate totals"));
+    const { supabase, user } = await getVerifiedUser();
+    const client = createServiceClient() ?? supabase;
+    const orgId = user?.app_metadata?.org_id;
+    // County need, metrics, and this org's totals start together. A failed need load only words that section as not available.
+    const [loaded, totals] = client ? await Promise.all([
+      Promise.all([BoardQuery.load(client, now), NeedMapQuery.load(client).catch(warn("county need"))]),
+      typeof orgId === "string" ? AggregatesQuery.load(orgScoped(client, orgId), filters.period).then((rows) => (rows ? aggregateTotals(rows, ALL) : null), warn("aggregate totals")) : undefined,
+    ]) : [[null, null], undefined];
+    [data, need] = loaded;
+    aggregates = totals;
   } catch (e) {
     errorId = randomUUID();
     console.error("[board] load failed", { referenceId: errorId, message: e instanceof Error ? e.message : "unknown", stack: e instanceof Error ? e.stack : undefined });

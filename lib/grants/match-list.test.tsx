@@ -39,7 +39,10 @@ describe("DS-12b MatchList and MatchPanel", () => {
     const list = renderToStaticMarkup(<MatchList rows={[item(1, { eligibility: "Flags: 1", flags: [{ code: "award_size", severity: "info", message: long, source_ref: "opportunity.award_ceiling" }] })]} />);
     const chip = /<span data-slot="flag"[^>]*class="([^"]*)"[^>]*>.*?<span class="truncate">(.*?)<\/span>/.exec(list);
     expect([chip?.[1].includes("whitespace-normal"), chip?.[1].includes("max-w-full"), chip?.[2]]).toEqual([false, true, "Award size not checked: the listing does not state award ceiling"]);
-    expect(list).toMatch(/data-slot="match-list" class="@container /);
+    expect(list).toMatch(/data-slot="match-list" class="@container flex w-full/);
+    expect(list).toContain('href="/staff/grants/matches/r1"');
+    expect(list).not.toContain("match-aside");
+    expect(list).not.toContain("How we matched");
     expect(list).toMatch(/data-match="r1"[^>]*class="[^"]*lg:@xl:grid-cols-\[auto_1fr\]/);
     const button = renderToStaticMarkup(<DraftStrategyButton opportunityId="o1" />);
     expect([text(/<button[^>]*>.*?<\/button>/.exec(button)?.[0] ?? ""), button.includes("@max-[13rem]/body:sr-only")]).toEqual(["Draft a response strategy", true]);
