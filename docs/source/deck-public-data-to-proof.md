@@ -77,7 +77,7 @@ FAS families answer a short check-in survey when therapy starts and again later 
 4. Leave out substance use details — those records carry extra federal protection
 5. Be open about our sister clinic — show what goes to Connections Counseling and what goes to others
 Before any provider shares session data with us, we get a legal review.
-> Data use: Public and FAS data in FAS Evidence is used only (1) for FAS to measure and validate the problem it solves, and (2) to provide or attach that data in FAS's grant applications for government grants and through GrantAdvance. No resale, no paid product, no other use.
+> Data use: Public and FAS data in FAS Evidence is used only (1) for FAS to measure and validate the problem it solves, (2) to provide or attach that data in FAS's grant applications for government grants and through GrantAdvance, and (3) tracking court-referred Care Scholarship cases through to the provider's outcome report to the court. No resale, no paid product, no other use. Loading individual-level (per-person/per-case) rows stays blocked until counsel answers. Until then only aggregate and synthetic data are used.
 
 ## 15. Our path from here
 01 This month: pick outcome surveys; track why families don't start · 02 Next 60 days: load the free public data; launch need score and grant alerts · 03 Before we share dashboards: privacy rules built in; legal review done.

@@ -24,7 +24,7 @@
 5. **Accessible is non-negotiable.** WCAG 2.2 AA minimum. All token pairs below are verified.
 
 ## 2a. Brand and wordmark
-- **Name:** FAS Evidence, a Family Advocacy Services product. No CasePilot branding anywhere users see it.
+- **Name:** FAS Evidence, a Family Advocacy Services product. FAS Evidence only, wherever users see it.
 - **Wordmark (type only):** "FAS" in Source Serif 4 Bold (22px in the sidebar), a 1.5×18px `--primary` vertical rule, then "EVIDENCE" in Inter SemiBold 11.5px, uppercase, 0.2em tracking, in `--primary`. "Family Advocacy Services" sits beneath it in `text-xs muted`.
 - **On tablet** (sidebar rail), only "FAS" shows.
 - **In print and packets:** one color (foreground).
