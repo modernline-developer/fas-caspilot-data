@@ -1,6 +1,16 @@
 import { createServerClient } from '@supabase/ssr';
+import type { User } from '@supabase/supabase-js';
 import { cookies, headers } from 'next/headers';
+import { cache } from 'react';
 import { authCookieOptions, withAuthCookieOptions } from '@/lib/auth/cookie-options';
+
+/** One verified user per server render. Middleware still calls `getUser()` for the route guard; this dedupes the layout and the page. */
+export const getVerifiedUser = cache(async (): Promise<{ supabase: Awaited<ReturnType<typeof createClient>>; user: User | null }> => {
+  const supabase = await createClient();
+  if (!supabase) return { supabase: null, user: null };
+  const { data: { user } } = await supabase.auth.getUser();
+  return { supabase, user };
+});
 
 export async function createClient() {
   const cookieStore = await cookies();

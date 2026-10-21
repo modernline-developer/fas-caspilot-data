@@ -7,7 +7,7 @@ import { NeedMap } from "@/components/need-map/NeedMap";
 import { ahrfAudience } from "@/lib/need-map/ahrf-panel";
 import { NeedMapQuery, type NeedTableData } from "@/lib/need-map/query";
 import { buttonVariants } from "@/components/ui/button";
-import { createClient } from "@/lib/supabase/server";
+import { getVerifiedUser } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 // Target look (visual-direction.md): a serif question, then one plain sentence. The measure count is not named because the columns come from whatever sources have loaded.
@@ -16,8 +16,8 @@ const DESCRIPTION = "Each county is ranked against the other 28 on public measur
 export default async function NeedMapPage({ searchParams }: { searchParams: Promise<{ fas?: string; county?: string }> }) {
   const params = await searchParams;
   const fas = params.fas === "1";
-  const client = await createClient();
-  const role = client ? (await client.auth.getUser()).data.user?.app_metadata?.role : null;
+  const { supabase: client, user } = await getVerifiedUser();
+  const role = user?.app_metadata?.role ?? null;
   let data: NeedTableData | null = null;
   try {
     data = client ? await NeedMapQuery.load(client, { fas, county: params.county, audience: ahrfAudience(role) }) : null;

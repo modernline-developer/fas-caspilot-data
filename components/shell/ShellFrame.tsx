@@ -4,16 +4,13 @@ import { useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu } from "lucide-react";
-import { AggregateFreshnessChip } from "@/components/freshness/AggregateFreshnessChip";
-import type { TopBarChip } from "@/lib/freshness/status";
 import { Page } from "@/components/layout";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { ORGANIZATION_NAME, PRODUCT_NAME } from "@/lib/branding";
-import { crumbFor, navActive, navForRole, PREVIEW_FOOTER, type NavGroup } from "@/lib/shell/nav";
+import { ORGANIZATION_NAME } from "@/lib/branding";
+import { navActive, navForRole, PREVIEW_FOOTER, type NavGroup } from "@/lib/shell/nav";
 import { sectionFor } from "@/lib/shell/sections";
 import { NAV_ICONS } from "./nav-icons";
 import { SectionTabs } from "./SectionTabs";
-import { ThemeMenu } from "./ThemeMenu";
 import { Wordmark } from "./Wordmark";
 
 export { Wordmark };
@@ -34,7 +31,18 @@ function NavLinks({ groups, role, pathname, onNavigate }: { groups: NavGroup[]; 
   ));
 }
 
-export function ShellFrame({ role, roleLabel, name, showSynthetic, freshnessChip = null, forbidden = false, children }: { role: string; roleLabel: string; name: string; showSynthetic: boolean; freshnessChip?: TopBarChip | null; forbidden?: boolean; children: ReactNode }) {
+function AccountLink({ name, roleLabel, pathname, onNavigate }: { name: string; roleLabel: string; pathname: string; onNavigate?: () => void }) {
+  const here = pathname === "/settings";
+  return (
+    <Link href="/settings" data-slot="user-menu" aria-current={here ? "page" : undefined} aria-label={`${name}, ${roleLabel}`} onClick={onNavigate}>
+      <span data-slot="avatar" aria-hidden>{name.slice(0, 1).toUpperCase()}</span>
+      <span data-slot="user-name" data-rail="hide">{name}<small data-slot="user-role">{roleLabel}</small></span>
+    </Link>
+  );
+}
+
+/** `forbidden` stays on the props so the 403 frame can keep passing it. The bar that used it is gone. */
+export function ShellFrame({ role, roleLabel, name, showSynthetic, children }: { role: string; roleLabel: string; name: string; showSynthetic: boolean; forbidden?: boolean; children: ReactNode }) {
   const pathname = usePathname();
   const { groups, footer } = navForRole(role);
   const here = sectionFor(pathname, role);
@@ -44,13 +52,14 @@ export function ShellFrame({ role, roleLabel, name, showSynthetic, freshnessChip
     setOpen(false);
     menuRef.current?.focus();
   };
+  const note = (rail: boolean) => footer || showSynthetic ? <p data-slot={footer ? "board-footer" : "preview-footer"} data-rail={rail ? "hide" : undefined}>{footer ?? PREVIEW_FOOTER}</p> : null;
   return (
     <div data-slot="app-shell">
       <a href="#main" data-slot="skip">Skip to content</a>
       <aside data-slot="sidebar">
         <div data-slot="brand-block"><Wordmark /><p data-slot="org" data-rail="hide">{ORGANIZATION_NAME}</p></div>
         <nav aria-label="Primary"><NavLinks groups={groups} role={role} pathname={pathname} /></nav>
-        {footer || showSynthetic ? <p data-slot={footer ? "board-footer" : "preview-footer"} data-rail="hide">{footer ?? PREVIEW_FOOTER}</p> : null}
+        <div data-slot="sidebar-foot">{note(true)}<AccountLink name={name} roleLabel={roleLabel} pathname={pathname} /></div>
       </aside>
       <div data-slot="column">
         <header data-slot="topbar">
@@ -78,22 +87,13 @@ export function ShellFrame({ role, roleLabel, name, showSynthetic, freshnessChip
                   <p data-slot="org">{ORGANIZATION_NAME}</p>
                 </SheetHeader>
                 <nav aria-label="Primary"><NavLinks groups={groups} role={role} pathname={pathname} onNavigate={closeSheet} /></nav>
-                {footer || showSynthetic ? <p data-slot={footer ? "board-footer" : "preview-footer"}>{footer ?? PREVIEW_FOOTER}</p> : null}
+                <div data-slot="sidebar-foot">{note(false)}<AccountLink name={name} roleLabel={roleLabel} pathname={pathname} onNavigate={closeSheet} /></div>
               </SheetContent>
             </Sheet>
             <div data-slot="topbar-brand"><Wordmark /></div>
-            <details data-slot="user-menu">
-              <summary aria-label="Account menu"><span data-slot="avatar" aria-hidden>{name.slice(0, 1).toUpperCase()}</span><span data-slot="user-name">{name}<small data-slot="user-role">{roleLabel}</small></span></summary>
-              <div><p>{name}</p><p data-slot="role-label">{roleLabel}</p><ThemeMenu /><form action="/api/auth/signout" method="post"><button type="submit">Sign out</button></form></div>
-            </details>
-          </div>
-          <div data-slot="topbar-sub">
-            <nav data-slot="crumbs" aria-label="Breadcrumb"><ol><li aria-current="page">{crumbFor(role, pathname, PRODUCT_NAME, forbidden)}</li></ol></nav>
-            <AggregateFreshnessChip role={role} chip={freshnessChip} />
-            {showSynthetic ? <span data-slot="env-badge">Synthetic data</span> : null}
           </div>
         </header>
-        <Page id="main">
+        <Page id="main" wide={pathname.startsWith("/staff/grants/matches")}>
           {here ? <SectionTabs section={here.section} current={here.tab.href} /> : null}
           {children}
         </Page>
