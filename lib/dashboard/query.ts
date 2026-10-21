@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { fetchAll, latestVintages } from '../db/fetch-all';
+import { latestVintages } from '../db/fetch-all';
 import { NeedMapQuery } from '../need-map/query';
 import { asOfNote, NOT_AVAILABLE } from './cards';
 import { Freshness, type FreshnessIndicator, type FreshnessRun, type FreshnessSource, type FreshnessView } from './freshness';
@@ -36,17 +36,17 @@ export class DashboardQuery {
   }
 
   static async load(client: SupabaseClient, now: Date): Promise<DashboardData> {
-    const [counties, cases, pipeline, sources, runs, indicators] = await Promise.all([
+    const [counties, referralRows, pipeline, sources, runs, indicators] = await Promise.all([
       client.from('geo_county').select('fips,name'),
-      fetchAll<{ referral_source: string | null }>((a, b) => client.from('case').select('referral_source').order('id').range(a, b)),
+      client.from('case_referral_source').select('referral_source').order('referral_source'),
       client.from('pipeline_status').select('status,opportunity(id,title,source,close_date,posted_date)'),
       client.from('source_registry').select('id,name,cadence,last_success_at'),
       client.from('ingest_run').select('source_id,status,started_at').order('started_at', { ascending: false }).limit(500),
       latestVintages(client),
     ]);
-    for (const r of [counties, pipeline, sources, runs]) if (r.error) throw new Error(r.error.message);
+    for (const r of [counties, referralRows, pipeline, sources, runs]) if (r.error) throw new Error(r.error.message);
     const freshness = Freshness.view((sources.data ?? []) as FreshnessSource[], (runs.data ?? []) as FreshnessRun[], indicators as FreshnessIndicator[], now);
-    const referrals = [...new Set(cases.map((c) => c.referral_source ?? '').filter(Boolean))].sort();
+    const referrals = [...new Set(((referralRows.data ?? []) as { referral_source: string | null }[]).map((c) => c.referral_source ?? '').filter(Boolean))].sort();
     const countyRows = ((counties.data ?? []) as CountyRow[]).filter((c) => c.fips.startsWith('49')).sort((a, b) => a.name.localeCompare(b.name));
     return { counties: countyRows, referrals, pipeline: DashboardQuery.pipeline((pipeline.data ?? []) as PipelineRow[], (sources.data ?? []) as SourceRow[], now), freshness };
   }
