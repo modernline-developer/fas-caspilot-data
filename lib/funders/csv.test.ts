@@ -7,7 +7,7 @@ import { postFunder } from './http';
 describe('funders CSV (issue #503)', () => {
   it('parses the template and maps website to website_url', () => {
     expect(parseFundersCsv(FUNDER_TEMPLATE_CSV).ok).toEqual([{ name: 'Example Family (delete me)', type: 'family', status: 'prospect', contact: 'someone@example.org', notes: 'Synthetic example row',
-      last_gift_amount: null, last_gift_date: null, website_url: 'https://example.org', rss_url: null }]);
+      last_gift_amount: null, last_gift_date: null, website_url: 'https://example.org/', rss_url: null }]);
   });
   it('validates every row and numbers errors as in the file', () => {
     const r = parseFundersCsv('Name,Type,Website\r\nA Co,business,https://a.test\r\n,church,ftp://x\r\n"B, Inc",business,\r\n');
