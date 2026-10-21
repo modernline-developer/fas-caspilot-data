@@ -1,7 +1,9 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-const ART = "/opt/cursor/artifacts";
+// Screenshots go to E2E_SCREENSHOT_DIR (default test-results). The password falls back to the local seed one (supabase/seed.sql); set E2E_PASSWORD for other targets.
+const ART = process.env.E2E_SCREENSHOT_DIR ?? "test-results";
+const PASSWORD = process.env.E2E_PASSWORD ?? "testpass123";
 const WIDTHS = [375, 1024, 1440] as const;
 
 async function axe(page: Page) {
@@ -137,7 +139,7 @@ test("Show/Hide toggles the password field with aria-pressed", async ({ page }) 
 test("success honors the redirect param", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/login?redirect=%2Fboard");
-  await Promise.all([page.waitForURL(/\/board$/, { timeout: 10000 }), submit(page, "admin@example.test", "testpass123")]);
+  await Promise.all([page.waitForURL(/\/board$/, { timeout: 10000 }), submit(page, "admin@example.test", PASSWORD)]);
   await expect(page).toHaveURL(/\/board$/);
 });
 
@@ -147,9 +149,11 @@ for (const [email, home] of [["staff@example.test", "/staff"], ["admin@example.t
     const loginHits: string[] = [];
     page.on("request", (r) => { if (r.isNavigationRequest() && new URL(r.url()).pathname === "/login") loginHits.push(r.url()); });
     await page.goto("/login?redirect=/login");
-    await submit(page, email, "testpass123");
+    await submit(page, email, PASSWORD);
     await page.waitForURL((url) => url.pathname === home, { timeout: 15000 });
-    await page.waitForLoadState("networkidle");
+    // "load" + a visible h1, not "networkidle": hosted previews never go network-idle.
+    await page.waitForLoadState("load");
+    await expect(page.locator("h1").first()).toBeVisible();
     expect(new URL(page.url()).pathname).toBe(home);
     // The first load plus at most one hop through /login on the way home; a loop would keep hitting it.
     expect(loginHits.length, loginHits.join(" ")).toBeLessThanOrEqual(2);
@@ -158,7 +162,7 @@ for (const [email, home] of [["staff@example.test", "/staff"], ["admin@example.t
 
 test("signed in, /login?redirect=/login goes straight to the role home in one redirect (#73)", async ({ page }) => {
   await page.goto("/login");
-  await submit(page, "staff@example.test", "testpass123");
+  await submit(page, "staff@example.test", PASSWORD);
   await page.waitForURL((url) => url.pathname === "/staff", { timeout: 15000 });
   const loginHits: string[] = [];
   page.on("request", (r) => { if (r.isNavigationRequest() && new URL(r.url()).pathname === "/login") loginHits.push(r.url()); });
@@ -176,14 +180,14 @@ test("an auth outage or a dropped connection says sign-in is unavailable, never 
   // The route's own 503 body, and a bare 502 from a proxy with no JSON body, read the same.
   for (const reply of [{ status: 503, body: JSON.stringify({ error: { title: "Sign-in is temporarily unavailable.", hint: "Try again in a few minutes." } }) }, { status: 502, body: "Bad gateway" }]) {
     await page.route("**/api/auth/login", (route) => route.fulfill({ ...reply, contentType: "application/json" }));
-    await submit(page, "staff@example.test", "testpass123");
+    await submit(page, "staff@example.test", PASSWORD);
     await expect(alert).toContainText("Sign-in is temporarily unavailable.");
     await expect(alert).not.toContainText("incorrect");
     await expect(alert).toBeFocused();
     await page.unroute("**/api/auth/login");
   }
   await page.route("**/api/auth/login", (route) => route.abort("connectionrefused"));
-  await submit(page, "staff@example.test", "testpass123");
+  await submit(page, "staff@example.test", PASSWORD);
   await expect(alert).toContainText("Sign-in is temporarily unavailable.");
   await expect(alert).toContainText("Try again in a few minutes.");
 });

@@ -19,7 +19,7 @@ const LIMITS = [
   ["It is a relative ranking among Utah counties, not an absolute level of need.", ""],
   ["Small-population counties are noisier.", "Survey estimates swing more; treat thin counties carefully."],
   ["Vintages differ by source.", "One input may lag another; each row's vintage stays visible."],
-  ["Placeholder weights may be in use.", "Synthetic or single-input configs are labeled as such until FAS sets production weights."],
+  ["Placeholder weights may be in use.", "A config with a single input or placeholder weights is labeled as such until FAS sets production weights."],
 ] as const;
 const TOC_LINK = "inline-flex min-h-11 items-center rounded-md border border-border px-3 text-sm lg:min-h-0 lg:border-0 lg:px-0 lg:py-1";
 const EYEBROW = "text-xs font-semibold uppercase tracking-wide text-muted-foreground", MUTED = "text-sm text-muted-foreground", DOTTED = "underline decoration-dotted underline-offset-4";
