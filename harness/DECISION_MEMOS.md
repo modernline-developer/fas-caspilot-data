@@ -7,10 +7,10 @@
 
 ## D-001 Account and repo ownership
 
-> **DECIDED by George, 2026-10-08: A**, per recommendation (CasePilot-owned GitHub org, Vercel team and Supabase org under casepilot.io identities). Matches `harness/DECISIONS.md` D-001. Selling the data or a paid product is ruled out by D-015.
+> **DECIDED by George, 2026-10-08: A**, per recommendation (a dedicated GitHub org, Vercel team and Supabase org under casepilot.io identities). Matches `harness/DECISIONS.md` D-001. *(superseded: product is FAS Evidence, FAS-owned).* Selling the data or a paid product is ruled out by D-015.
 **Question:** Under whose accounts do the code, hosting and database live?
-**Options:** (A) CasePilot-owned GitHub org, Vercel team and Supabase org under casepilot.io identities. (B) Keep George's personal accounts (`aimogga` repo, Vercel team "aimogga's projects") through Phase 5, then transfer before Phase 6. (C) ModernLine accounts.
-**Recommendation: A** (original timing "before F-003" is superseded: F-003 is already set up on the current repo, so the move is planned before Phase 6). Create a free GitHub org for CasePilot and move `fas-caspilot-data` into it (GitHub keeps issues and PRs and redirects old URLs). Fix the "caspilot" typo at the same time if it's unintended. Then create the Vercel team and Supabase org under casepilot.io. Cursor's Cloud setup, the Vercel Git link and the Supabase GitHub integration all bind to the repo path, so moving after F-003 or F-105 means redoing them. **Rule out C:** it mixes another client's tooling and credentials into this project (D-007 notes Cursor's MCP already points at ModernLine's n8n).
+**Options:** (A) a dedicated GitHub org, Vercel team and Supabase org under casepilot.io identities. (B) Keep George's personal accounts (`aimogga` repo, Vercel team "aimogga's projects") through Phase 5, then transfer before Phase 6. (C) ModernLine accounts.
+**Recommendation: A** (original timing "before F-003" is superseded: F-003 is already set up on the current repo, so the move is planned before Phase 6). Create a free GitHub org for FAS and move `fas-caspilot-data` into it (GitHub keeps issues and PRs and redirects old URLs). Then create the Vercel team and Supabase org under casepilot.io. Cursor's Cloud setup, the Vercel Git link and the Supabase GitHub integration all bind to the repo path, so moving after F-003 or F-105 means redoing them. **Rule out C:** it mixes another client's tooling and credentials into this project (D-007 notes Cursor's MCP already points at ModernLine's n8n).
 **Cost:** GitHub Free org $0 (unlimited private repos, 2,000 Actions min/mo; Team is $4/user/mo) ([docs.github.com plans](https://docs.github.com/en/get-started/learning-about-github/githubs-plans), [github.com/pricing](https://github.com/pricing)). Vercel and Supabase cost the same under either owner (see D-006). Transfer effort is ~1–2 hours (ESTIMATE).
 **Risk:** If the code stays personal it's harder to transfer or audit, and a personal-account compromise exposes the product. The transfer itself is low risk if done before the integrations exist.
 **Needed from George:**
@@ -25,7 +25,7 @@
 **Question:** What triggers the ingest code and sends alerts and the digest?
 **Options:** (A) n8n at n8n.casepilot.io triggers the repo's ingest functions and sends alerts and the digest. (B) Supabase Cron (pg_cron) + Edge Functions only. (C) GitHub Actions cron.
 **Recommendation: A, conditional.** The acceptance criteria for F-201 to F-208 and F-505 already say "n8n", and changing them needs your approval. Ingest logic stays in `packages/ingest/` either way. **Conditions to confirm before Phase 2:**
-1. The instance really is self-hosted on CasePilot's GCP (not n8n Cloud).
+1. The instance really is self-hosted on the Google Cloud project already in use (not n8n Cloud).
 2. Its region and execution-data retention.
 3. A dev-only credential and a dev workflow folder that are separate from any live workflows.
 
@@ -94,7 +94,7 @@
 - (C) Compliance tier now: Supabase Team + HIPAA add-on, Vercel Pro + BAA.
 
 **Recommendation: B.**
-- **Vercel Hobby is personal and non-commercial only.** A CasePilot product, even one given free, fits the commercial definition ([Vercel fair use](https://vercel.com/docs/limits/fair-use-guidelines.md), [Hobby plan](https://vercel.com/docs/plans/hobby)).
+- **Vercel Hobby is personal and non-commercial only.** FAS Evidence, even though it is given free, fits the commercial definition ([Vercel fair use](https://vercel.com/docs/limits/fair-use-guidelines.md), [Hobby plan](https://vercel.com/docs/plans/hobby)).
 - **Supabase Free** limits you to 2 projects and pauses projects after about a week of low activity ([Supabase pausing](https://supabase.com/docs/guides/platform/free-project-pausing)). That's a bad fit for nightly ingest and for separate preview and production databases.
 - **Region:** put Supabase in a US-West region and pin Vercel Functions to the matching region.
 
@@ -108,7 +108,7 @@ C is premature with synthetic data only.
   - Vercel HIPAA BAA, $350/mo self-serve on Pro ([Vercel pricing](https://vercel.com/docs/pricing), [Supabase HIPAA](https://supabase.com/docs/guides/platform/hipaa-projects)).
 
 **Risk:** That Phase 6 figure is real money for a product given free. A cheaper route is to keep PHI out of the hosted stack entirely: aggregate-only intake (F-303), or de-identified case rows. **⚖ Legal review:**
-- Whether FAS is a covered entity, and whether CasePilot would be its business associate.
+- Whether FAS is a covered entity, and whether the operator of FAS Evidence would be its business associate.
 - Whether aggregate-only intake avoids BAAs.
 - 42 CFR Part 2: the design avoids it by never recording substance-use treatment. Enforce that with no free-text fields on `non_start_reason` and similar.
 - Utah juvenile court records: whether storing `court_involved` and `court_order_date` for juveniles is allowed when the family or referrer supplies them.
@@ -123,7 +123,7 @@ C is premature with synthetic data only.
 > **DECIDED by George, 2026-10-08:** per recommendation (DECISIONS.md D-007).
 **Question:** Which MCP servers can local agents, Cloud Agents and Automations use, and with what credentials?
 **Options:**
-- (A) The doc's recommendation as written, with the n8n MCP repointed to CasePilot.
+- (A) The doc's recommendation as written, with the n8n MCP repointed to this project's n8n.
 - (B) **Least-privilege matrix:**
   - **Local:** Supabase MCP (dev project, read-only by default; writes only against local `supabase start`), Vercel MCP (preview), shadcn, Context7, Playwright.
   - **Cloud Agents:** Context7, shadcn, Playwright, and Supabase MCP read-only on dev. No Vercel or n8n MCP.
@@ -133,7 +133,7 @@ C is premature with synthetic data only.
 **Recommendation: B.**
 - Commit a project-level `.cursor/mcp.json` that references env vars and contains no secrets, so this repo stops inheriting the ModernLine n8n MCP from George's global config.
 - Supabase's hosted MCP supports `project_ref=` (one project, account tools disabled) and `read_only=true` ([Supabase MCP docs](https://supabase.com/docs/guides/ai-tools/mcp)).
-- Keep the n8n MCP **off** until D-002 confirms a CasePilot dev instance.
+- Keep the n8n MCP **off** until D-002 confirms this project's n8n dev instance.
 - Secrets go only in Cursor's Secrets tab, scoped to the environment.
 
 **Cost:** $0.
@@ -177,7 +177,7 @@ Phases 1–5 have 35 features. At about 3 runs each (build, fix, QA), that's ~30
 
 | Item | Phases 0–1 | Phases 2–5 | How it's enforced |
 |---|---|---|---|
-| Cursor plan | Pro Plus $60 (or Teams $40/seat if billed to CasePilot under D-001) | same | n/a |
+| Cursor plan | Pro Plus $60 (or Teams $40/seat if billed to FAS under D-001) | same | n/a |
 | Cursor on-demand (Cloud Agents + Automations combined) | **$150/mo hard limit** | **$300/mo hard limit** | Cursor hard spend limit. Enforcement isn't instant (the docs say usage can briefly overshoot). Alert at 80% (Nightly Audit check #7) |
 | Nightly Audit, per run | **≤ $2** (Composer 2.5 or Grok 4.7 non-fast; never Opus or Fast) | **≤ $0.50** after F-601 (script + summary) | **I found no per-automation cap in Cursor's docs.** Enforce through the model choice, the audit logging its own token use, and pausing it after 2 runs over cap. Monthly sub-budget $60 |
 | Parallel Cloud Agents | **2** | 2; raise only if review keeps up | Engineer Supervisor rule |
@@ -220,19 +220,19 @@ Decided 2026-10-12 (see above); nothing further needed.
 
 | ID | Recommendation (one line) | Monthly cost |
 |---|---|---|
-| D-001 | **Decided 2026-10-08: A.** Create a CasePilot GitHub org and casepilot.io Vercel and Supabase accounts; plan the transfer before Phase 6. `casepilot-fas-proof` is an open question | $0 extra (GitHub Free org) |
+| D-001 | **Decided 2026-10-08: A.** Create a FAS GitHub org and casepilot.io Vercel and Supabase accounts; plan the transfer before Phase 6. `casepilot-fas-proof` is an open question | $0 extra (GitHub Free org) |
 | D-002 | **Decided 2026-10-08: A.** n8n at n8n.casepilot.io triggers the ingest functions and sends alerts/digests; new workflows inactive, live ones not edited without George | ~$0 marginal (unverified) |
 | D-003 | **Decided 2026-10-08.** 5-opportunity LLM bake-off scored by QA on citation accuracy; the v1 provider is picked from the result; keep the `lib/llm/` adapter | < $25 (ESTIMATE) |
 | D-004 | **Decided 2026-10-08.** HTML → headless Chromium PDF + DOCX library; no paid document API | ~$0 (inside Vercel cap) |
 | D-005 | **Decided 2026-10-12:** PHQ-9 + GAD-7 now via a pluggable instrument registry (OQ-45/Y-OQ later); total scores only | $0 (if providers already license OQ) to quote-based (published $250/FTE/yr) |
 | D-006 | **Decided 2026-10-12:** George's current paid Vercel plan + Supabase Pro; start the legal opinion now | Supabase ≤ $60 (D-009); superseded proposal ~$55–70; ~$1,400+ if PHI is hosted in Phase 6 (ESTIMATE) |
-| D-007 | **Decided 2026-10-08.** Per recommendation: use the CasePilot n8n instance, for dev workflows only; Supabase MCP dev/preview only; no MCP gets production credentials | $0 |
+| D-007 | **Decided 2026-10-08.** Per recommendation: use this project's n8n instance, for dev workflows only; Supabase MCP dev/preview only; no MCP gets production credentials | $0 |
 | D-008 | **Decided 2026-10-08.** `org_id` + RLS deny-by-default from F-102 | $0 |
 | D-009 | **Decided 2026-10-12:** Cursor $60 plan, $0 on-demand, no parallel cap, Supabase Pro ≤ $60, current paid Vercel plan, audit < $2/run, LLM $25 from the grants phase (Phase 5); cron is an implementation note | Superseded proposal: ~$320 / ~$495 |
 | D-010 | **Decided 2026-10-08.** Manual entry + CSV of FAS's own tracked list; check each tool's terms | $0 |
 
 **Top 3 blockers for Phase 1:**
-1. **D-001 ownership:** decided 2026-10-08 (A). F-003, F-104 and F-105 are already set up on the current repo and accounts, so the move to CasePilot-owned accounts needs a plan before Phase 6 to redo those bindings.
+1. **D-001 ownership:** decided 2026-10-08 (A). F-003, F-104 and F-105 are already set up on the current repo and accounts, so the move to FAS-owned accounts (superseded: product is FAS Evidence, FAS-owned) needs a plan before Phase 6 to redo those bindings.
 2. **D-009 caps:** decided 2026-10-12 ($60 Cursor plan, $0 on-demand). F-003 needs a Cloud Agent run log.
 3. **D-006 plan tier:** decided 2026-10-12 (paid Vercel + Supabase Pro). F-105 still needs a non-production Supabase project.
 

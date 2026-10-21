@@ -10,15 +10,15 @@ Format per decision: context → options → recommendation → cost/risk → **
 *(move items here with George's decision and date)*
 
 ### D-001 Account and repo ownership
-Options: (A) CasePilot-owned GitHub org, Vercel team and Supabase org under casepilot.io identities; (B) existing personal or ModernLine accounts.
-Recommendation: **A.** CasePilot's Google Cloud already runs under a casepilot.io account; keep the product's code, hosting and data under CasePilot too, so it's clean to transfer, audit or sell later.
-Decision: **A**, per recommendation. Decided by George in chat. · Date: 2026-10-08
+Options: (A) a dedicated GitHub org, Vercel team and Supabase org under the casepilot.io identities then in use; (B) existing personal or ModernLine accounts.
+Recommendation: **A.** The Google Cloud account already runs under a casepilot.io identity; keep the product's code, hosting and data with that hosting so it is clean to transfer or audit later.
+Decision: **A**, per recommendation. Decided by George in chat. · Date: 2026-10-08 *(superseded: product is FAS Evidence, FAS-owned)*
 *Amendment 2026-10-19 (George, build-lead session: "go with option 1 for the PDF"): for F-403 the PDF is the print-optimized packet page saved through the browser's Print → Save as PDF; no server-side headless Chromium (option 2 would add a ~50 MB Chromium function, slower exports and more serverless time). The page runs the same `assertPacket` export assertions as the DOCX/CSV route and refuses to show or print a failing packet; a render writes the `export_job` (`packet-html`) + `audit_log` rows. Output can differ slightly between browsers; DOCX stays server-generated.*
 Note (2026-10-10): selling the data or a paid product is ruled out by D-015.
 
 ### D-002 Scheduler for data pulls and alerts
 Options: (A) n8n at n8n.casepilot.io triggers ingest functions in the repo and sends alerts/digests; (B) Supabase scheduled jobs + Edge Functions only; (C) GitHub Actions cron.
-Recommendation: **A**, with all transformation logic in `packages/ingest/` (tested in CI). n8n is already running on CasePilot's Google Cloud and is good at schedules and notifications. New workflows are created inactive; existing live workflows aren't edited without George.
+Recommendation: **A**, with all transformation logic in `packages/ingest/` (tested in CI). n8n is already running on the Google Cloud account already in use and is good at schedules and notifications. New workflows are created inactive; existing live workflows aren't edited without George.
 Decision: **A**, per recommendation, including the inactive-by-default and no-edits-to-live-workflows rules. Decided by George in chat. · Date: 2026-10-08
 
 ### D-003 In-app LLM provider for strategy drafts
@@ -44,7 +44,7 @@ Still in force from 2026-10-08: the upgrade before Phase 6 based on the legal op
 
 ### D-007 Cursor and MCP configuration
 Questions: which MCP servers local vs. cloud agents may use; credentials scope.
-Recommendation: Cursor's `mcp.json` currently points at the ModernLine n8n MCP server; for this repo, use the CasePilot n8n instance (dev workflows only). Enable Supabase MCP for dev/preview projects only, Vercel MCP read-mostly, Context7 for current library docs, Playwright MCP for QA. No MCP gets production credentials. See PLUGIN_INVENTORY.md.
+Recommendation: Cursor's `mcp.json` currently points at the ModernLine n8n MCP server; for this repo, use this project's n8n instance (dev workflows only). Enable Supabase MCP for dev/preview projects only, Vercel MCP read-mostly, Context7 for current library docs, Playwright MCP for QA. No MCP gets production credentials. See PLUGIN_INVENTORY.md.
 Decision: per recommendation. Decided by George in chat. · Date: 2026-10-08
 
 ### D-008 Multi-organization design
@@ -74,9 +74,9 @@ Decision: George no longer reviews or merges PRs. The Engineer Supervisor squash
 Decision: Once QA PASSes at the current head sha and the preview works, the team may merge, deploy to production, apply production DB migrations, and create, edit and activate n8n workflows on n8n.casepilot.io without asking George. Only money or plan decisions go to George, through Chief of staff. Still gated on George (`human_gate: george`): real FAS data (Phase 6 legal gate; synthetic only until then), outbound emails, and acceptance-criteria changes. Note: Vercel project fas-caspilot-data currently skips production builds via an Ignored Build Step, which must be removed when production deploys start. Confirmed by George 2026-10-08. · Date: 2026-10-08
 Supersedes: earlier gate lists that kept production deploys, production migrations and n8n workflow changes on George.
 
-### D-015 Data use: FAS-only, grants only
-Context: earlier planning notes described FAS Evidence as a product CasePilot could later offer or sell to other nonprofits, and asked Deep Research to clear sources for a future paid product.
-Decision: Public and FAS data in FAS Evidence is used only (1) for FAS to measure and validate the problem it solves, and (2) to provide or attach that data in FAS's grant applications for government grants and through GrantAdvance. No resale, no paid product, no other use. Docs and copy that implied commercial or paid reuse are corrected to match. Decided by George Mogga; relayed by George Chief of staff (agent message to the Engineer Supervisor) on 2026-10-10 at 8:47 PM MT. · Date: 2026-10-10
+### D-015 Data use: FAS-only, grants and court outcome reports
+Context: earlier planning notes described FAS Evidence as a product that might later be offered or sold to other nonprofits, and asked Deep Research to clear sources for a future paid product.
+Decision: Public and FAS data in FAS Evidence is used only (1) for FAS to measure and validate the problem it solves, (2) to provide or attach that data in FAS's grant applications for government grants and through GrantAdvance, and (3) tracking court-referred Care Scholarship cases through to the provider's outcome report to the court. No resale, no paid product, no other use. Loading individual-level (per-person/per-case) rows stays blocked until counsel answers. Until then only aggregate and synthetic data are used. Docs and copy that implied commercial or paid reuse are corrected to match. Decided by George Mogga; relayed by George Chief of staff (agent message to the Engineer Supervisor) on 2026-10-10 at 8:47 PM MT. Purpose (3) and the individual-level block decided by George Mogga. · Date: 2026-10-21
 
 ### D-016 GitHub admin standing permission
 Decision: The team (Engineer Supervisor, QA bot, Engineer Bot, UX/UI Design Bot) may do any GitHub admin needed on aimogga/fas-caspilot-data without asking George. That includes deleting merged branches, auto-delete of head branches, Actions secrets, repo settings and workflows. Admin actions use the shared GH_SECRETS_TOKEN (never printed or committed). Still gated on George: money or plan changes, real FAS data, emails in George's name, and acceptance-criteria changes. The QA gate and the main ruleset are unchanged. This does not permit weakening, disabling or bypassing the main ruleset, its required checks (ci, secret-scan), CI, the secret scan, the nightly audit or the staleness check. Any change to those, whether a ruleset edit, an Actions setting or a workflow file, goes through a PR with QA PASS at the head sha before merge. Decided by George Mogga; relayed by George Chief of staff (agent message to the Engineer Supervisor) on 2026-10-10 at 9:11 PM MT. · Date: 2026-10-10
@@ -168,7 +168,7 @@ Decision: **An e2e test asserts what the code guarantees for the CI seed, not th
 Decision: **With QA and design gates off (George, 2026-10-14), the Engineer Supervisor squash-merges its own PR once `ci` is green on the head; one branch per packet off `origin/main`; after every merge, `origin/main` is merged into each open branch and that branch's `harness/progress.md` entry is moved last before the push (`pnpm gate` enforces the order).** *The progress.md step is superseded by D-041 (2026-10-16): entries are separate files, so a main merge no longer touches them.* GitHub refuses the squash on a progress.md conflict even when git merges it cleanly, so the main merge happens before the squash, not after a refusal. CI runs about eight minutes; a push cancels the running one, so fixes are batched. · Date: 2026-10-15
 
 ### D-038 Utah Courts filings workbook: reuse confirmed (data terms, F-207)
-Decision: **The Utah Administrative Office of the Courts confirmed in writing that there are no restrictions on the public "Yearly Filing Counts 2010-2026.xlsx" file.** Krystle Smith (CasePilot) asked courtdatarequest@utcourts.gov on 2026-10-12, naming FAS, the two uses (measuring need by county; citing or attaching figures in grant applications) and that the data would not be sold or resold and the Courts credited; the AOC replied on 2026-10-15: "There are no restrictions on this public data file." `source_registry.ut_courts` now carries `commercial_ok = true` and the confirmation in `license` (migration `20261015190000_f207_ut_courts_terms.sql`); `docs/DATA_SOURCES.md` row updated. The email stays in George's inbox as the record; it is not copied into the repo. · Date: 2026-10-15
+Decision: **The Utah Administrative Office of the Courts confirmed in writing that there are no restrictions on the public "Yearly Filing Counts 2010-2026.xlsx" file.** Krystle Smith (for Family Advocacy Services) asked courtdatarequest@utcourts.gov on 2026-10-12, naming FAS, the two uses (measuring need by county; citing or attaching figures in grant applications) and that the data would not be sold or resold and the Courts credited; the AOC replied on 2026-10-15: "There are no restrictions on this public data file." `source_registry.ut_courts` now carries `commercial_ok = true` and the confirmation in `license` (migration `20261015190000_f207_ut_courts_terms.sql`); `docs/DATA_SOURCES.md` row updated. The email stays in George's inbox as the record; it is not copied into the repo. · Date: 2026-10-15
 
 
 ### D-039 n8n workflows reference credentials and the production URL, not `$env` (ops, n8n)
