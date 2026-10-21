@@ -942,21 +942,21 @@ describe('F-601b check 4: Supabase advisors, fas-dev only (mocked fetch, no netw
   });
   it('SKIPPED without SUPABASE_ACCESS_TOKEN; with it reads both advisor sets for fas-dev with the bearer token', async () => {
     expect(await checkAdvisors({}, api([]))).toMatchObject({status: 'SKIPPED', reason: 'needs SUPABASE_ACCESS_TOKEN'});
-    const f = api([sd('intake_rollback'), leaked, {...leaked, name: 'x_info', level: 'INFO'}]);
+    const f = api([leaked, {...leaked, name: 'x_info', level: 'INFO'}]);
     const r = await checkAdvisors({SUPABASE_ACCESS_TOKEN: 'tok'}, f, {allow, today: TODAY});
     expect(f.calls.map(c => c.url)).toEqual([`https://api.supabase.com/v1/projects/${FAS_DEV_REF}/advisors/security`, `https://api.supabase.com/v1/projects/${FAS_DEV_REF}/advisors/performance`]);
     expect(f.calls[0].init.headers.authorization).toBe('Bearer tok');
     expect(r.status).toBe('GREEN');
-    expect(r.details).toContain('security advisors: 2 WARN/ERROR lint(s)');
-    // F-602: org_settings_save is service-role only now, so the lint showing up again is a finding, not allowlisted.
-    expect(evalAdvisors({security: [sd('org_settings_save')]}, allow, TODAY).status).toBe('YELLOW');
+    expect(r.details).toContain('security advisors: 1 WARN/ERROR lint(s)');
+    // F-602: org_settings_save and intake_rollback are service-role only now, so the lint showing up again is a finding, not allowlisted.
+    for (const fn of ['org_settings_save', 'intake_rollback']) expect(evalAdvisors({security: [sd(fn)]}, allow, TODAY).status).toBe('YELLOW');
   });
   it('unlisted WARN is YELLOW, unlisted security ERROR is RED, grouped MCP form is read, expired or invalid entries are findings', () => {
     const w = evalAdvisors({security: [sd('other_fn')]}, allow, TODAY);
     expect(w).toMatchObject({status: 'YELLOW', findings: ['advisor security WARN authenticated_security_definer_function_executable on other_fn: Signed-In Users Can Execute SECURITY DEFINER Function']});
     expect(evalAdvisors({security: [{name: 'rls_disabled_in_public', title: 'RLS Disabled', level: 'ERROR', metadata: {name: 't1'}}]}, allow, TODAY).status).toBe('RED');
     expect(evalAdvisors({performance: [{name: 'unindexed_foreign_keys', title: 'FK', level: 'ERROR', metadata: {name: 't1'}}]}, allow, TODAY).status).toBe('YELLOW');
-    const grouped = {name: sd('').name, title: 't', level: 'WARN', findings: [{metadata: {name: 'intake_rollback'}}, {metadata: {name: 'new_fn'}}]};
+    const grouped = {name: sd('').name, title: 't', level: 'WARN', findings: [{metadata: {name: 'new_fn'}}]};
     expect(evalAdvisors({security: [grouped]}, allow, TODAY).findings).toEqual(['advisor security WARN authenticated_security_definer_function_executable on new_fn: t']);
     const exp = evalAdvisors({security: [leaked]}, allow, '2027-01-01');
     expect(exp.status).toBe('YELLOW');
