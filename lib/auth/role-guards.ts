@@ -149,6 +149,7 @@ const PUBLIC_PATHS = new Set<string>([
   '/api/ingest/propublica',
   '/api/ingest/winner-profiles',
   '/api/ingest/sam-registration',
+  '/api/ingest/funder-watch',
   '/ui',
   '/health',
   '/dev-error',
