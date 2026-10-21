@@ -1,0 +1,198 @@
+{
+  "name": "news-daily",
+  "active": false,
+  "nodes": [
+    {"parameters":{"rule":{"interval":[{"field":"cronExpression","expression":"0 12 * * *"}]}},"id":"news-1","name":"Schedule daily news","type":"n8n-nodes-base.scheduleTrigger","typeVersion":1.2,"position":[0,0]},
+    {
+      "parameters": {
+        "url": "https://api.gdeltproject.org/api/v2/doc/doc",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {"name":"query","value":"(\"family court\" OR \"juvenile court\" OR custody) Utah sourcelang:english"},
+            {"name":"mode","value":"artlist"},
+            {"name":"format","value":"json"},
+            {"name":"maxrecords","value":"25"},
+            {"name":"timespan","value":"30d"},
+            {"name":"sort","value":"datedesc"}
+          ]
+        },
+        "options": {"response":{"response":{"responseFormat":"text","neverError":true}},"timeout":20000}
+      },
+      "id": "news-2",
+      "name": "GDELT 1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [220,0],
+      "notes": "Family courts"
+    },
+    {"parameters":{"amount":6,"unit":"seconds"},"id":"news-3","name":"Wait before GDELT 2","type":"n8n-nodes-base.wait","typeVersion":1.1,"position":[440,0]},
+    {
+      "parameters": {
+        "url": "https://api.gdeltproject.org/api/v2/doc/doc",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {"name":"query","value":"(\"high-conflict custody\" OR \"high conflict divorce\" OR \"parenting coordinator\" OR \"custody battle\") sourcelang:english"},
+            {"name":"mode","value":"artlist"},
+            {"name":"format","value":"json"},
+            {"name":"maxrecords","value":"25"},
+            {"name":"timespan","value":"30d"},
+            {"name":"sort","value":"datedesc"}
+          ]
+        },
+        "options": {"response":{"response":{"responseFormat":"text","neverError":true}},"timeout":20000}
+      },
+      "id": "news-4",
+      "name": "GDELT 2",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [660,0],
+      "notes": "High-conflict custody"
+    },
+    {"parameters":{"amount":6,"unit":"seconds"},"id":"news-5","name":"Wait before GDELT 3","type":"n8n-nodes-base.wait","typeVersion":1.1,"position":[880,0]},
+    {
+      "parameters": {
+        "url": "https://api.gdeltproject.org/api/v2/doc/doc",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {"name":"query","value":"(\"court-ordered therapy\" OR \"court-ordered counseling\" OR \"reunification therapy\") sourcelang:english"},
+            {"name":"mode","value":"artlist"},
+            {"name":"format","value":"json"},
+            {"name":"maxrecords","value":"25"},
+            {"name":"timespan","value":"30d"},
+            {"name":"sort","value":"datedesc"}
+          ]
+        },
+        "options": {"response":{"response":{"responseFormat":"text","neverError":true}},"timeout":20000}
+      },
+      "id": "news-6",
+      "name": "GDELT 3",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1100,0],
+      "notes": "Court-referred therapy"
+    },
+    {"parameters":{"amount":6,"unit":"seconds"},"id":"news-7","name":"Wait before GDELT 4","type":"n8n-nodes-base.wait","typeVersion":1.1,"position":[1320,0]},
+    {
+      "parameters": {
+        "url": "https://api.gdeltproject.org/api/v2/doc/doc",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {"name":"query","value":"(\"family advocacy\" OR \"family advocate\" OR \"child advocacy\") sourcelang:english"},
+            {"name":"mode","value":"artlist"},
+            {"name":"format","value":"json"},
+            {"name":"maxrecords","value":"25"},
+            {"name":"timespan","value":"30d"},
+            {"name":"sort","value":"datedesc"}
+          ]
+        },
+        "options": {"response":{"response":{"responseFormat":"text","neverError":true}},"timeout":20000}
+      },
+      "id": "news-8",
+      "name": "GDELT 4",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1540,0],
+      "notes": "Family advocacy"
+    },
+    {"parameters":{"amount":6,"unit":"seconds"},"id":"news-9","name":"Wait before GDELT 5","type":"n8n-nodes-base.wait","typeVersion":1.1,"position":[1760,0]},
+    {
+      "parameters": {
+        "url": "https://api.gdeltproject.org/api/v2/doc/doc",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {"name":"query","value":"(\"children's mental health\" OR \"youth mental health\" OR \"family therapy\") sourcecountry:US sourcelang:english"},
+            {"name":"mode","value":"artlist"},
+            {"name":"format","value":"json"},
+            {"name":"maxrecords","value":"25"},
+            {"name":"timespan","value":"30d"},
+            {"name":"sort","value":"datedesc"}
+          ]
+        },
+        "options": {"response":{"response":{"responseFormat":"text","neverError":true}},"timeout":20000}
+      },
+      "id": "news-10",
+      "name": "GDELT 5",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1980,0],
+      "notes": "Mental health"
+    },
+    {
+      "parameters": {"jsCode":"const T=['Family courts','High-conflict custody','Court-referred therapy','Family advocacy','Mental health'];\nreturn T.map((topic,i)=>({json:{i,topic,body:String($('GDELT '+(i+1)).first().json.data??'')}}));"},
+      "id": "news-11",
+      "name": "Collect GDELT responses",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2200,0]
+    },
+    {
+      "parameters": {"jsCode":"return $input.all().flatMap(({json:t})=>{let a=[];try{a=JSON.parse(t.body).articles??[]}catch{}\nreturn (Array.isArray(a)?a:[]).map((r)=>({json:{...r,i:t.i,topic:t.topic}}));});"},
+      "id": "news-12",
+      "name": "Parse articles",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2420,0]
+    },
+    {
+      "parameters": {"jsCode":"const F=[/court|custody|judge|juvenile/i,/custody|divorce|parent/i,/therap|counsel|court/i,/advoca|famil|child/i,/mental|therap|youth|child/i];\nreturn $input.all().filter(({json:r})=>F[r.i].test(String(r.title??'')));"},
+      "id": "news-13",
+      "name": "Topic headline filter",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2640,0]
+    },
+    {
+      "parameters": {"jsCode":"return $input.all().filter(({json:r})=>typeof r.title==='string'&&r.title.trim()&&typeof r.domain==='string'&&r.domain\n&&/^https?:[/][/]/.test(r.url??'')&&r.url.length<=2048&&/^[0-9]{8}T[0-9]{6}Z$/.test(r.seendate??''));"},
+      "id": "news-14",
+      "name": "Drop incomplete rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2860,0]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const r=$json,d=r.seendate,at=d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6,11)+':'+d.slice(11,13)+':'+d.slice(13);\nreturn {json:{url:r.url,title:r.title.trim().slice(0,500),source:r.domain.slice(0,200),topic:r.topic,published_at:at}};"
+      },
+      "id": "news-15",
+      "name": "Shape news item",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [3080,0]
+    },
+    {"parameters":{"jsCode":"return [{json:{items:$input.all().slice(0,200).map((i)=>i.json)}}];"},"id":"news-16","name":"Wrap items","type":"n8n-nodes-base.code","typeVersion":2,"position":[3300,0]},
+    {
+      "parameters": {"method":"POST","url":"https://fas-evidence.vercel.app/api/ingest/news","authentication":"predefinedCredentialType","nodeCredentialType":"httpHeaderAuth","sendBody":true,"specifyBody":"json","jsonBody":"={{ JSON.stringify({ items: $json.items }) }}","options":{}},
+      "id": "news-17",
+      "name": "POST ingest news",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [3520,0],
+      "credentials": {"httpHeaderAuth":{"id":"hJd3gjSOX9o2ITvB","name":"FAS ingest token"}}
+    }
+  ],
+  "connections": {
+    "Schedule daily news": {"main":[[{"node":"GDELT 1","type":"main","index":0}]]},
+    "GDELT 1": {"main":[[{"node":"Wait before GDELT 2","type":"main","index":0}]]},
+    "Wait before GDELT 2": {"main":[[{"node":"GDELT 2","type":"main","index":0}]]},
+    "GDELT 2": {"main":[[{"node":"Wait before GDELT 3","type":"main","index":0}]]},
+    "Wait before GDELT 3": {"main":[[{"node":"GDELT 3","type":"main","index":0}]]},
+    "GDELT 3": {"main":[[{"node":"Wait before GDELT 4","type":"main","index":0}]]},
+    "Wait before GDELT 4": {"main":[[{"node":"GDELT 4","type":"main","index":0}]]},
+    "GDELT 4": {"main":[[{"node":"Wait before GDELT 5","type":"main","index":0}]]},
+    "Wait before GDELT 5": {"main":[[{"node":"GDELT 5","type":"main","index":0}]]},
+    "GDELT 5": {"main":[[{"node":"Collect GDELT responses","type":"main","index":0}]]},
+    "Collect GDELT responses": {"main":[[{"node":"Parse articles","type":"main","index":0}]]},
+    "Parse articles": {"main":[[{"node":"Topic headline filter","type":"main","index":0}]]},
+    "Topic headline filter": {"main":[[{"node":"Drop incomplete rows","type":"main","index":0}]]},
+    "Drop incomplete rows": {"main":[[{"node":"Shape news item","type":"main","index":0}]]},
+    "Shape news item": {"main":[[{"node":"Wrap items","type":"main","index":0}]]},
+    "Wrap items": {"main":[[{"node":"POST ingest news","type":"main","index":0}]]}
+  },
+  "settings": {"executionOrder":"v1","timezone":"UTC"}
+}

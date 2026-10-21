@@ -47,6 +47,14 @@ Ingest code: `packages/ingest/saipe/` and `packages/ingest/acs5/`. Every code is
 
 **Award abstracts are for analysis only (F-506c).** `award_abstract` text describes what other organizations proposed. It is never copied into FAS drafts or exports; strategy drafts may cite that an abstract exists and its themes, not its wording (docs/GRANT_MATCHING.md guardrails). A missing abstract is a stored `not_published` row with its reason, so the UI can say "no public abstract".
 
+## Home news (GDELT, daily via n8n)
+
+- **Source:** GDELT DOC 2.0 API (`https://api.gdeltproject.org/api/v2/doc/doc`), keyless; free for commercial and nonprofit use with credit (the news card credits the GDELT Project). `source_registry.name` = `gdelt-news`, cadence daily.
+- **Workflow:** `n8n/news-daily.json` (imported with `active: false`; turn it on in n8n after review). Daily at 12:00 UTC it runs the five topic queries from `lib/news/feed.ts` (`TOPICS`) one after another with a 6 s Wait between them (GDELT asks for at most one request every 5 s), keeps on-topic headlines with a title, http(s) URL, domain and date, and POSTs `{ items: [...] }` (at most 200) to `https://fas-evidence.vercel.app/api/ingest/news`.
+- **Auth:** the POST node uses the existing `httpHeaderAuth` credential "FAS ingest token" (`Authorization: Bearer <INGEST_TOKEN>`), set in n8n; no secret is in the JSON.
+- **Storage:** `news_item`, upserted on the normalized URL; each POST is one `ingest_run` and bumps `last_success_at`. The home news card reads only this table (newest per topic); it never calls GDELT. Retention: rows older than 90 days may be deleted.
+- **Topic changes:** edit `TOPICS` and the workflow together; `lib/news/n8n-news-daily.test.ts` fails when they drift.
+
 ## Reference only (cite in documents; don't build into the product)
 | Source | Why |
 |---|---|
