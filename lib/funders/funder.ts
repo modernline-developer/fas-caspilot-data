@@ -5,11 +5,11 @@ export const FUNDER_TYPES = ['individual', 'family', 'business', 'foundation'] a
 export const FUNDER_STATUSES = ['prospect', 'asked', 'pledged', 'given'] as const;
 export type FunderType = (typeof FUNDER_TYPES)[number];
 export type FunderStatus = (typeof FUNDER_STATUSES)[number];
-export type Funder = { id: string; name: string; type: FunderType; contact: string | null; status: FunderStatus; last_gift_amount: number | null; last_gift_date: string | null; notes: string | null; website_url: string | null; rss_url: string | null; updated_at: string };
+export type Funder = { id: string; slug: string; name: string; type: FunderType; contact: string | null; status: FunderStatus; last_gift_amount: number | null; last_gift_date: string | null; notes: string | null; website_url: string | null; rss_url: string | null; updated_at: string };
 export type FunderInput = Partial<Record<'name' | 'type' | 'contact' | 'status' | 'last_gift_amount' | 'last_gift_date' | 'notes' | 'website_url' | 'rss_url', string>>;
-export type FunderRow = Omit<Funder, 'id' | 'updated_at'>;
+export type FunderRow = Omit<Funder, 'id' | 'slug' | 'updated_at'>;
 export type FieldError = { column: string; message: string };
-export const FUNDER_COLS = 'id,name,type,contact,status,last_gift_amount,last_gift_date,notes,website_url,rss_url,updated_at';
+export const FUNDER_COLS = 'id,slug,name,type,contact,status,last_gift_amount,last_gift_date,notes,website_url,rss_url,updated_at';
 export const STATUS_WORDS: Record<FunderStatus, string> = { prospect: 'Prospect', asked: 'Asked', pledged: 'Pledged', given: 'Given' };
 export const TYPE_WORDS: Record<FunderType, string> = { individual: 'Individual', family: 'Family', business: 'Business', foundation: 'Foundation' };
 

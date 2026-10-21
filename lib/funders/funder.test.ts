@@ -4,7 +4,7 @@ import { fundersCard, normalizeWebUrl, validateFunder, type Funder } from './fun
 import { postFunder } from './http';
 
 // Synthetic names only; no real donor data.
-const f = (id: string, status: Funder['status'], updated_at: string): Funder => ({ id, name: `Donor ${id}`, type: 'individual', contact: null, status, last_gift_amount: null, last_gift_date: null, notes: null, website_url: null, rss_url: null, updated_at });
+const f = (id: string, status: Funder['status'], updated_at: string): Funder => ({ id, slug: `donor-${id}`, name: `Donor ${id}`, type: 'individual', contact: null, status, last_gift_amount: null, last_gift_date: null, notes: null, website_url: null, rss_url: null, updated_at });
 
 describe('validateFunder (issue #503)', () => {
   it('accepts a valid row and normalises money and blanks', () => {
