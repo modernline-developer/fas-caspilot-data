@@ -9,9 +9,9 @@ import { Button } from "@/components/ui/button";
 export function DraftStrategyButton({ opportunityId }: { opportunityId: string }) {
   const [state, action, pending] = useActionState<GenerateState, FormData>(generateStrategy, null);
   return (
-    <form action={action} className="flex min-w-0 max-w-full flex-col items-start gap-2">
+    <form action={action} className="flex min-w-0 max-w-full flex-col items-stretch gap-2">
       <input type="hidden" name="opportunityId" value={opportunityId} />
-      <Button type="submit" size="sm" disabled={pending}>{pending ? <LoaderCircle aria-hidden className="animate-spin motion-reduce:animate-none" /> : null}<span>Draft<span className="@max-[13rem]/body:sr-only"> a response</span> strategy</span></Button>
+      <Button type="submit" size="sm" disabled={pending} className="w-full">{pending ? <LoaderCircle aria-hidden className="animate-spin motion-reduce:animate-none" /> : null}<span>Draft<span className="@max-[13rem]/body:sr-only"> a response</span> strategy</span></Button>
       <p role="status" data-slot="draft-progress" className="text-sm text-muted-foreground empty:sr-only">
         {pending ? "Drafting from stored rows and checking every citation. This can take up to a minute." : state?.error ?? ""}
       </p>

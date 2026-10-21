@@ -3,7 +3,7 @@ import { PageHeader, Stack } from "@/components/layout";
 import { SourceCard, SourcesToc } from "@/components/data-sources";
 import { buttonVariants } from "@/components/ui/button";
 import { DATA_SOURCES, GROUPS, sourcesIn } from "@/lib/data-sources/registry";
-import { createClient } from "@/lib/supabase/server";
+import { getVerifiedUser } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 const DESCRIPTION = "Every public database FAS Evidence pulls from: what the site is, what they do, and how we use their data in this app.";
@@ -15,8 +15,8 @@ const BLURB: Record<(typeof GROUPS)[number], string> = {
 };
 
 export default async function DataSourcesPage() {
-  const client = await createClient();
-  const role = client ? (await client.auth.getUser()).data.user?.app_metadata?.role : null;
+  const { user } = await getVerifiedUser();
+  const role = user?.app_metadata?.role ?? null;
   const groups = GROUPS.map((label) => ({ label, sources: sourcesIn(label) }));
   return (
     <Stack gap={6}>

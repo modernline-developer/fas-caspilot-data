@@ -15,11 +15,11 @@ const axe = (page: Page) => new AxeBuilder({ page }).analyze().then((r) => r.vio
 
 test("role nav, mobile sheet, and shell screenshots", async ({ page }) => {
   const cases = [
-    ["admin@example.test", "/admin", ["Home", "Insights", "Data", "Grants", "Evidence packets", "Board dashboard", "Overview", "FAS knowledge"], "Admin", false, "Admin · Overview"],
-    ["staff@example.test", "/staff", ["Home", "Insights", "Data", "Grants", "Evidence packets", "Board dashboard", "FAS knowledge"], "Staff", false, "Home"],
-    ["board@example.test", "/board", ["Board dashboard", "County need map", "Methodology"], "Board · read-only", true, "Board dashboard"],
+    ["admin@example.test", "/admin", ["Home", "Insights", "Data", "Grants", "Evidence packets", "Board dashboard", "Overview", "FAS knowledge"], "Admin", false],
+    ["staff@example.test", "/staff", ["Home", "Insights", "Data", "Grants", "Evidence packets", "Board dashboard", "FAS knowledge"], "Staff", false],
+    ["board@example.test", "/board", ["Board dashboard", "County need map", "Methodology"], "Board · read-only", true],
   ] as const;
-  for (const [email, path, labels, role, footer, crumb] of cases) {
+  for (const [email, path, labels, role, footer] of cases) {
     await signIn(page, email);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(path);
@@ -28,8 +28,9 @@ test("role nav, mobile sheet, and shell screenshots", async ({ page }) => {
       // Hidden labels are nav items; a page body may link the same place (the admin overview links the need map).
       await expect(page.locator("[data-slot=sidebar] nav").getByRole("link", { name, exact: true })).toHaveCount(0);
     }
-    await expect(page.locator("[data-slot=crumbs]")).toHaveText(crumb);
-    await expect(page.locator("[data-slot=user-role]")).toHaveText(role);
+    await expect(page.locator("[data-slot=sidebar] [data-slot=user-role]")).toHaveText(role);
+    await expect(page.locator("[data-slot=sidebar] [data-slot=user-menu]")).toHaveAttribute("href", "/settings");
+    await expect(page.locator("[data-slot=topbar]")).toBeHidden();
     expect(await axe(page)).toEqual([]);
     await expect(page.locator("main")).not.toContainText("Role:");
     await expect(page.locator("body")).not.toContainText(/case\s*pilot/i);
@@ -38,10 +39,7 @@ test("role nav, mobile sheet, and shell screenshots", async ({ page }) => {
     expect(await page.locator("[data-slot=sidebar] a[aria-current=page]").evaluate((el) => getComputedStyle(el).borderLeftWidth)).toBe("2px");
     await page.screenshot({ path: `${ART}/shell-${path.slice(1)}-1440.png`, fullPage: true });
     await page.locator("[data-slot=sidebar] nav a").last().focus();
-    await page.locator("[data-slot=user-menu] summary").click();
-    await expect(page.locator("[data-slot=role-label]")).toHaveText(role);
-    await expect(page.locator("[data-slot=env-badge]")).toHaveText("Synthetic data");
-    await expect(page.locator("[data-slot=freshness-slot]")).toBeVisible(); // DS-05b fills the slot for every role
+    await expect(page.locator("[data-slot=sidebar] [data-slot=preview-footer], [data-slot=sidebar] [data-slot=board-footer]").first()).toBeVisible();
     await page.context().clearCookies();
   }
   await signIn(page, "admin@example.test");
