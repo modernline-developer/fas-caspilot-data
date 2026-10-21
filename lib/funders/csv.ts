@@ -20,7 +20,7 @@ export function parseFundersCsv(text: string): CsvReport {
   if (body.length > MAX_FUNDER_ROWS) return { ok: [], errors: [], error: `At most ${MAX_FUNDER_ROWS} rows per import` };
   return importFunders(body.map((cells) => Object.fromEntries(cols.map((c, i) => [c === 'website' ? 'website_url' : c, cells[i] ?? ''])) as FunderInput));
 }
-/** Validates already-split rows; a name repeated in the file is an error (the import upserts on org + name). Rows are numbered (the server path); rows are numbered as in the file, header = row 1. */
+/** Validates already-split rows (the server path), numbered as in the file (header = row 1). A name repeated in the file is an error, because the import upserts on org + name. */
 export function importFunders(rows: FunderInput[]): CsvReport {
   const ok: FunderRow[] = [], errors: RowError[] = [];
   const seen = new Map<string, number>();
