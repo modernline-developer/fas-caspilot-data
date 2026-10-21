@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Grid, PageHeader, Stack } from "@/components/layout";
 import { HighlightsCard } from "@/components/staff/HighlightsCard";
+import { NewsSlot } from "@/components/staff/NewsCard";
 import { HomeTiles } from "@/components/staff/HomeTiles";
 import { TodoList } from "@/components/staff/TodoList";
 import { FreshnessChip } from "@/components/trust";
@@ -79,7 +80,10 @@ export async function HomePage({ heading, links, actions, tag }: Props) {
         ))}
       </>} description={<span data-slot="home-summary" className="block max-w-prose font-serif text-xl leading-snug lg:text-2xl">{summary(data?.metrics ?? null)}</span>} />
       <HomeTiles cards={StaffHome.cards(data?.metrics ?? null, period)} period={period} href={`/${tag}`} />
-      <HighlightsCard items={highlights} />
+      <Grid cols={2}>
+        <HighlightsCard items={highlights} />
+        <NewsSlot />
+      </Grid>
       <TodoList view={data?.todo ?? null} />
       <Grid cols={2}>
         <PublicSources view={data?.freshness ?? null} />
