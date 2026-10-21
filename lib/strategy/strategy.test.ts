@@ -127,6 +127,46 @@ describe('strategy draft engine (F-508e)', () => {
     expect(cite('Similar awards number 1,200.', `award_history_summary:${OPP}`)).toBe(false);
   });
 
+  describe('F-508 plain numbers: display strings in the prompt, formatting-only equivalence in the checker', () => {
+    const m = { ...metrics, m4: { ...metrics.m4, total: { band: 'all', completed: 27, closed: 40, rate: 0.675 } }, m5: { ...metrics.m5, costPerCompleted: 1520 } } as unknown as DashboardMetrics;
+    const s = assembleSnapshot(input({ metrics: m })), M4 = 'metric:m4:2026-Q3', M5 = 'metric:m5:2026-Q3';
+    const cite = (claim: string, citation_id: string) => validateDraft({ ...good, criteria_map: [{ ...good.criteria_map[0]!, fas_position: 'x', evidence: [{ claim, citation_id }] }] }, s).ok;
+
+    it('the prompt shows each value as a percent, dollar amount or plain number beside the raw value', () => {
+      const facts = JSON.parse(buildPrompt(s).split('\n')[1]!).facts as { citation_id: string; values: object; display: object }[];
+      const display = (id: string) => facts.find((f) => f.citation_id === id)?.display;
+      expect(display(M4)).toEqual({ value: '67.5%', n: '30' });
+      expect(display(M5)).toEqual({ value: '$1,520', n: '21' });
+      expect(display(`award_history_summary:${OPP}`)).toEqual({ count: '12', median: '$150,000', min: '$50,000', max: '$300,000', utah_share: '25%' });
+      expect(display(`public_indicator:${IND}`)).toEqual({ value: '12.4%', moe: '0.8%' });
+      expect(display(`award_history:${AWARD}`)).toEqual({ amount: '$150,000', fiscal_year: '2024' });
+      expect(facts.find((f) => f.citation_id === M4)?.values).toEqual({ value: 0.675, n: 30 });
+    });
+
+    it('a rate matches as its decimal or its percent (0.675 ↔ 67.5%), at the written rounding', () => {
+      for (const claim of ['Completion rate is 67.5%.', 'Completion rate is 0.675.', 'About 68% complete.']) expect(cite(claim, M4)).toBe(true);
+      expect(cite('Uninsured rate of 12.4%, margin 0.8%.', `public_indicator:${IND}`)).toBe(true);
+    });
+
+    it('money matches with or without the dollar sign and comma (1520 ↔ $1,520)', () => {
+      for (const claim of ['$1,520 per completed episode.', '1520 dollars per completed episode.', '$1520 each.']) expect(cite(claim, M5)).toBe(true);
+    });
+
+    it('a different number is still rejected, however it is written', () => {
+      for (const claim of ['Completion rate is 67%.', 'Completion rate is 0.67.', 'Completion rate is 6.75%.', 'Completion rate is 675.']) expect(cite(claim, M4)).toBe(false);
+      for (const claim of ['$1,500 per episode.', '$1,525 per episode.', '$15.20 per episode.', '$152,000 in all.']) expect(cite(claim, M5)).toBe(false);
+      expect(cite('Uninsured rate of 12.5%.', `public_indicator:${IND}`)).toBe(false);
+      expect(validateDraft({ ...good, criteria_map: [{ ...good.criteria_map[0]!, fas_position: 'x', evidence: [{ claim: 'Completion rate is 67%.', citation_id: M4 }] }] }, s)
+        .claims[1]!.problems).toEqual(['67 has no matching cited value']);
+    });
+
+    it('a number in the cited fact\'s label or period resolves ("12 months ending"), only for that fact', () => {
+      expect(cite('Over the 12 months ending in Q3, 67.5% completed.', M4)).toBe(true);
+      expect(cite('Over the 18 months ending in Q3, 67.5% completed.', M4)).toBe(false);
+      expect(cite('Over 12 months the cost was $1,520.', M5)).toBe(false);
+    });
+  });
+
   it('numbersIn finds money, percents and scaled numbers and skips years and codes', () => {
     expect(numbersIn('In FY2024 and 2025, M1 rose to 12.5% of $1,200 or 1.2 million (Q3).')).toEqual([12.5, 1200, 1.2e6]);
   });

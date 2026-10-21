@@ -69,7 +69,7 @@ describe('F-604 dry run: a real-data load rehearsed on synthetic data', () => {
 
   it('§5 step 2: a file with a bad county saves nothing and names the problem', async () => {
     const bad = [{ ...FILES.case[0]!, id: uid(9, 0), county_fips: '49999' }];
-    const res = await CommitHttp.handle(upload('case', bad), 'admin', supabaseIntakeDb(admin));
+    const res = await CommitHttp.handle(upload('case', bad), 'admin', supabaseIntakeDb(admin, svc, userId));
     expect(res.status).toBe(422);
     expect(JSON.stringify(await res.json())).toContain('county_fips');
     expect([await count('case'), await count('upload_batch')]).toEqual([0, 0]);
@@ -77,7 +77,7 @@ describe('F-604 dry run: a real-data load rehearsed on synthetic data', () => {
 
   it('§5 step 2: all five entities load in order, one batch and one audit row each, every row stamped with the org and batch', async () => {
     for (const entity of ['case', 'application', 'authorization', 'delivery', 'outcome'] as const) {
-      const res = await CommitHttp.handle(upload(entity, FILES[entity]), 'admin', supabaseIntakeDb(admin));
+      const res = await CommitHttp.handle(upload(entity, FILES[entity]), 'admin', supabaseIntakeDb(admin, svc, userId));
       const body = (await res.json()) as { batchId?: string; rows?: number; error?: string };
       expect([entity, res.status, body.rows]).toEqual([entity, 200, N]);
       batches[entity] = body.batchId!;
@@ -117,7 +117,7 @@ describe('F-604 dry run: a real-data load rehearsed on synthetic data', () => {
   });
 
   it('§5 step 2.3: rolling back a batch removes exactly its rows, records it, and a second rollback is refused', async () => {
-    const roll = (batchId: string) => RollbackHttp.handle(new Request('http://127.0.0.1/api/intake/rollback', { method: 'POST', body: JSON.stringify({ batchId }) }), 'admin', supabaseIntakeDb(admin));
+    const roll = (batchId: string) => RollbackHttp.handle(new Request('http://127.0.0.1/api/intake/rollback', { method: 'POST', body: JSON.stringify({ batchId }) }), 'admin', supabaseIntakeDb(admin, svc, userId));
     expect((await roll(batches.outcome!)).status).toBe(200);
     expect([await count('outcome_measure'), await count('case')]).toEqual([0, N]);
     expect((await svc.from('upload_batch').select('status').eq('id', batches.outcome!).single()).data?.status).toBe('rolled_back');

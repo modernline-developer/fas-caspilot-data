@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { EmptyState, ErrorState, PageHeader, Stack } from "@/components/layout";
 import { DraftNotice, FormulaBlock, InputsTable, LimitsSection, ReliabilitySection, MethodologyToc, Sec, TOC, VersionLine, WeightCards } from "@/components/methodology";
+import { AhrfSection, AHRF_HEADLINE } from "@/components/methodology/ahrf";
 import { FreshnessChip, NotPublished } from "@/components/trust";
 import { Hint } from "@/components/trust/explain";
 import { buttonVariants } from "@/components/ui/button";
@@ -54,6 +55,7 @@ export default async function MethodologyPage() {
                 {view.notPublished ? <p data-slot="not-published-count" className="text-sm text-muted-foreground"><Hint text={whyHidden("not_published")} className="underline decoration-dotted underline-offset-4">{view.notPublished}</Hint></p> : null}
               </Sec>
               <Sec id="limits" eyebrow={eyebrow.limits!} title={h!.limits}><LimitsSection extra={view.limits} /></Sec>
+              <Sec id="ahrf" eyebrow={eyebrow.ahrf!} title={AHRF_HEADLINE}><AhrfSection /></Sec>
             </Stack>
           </div>
           <p data-slot="source-footer" className="text-xs font-medium tracking-wide text-muted-foreground">{view.footer}</p>

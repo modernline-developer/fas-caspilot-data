@@ -2,6 +2,7 @@
  * grant opportunities in the pipeline that close within 30 days, and approved families who never started therapy with no reason recorded (that count goes
  * through `suppressCount` like every family count). Pure builders; `load` fetches under RLS. Nothing here invents a row. */
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { fetchAll } from '../db/fetch-all';
 import { suppressCount } from '../metrics/suppress';
 import { HIDDEN_SMALL } from '../trust/glossary';
 
@@ -85,7 +86,8 @@ export const Todo = {
     const [batches, deadlines, neverStarted] = await Promise.all([
       read<BatchRow>('upload_batch', client.from('upload_batch').select('id,entity,rows_error,status,created_at').order('created_at', { ascending: false }).limit(50)),
       orgId ? read<DeadlineRow>('pipeline_status', client.from('pipeline_status').select('status,opportunity(title,funder,close_date)').eq('org_id', orgId)) : Promise.resolve([] as DeadlineRow[]),
-      read<NeverStartedRow>('m3_never_started', client.from('m3_never_started').select('decision_date,started_within_window,non_start_reason').eq('started_within_window', false)),
+      // F-210: paged by `application_id` so the never-started count is not cut at the 1000-row cap.
+      read<NeverStartedRow>('m3_never_started', fetchAll((a, b) => client.from('m3_never_started').select('decision_date,started_within_window,non_start_reason').eq('started_within_window', false).order('application_id').range(a, b)).then((data) => ({ data, error: null }))),
     ]);
     return Todo.build({ batches, deadlines, neverStarted }, now);
   },

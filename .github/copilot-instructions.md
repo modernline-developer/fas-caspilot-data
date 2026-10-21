@@ -78,7 +78,7 @@ Copilot does not use `SUPABASE_ACCESS_TOKEN` or the Supabase CLI against hosted 
 
 ## Gates
 - Use `.github/pull_request_template.md`.
-- QA posts `PASS @ <sha>`; UI PRs also need `DESIGN APPROVED @ <sha>`, at the same head.
+- QA posts `PASS @ <sha>` at the head; `DESIGN APPROVED` is not required while design review is paused (D-057).
 - UI PRs attach Playwright screenshots at 375, 1024 and 1440, in light and dark.
 - UI PRs that touch the tablet rail (768–1023) also attach 800 screenshots.
 - UI PRs with a nav attach a 375 screenshot with the nav sheet open.

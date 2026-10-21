@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { RecomputeHttp } from './recompute-http';
+import { ABSTRACTS_TOP, RecomputeHttp } from './recompute-http';
 
 const TOKEN = 'not-a-secret';
 const ENV = { INGEST_TOKEN: TOKEN, SUPABASE_SERVICE_ROLE_KEY: 'dummy_secret_here' };
@@ -28,6 +28,21 @@ function stubClient(orgs: string[], approved: boolean) {
 }
 
 const neverClient = { from: () => { throw new Error('client must not be used'); } } as unknown as SupabaseClient;
+
+/** match_result read for the abstracts refresh: records the query chain and answers the given opportunity ids. */
+function topClient(oppIds: string[]) {
+  const calls: string[] = [];
+  const chain = {
+    select: (c: string) => (calls.push(`select:${c}`), chain),
+    eq: (k: string, v: string) => (calls.push(`eq:${k}=${v}`), chain),
+    gte: (k: string, v: string) => (calls.push(`gte:${k}=${v}`), chain),
+    gt: (k: string, v: number) => (calls.push(`gt:${k}=${v}`), chain),
+    order: (k: string, o: { ascending: boolean }) => (calls.push(`order:${k} ${o.ascending ? 'asc' : 'desc'}`), chain),
+    limit: async (n: number) => (calls.push(`limit:${n}`), { data: oppIds.map((opportunity_id) => ({ opportunity_id })), error: null }),
+  };
+  const client = { from: (t: string) => (calls.push(`from:${t}`), chain) } as unknown as SupabaseClient;
+  return { calls, client };
+}
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -74,13 +89,42 @@ describe('POST /api/grants/recompute results', () => {
 
   it('returns 200 with the scored count for the org named in the body and no reason key', async () => {
     const seen: Array<{ orgId: string; now: Date }> = [];
+    const top = topClient([]);
     const res = await RecomputeHttp.handle(req(TOKEN, '{"org_id":"org-1"}'), {
-      env: ENV, client: neverClient, now: NOW,
+      env: ENV, client: top.client, now: NOW, refresh: async () => ({ fetched: 0 }), refreshProfiles: async () => ({ fetched: 0 }),
       recompute: async (_c, orgId, now) => { seen.push({ orgId, now }); return { scored: 2, configId: 'v0-synthetic-test' }; },
     });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ results: [{ org_id: 'org-1', scored: 2, config_id: 'v0-synthetic-test' }] });
+    expect(await res.json()).toEqual({ results: [{ org_id: 'org-1', scored: 2, config_id: 'v0-synthetic-test', abstracts: { opportunities: 0, fetched: 0, failed: 0 }, profiles: { opportunities: 0, fetched: 0, failed: 0 } }] });
     expect(seen).toEqual([{ orgId: 'org-1', now: NOW }]);
+  });
+
+  it('refreshes past winners\' abstracts and Form 990 profiles for the top matches this run wrote; a failed refresh is counted, not fatal', async () => {
+    const top = topClient(['opp-a', 'opp-b', 'opp-c']), asked: string[] = [], profiled: string[] = [];
+    const res = await RecomputeHttp.handle(req(TOKEN, '{"org_id":"org-1"}'), {
+      env: ENV, client: top.client, now: NOW,
+      recompute: async () => ({ scored: 9, configId: 'v0-synthetic-test' }),
+      refresh: async (id) => (asked.push(id), id === 'opp-b' ? null : { fetched: 2 }),
+      refreshProfiles: async (id) => (profiled.push(id), id === 'opp-c' ? null : { fetched: 1 }),
+    });
+    expect(res.status).toBe(200);
+    const [result] = (await res.json()).results;
+    expect([result.abstracts, result.profiles]).toEqual([{ opportunities: 2, fetched: 4, failed: 1 }, { opportunities: 2, fetched: 2, failed: 1 }]);
+    expect([asked, profiled]).toEqual([['opp-a', 'opp-b', 'opp-c'], ['opp-a', 'opp-b', 'opp-c']]);
+    expect(top.calls).toEqual(['from:match_result', 'select:opportunity_id', 'eq:org_id=org-1', 'eq:config_id=v0-synthetic-test',
+      `gte:computed_at=${NOW.toISOString()}`, 'gt:score=0', 'order:score desc', `limit:${ABSTRACTS_TOP}`]);
+  });
+
+  it('a failed top-matches query still returns 200 with the scores, and never refreshes on "no approved config"', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const asked: string[] = [];
+    const refresh = async (id: string) => (asked.push(id), { fetched: 1 }), refreshProfiles = refresh;
+    const res = await RecomputeHttp.handle(req(TOKEN, '{"org_id":"org-1"}'), { env: ENV, client: neverClient, now: NOW, refresh, refreshProfiles, recompute: async () => ({ scored: 3, configId: 'v0-synthetic-test' }) });
+    expect(res.status).toBe(200);
+    const failed = { opportunities: 0, fetched: 0, failed: 1 };
+    expect(await res.json()).toEqual({ results: [{ org_id: 'org-1', scored: 3, config_id: 'v0-synthetic-test', abstracts: failed, profiles: failed }] });
+    await RecomputeHttp.handle(req(TOKEN), { env: ENV, client: stubClient(['org-1'], false).client, now: NOW, refresh, refreshProfiles });
+    expect(asked).toEqual([]);
   });
 
   it('returns a generic 500 and never logs the token or service key when recompute throws', async () => {

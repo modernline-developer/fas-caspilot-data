@@ -44,10 +44,13 @@ export const CRUMB: Record<string, string> = {
 };
 
 export const NO_ROLE_CRUMB = "Account not set up";
+/** The 403 page renders at the blocked URL (middleware rewrite), so the crumb must not name that page. */
+export const NO_ACCESS_CRUMB = "No access";
 
 /** Staff and admin read "Data · Upload" on a tab page; a board viewer keeps the plain page name. */
-export function crumbFor(role: string, pathname: string, fallback: string): string {
+export function crumbFor(role: string, pathname: string, fallback: string, forbidden = false): string {
   if (!Object.hasOwn(ROLE_LABEL, role)) return NO_ROLE_CRUMB;
+  if (forbidden) return NO_ACCESS_CRUMB;
   const here = sectionFor(pathname, role);
   if (here) return `${here.section.label} · ${here.tab.label}`;
   return CRUMB[canonicalizePath(pathname) ?? pathname] ?? fallback;
@@ -69,7 +72,7 @@ export function navActive(role: string, item: NavItem, pathname: string): boolea
 
 const ROLE_LABEL: Record<string, string> = { admin: "Admin", staff: "Staff", board_viewer: "Board · read-only" };
 export function roleLabel(role: string): string {
-  return ROLE_LABEL[role] ?? "Unknown";
+  return Object.hasOwn(ROLE_LABEL, role) ? ROLE_LABEL[role] : "No role assigned";
 }
 
 export function syntheticBadgeVisible(env: string | undefined): boolean {

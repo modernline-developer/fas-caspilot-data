@@ -1,4 +1,4 @@
-import { MapPin } from "lucide-react";
+import { CircleDashed, MapPin } from "lucide-react";
 import Link from "next/link";
 import { HATCH_CSS, Swatch, fillFor } from "@/components/need-map/NeedMap";
 import { Badge } from "@/components/ui/badge";
@@ -24,6 +24,7 @@ export function RankedList({ data, fas = false }: { data: NeedTableData; fas?: b
               <span className="row-span-2 text-right text-base font-medium tabular-nums">{row.binNo === null ? <span className="text-sm font-normal text-muted-foreground">Not published</span> : row.score}</span>
               <span className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
                 {row.binNo === null ? "No need score" : <Badge prefix={<Swatch style={{ background: fillFor(row.binNo) }} />}>{bandName(row.binNo, k)}</Badge>}
+                {row.binNo !== null && row.partial?.length ? <Badge variant="warning" data-slot="partial-score" prefix={<CircleDashed aria-hidden />}>Partial score</Badge> : null}
                 {row.fas ? <Badge variant="info" prefix={<MapPin aria-hidden />}>FAS county</Badge> : null}
               </span>
             </Link>

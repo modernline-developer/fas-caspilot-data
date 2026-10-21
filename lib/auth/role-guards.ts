@@ -11,7 +11,7 @@ const RULES: Record<string, UserRole[]> = {
 const GUARDED_PREFIXES = ['/admin', '/staff', '/board', '/dashboard', '/need-map', '/methodology', '/home', '/data-freshness', '/data-sources', '/api/packets', '/api/intake', '/api/grants'] as const;
 export type GuardedPrefix = (typeof GUARDED_PREFIXES)[number];
 const DECODE_PASSES = 8;
-const NOROLE_ALLOWED = ['/403', '/login', '/api/auth/signout'] as const;
+const NOROLE_ALLOWED = ['/403', '/login', '/api/auth/signout', '/set-password', '/auth/confirm', '/api/auth/set-password', '/forgot-password', '/api/auth/forgot-password'] as const;
 
 function decodeFully(path: string): string | null {
   let current = path;
@@ -125,6 +125,13 @@ const PUBLIC_PATHS = new Set<string>([
   '/403',
   '/api/auth/signout',
   '/api/auth/login',
+  // Invite and recovery links: no role session yet, or only the one the link creates; the API checks it (updateUser).
+  '/set-password',
+  '/auth/confirm',
+  '/api/auth/set-password',
+  // Reset request: always answers the same, so it reveals nothing about who has an account.
+  '/forgot-password',
+  '/api/auth/forgot-password',
   '/api/health',
   '/api/ingest/sahie',
   '/api/ingest/saipe',

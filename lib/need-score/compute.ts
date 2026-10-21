@@ -1,5 +1,5 @@
 import { NeedMapQuery } from '../need-map/query';
-import { deriveRows, zeroRows, type NeedTrace } from './derived';
+import { deriveRows, PARTIAL_OK, zeroRows, type NeedTrace } from './derived';
 
 export type NeedWeights = Record<string, number>;
 /** need_score_config.params (F-210c). `{}` keeps the v1 maths. */
@@ -18,8 +18,10 @@ export type NeedComponent = {
   value: number; z: number; weight: number; vintage: string; source_id: string | null; ingest_run_id: string | null;
   z_raw?: number; cv?: number; low_reliability?: boolean;
   /** Derived inputs (per 1,000) and zero-filled ones (no MH HPSA, D-042): the stored rows the value comes from. */ inputs?: NeedTrace[];
+  /** Partial scores only (D-042 amendment): the config weight before renormalizing; `weight` is the one used. */ base_weight?: number;
 };
-export type NeedScored = { geo_fips: string; score: number; components: Record<string, NeedComponent> };
+/** `partial`: the weighted inputs this county is missing (only `PARTIAL_OK` ones); absent for a full score. */
+export type NeedScored = { geo_fips: string; score: number; components: Record<string, NeedComponent>; partial?: string[] };
 
 const round6 = (n: number): number => Math.round(n * 1e6) / 1e6;
 
@@ -62,7 +64,8 @@ export class NeedScore {
 
   /**
    * score_c = sum_i w_i * z_ic, z_ic = (x_ic - mean_i) / sd_i over counties with a published value for input i
-   * (population sd; sd 0 gives z 0). Uses each input's newest vintage; a derived input (derived.ts) uses its inputs' newest vintages. A county missing any weighted input gets no score.
+   * (population sd; sd 0 gives z 0). Uses each input's newest vintage; a derived input (derived.ts) uses its inputs' newest vintages. A county missing any weighted input gets no score,
+   * except that a county missing only `PARTIAL_OK` inputs is scored on the rest with weights w_i / Σ(present w) and flagged `partial` (D-042 amendment).
    * `params.z_cap` clamps each z to [-z_cap, +z_cap] before weighting; `params.cv_flag_pct` flags components whose CV is above it.
    */
   static compute(weights: NeedWeights, indicators: NeedIndicator[], fips: string[], params: NeedParams = {}): NeedScored[] {
@@ -85,22 +88,27 @@ export class NeedScore {
     });
     const out: NeedScored[] = [];
     for (const geo_fips of fips) {
-      if (inputs.some((i) => !i.byFips.has(geo_fips))) continue;
+      const missing = inputs.filter((i) => !i.byFips.has(geo_fips)).map((i) => i.code);
+      if (missing.some((code) => !PARTIAL_OK.has(code))) continue;
+      const present = inputs.filter((i) => i.byFips.has(geo_fips)), total = NeedScore.sum(Object.fromEntries(present.map((i) => [i.code, i.weight])));
+      if (present.length === 0 || total <= 0) continue;
       const components: Record<string, NeedComponent> = {};
       let score = 0;
-      for (const i of inputs) {
+      for (const i of present) {
         const { x, row } = i.byFips.get(geo_fips) as { x: number; row: NeedIndicator & { inputs?: NeedTrace[] } };
         const raw = i.sd === 0 ? 0 : (x - i.mean) / i.sd;
         const z = cap === undefined ? raw : Math.min(cap, Math.max(-cap, raw));
-        score += i.weight * z;
-        const c: NeedComponent = { value: x, z: round6(z), weight: i.weight, vintage: row.vintage, source_id: row.source_id ?? null, ingest_run_id: row.ingest_run_id ?? null };
+        const weight = missing.length ? round6(i.weight / total) : i.weight;
+        score += (missing.length ? i.weight / total : i.weight) * z;
+        const c: NeedComponent = { value: x, z: round6(z), weight, vintage: row.vintage, source_id: row.source_id ?? null, ingest_run_id: row.ingest_run_id ?? null };
+        if (missing.length) c.base_weight = i.weight;
         if (cap !== undefined) c.z_raw = round6(raw);
         if (row.inputs) c.inputs = row.inputs;
         const cv = flag === undefined ? null : NeedScore.cv(x, row.moe);
         if (flag !== undefined && cv !== null) Object.assign(c, { cv, low_reliability: cv > flag });
         components[i.code] = c;
       }
-      out.push({ geo_fips, score: round6(score), components });
+      out.push(missing.length ? { geo_fips, score: round6(score), components, partial: missing } : { geo_fips, score: round6(score), components });
     }
     return out;
   }

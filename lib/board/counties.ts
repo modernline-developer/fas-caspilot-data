@@ -4,7 +4,7 @@ import { NOT_AVAILABLE } from '../dashboard/cards';
 import type { CountyRow, NeedTableData } from '../need-map/query';
 import { whyHidden } from '../trust/glossary';
 
-export type BoardCounty = { fips: string; name: string; rank: number | null; of: number; score: string; status: string; hidden: string | null };
+export type BoardCounty = { fips: string; name: string; rank: number | null; of: number; score: string; status: string; hidden: string | null; /** D-042 amendment */ partial: boolean };
 export type BoardCounties = { state: 'value' | 'not-available' | 'no-counties'; rows: BoardCounty[]; finding: string; support: string | null; source: string; asOf: string; version: string | null };
 const SUFFIX = ['th', 'st', 'nd', 'rd'];
 /** `1st`, `2nd`, `3rd`, `4th`, `11th`, `12th`, `13th`, `21st`. */
@@ -14,7 +14,7 @@ const TOP = 10;
 export const parseRank = (rank: string): { rank: number; of: number } | null => { const m = /^(\d+) of (\d+)$/.exec(rank); return m ? { rank: Number(m[1]), of: Number(m[2]) } : null; };
 export const countyRow = (c: CountyRow): BoardCounty => {
   const r = parseRank(c.rank), hidden = c.status === 'Ranked' ? null : c.status === 'Not published' ? whyHidden('not_published') : whyHidden('not_available');
-  return { fips: c.fips, name: c.name, rank: r?.rank ?? null, of: r?.of ?? 0, score: c.score, status: c.status, hidden };
+  return { fips: c.fips, name: c.name, rank: r?.rank ?? null, of: r?.of ?? 0, score: c.score, status: c.status, hidden, partial: c.status === 'Ranked' && Boolean(c.partial?.length) };
 };
 /** Newest `Mon YYYY` among the column sources (`Not available yet` when none has a date). */
 export const latestAsOf = (dates: string[]): string =>

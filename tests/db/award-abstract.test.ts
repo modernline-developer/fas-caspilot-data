@@ -37,10 +37,13 @@ describe('integration: award_abstract load, 30-day cache and RLS', () => {
     const runs = (await svc.from('ingest_run').select('status,source_registry(name,last_success_at)').in('id', [...new Set(data!.map((r) => r.ingest_run_id))])).data ?? [];
     const srcs = runs.map((r) => r.source_registry as unknown as { name: string; last_success_at: string | null });
     expect([runs.every((r) => r.status === 'ok'), srcs.map((s) => s.name).sort()]).toEqual([true, ['ojp_awards', 'usaspending']]);
-    expect(srcs.every((s) => s.last_success_at && Date.now() - Date.parse(s.last_success_at) < 60_000)).toBe(true); // #386
+    const ojp = srcs.find((s) => s.name === 'ojp_awards')!, usa = srcs.find((s) => s.name === 'usaspending')!;
+    expect(!!ojp.last_success_at && Date.now() - Date.parse(ojp.last_success_at) < 60_000).toBe(true); // #386
+    // usaspending keeps the date its monthly ingest wrote: an award-detail fetch must not hide a stalled monthly load.
+    expect(usa.last_success_at).toBe(before.find((s) => s.name === 'usaspending')?.last_success_at ?? null);
     expect((await svc.from('award_history').select('period_start,period_end').eq('id', ids[0]).single()).data).toEqual({ period_start: '2021-10-01', period_end: '2025-09-30' });
-    const before = calls.length, again = await AwardAbstracts.forOpportunity(svc, opp, { fetcher: fetcher() });
-    expect([again.fetched, again.cached, calls.length]).toEqual([0, 2, before]);
+    const callsBefore = calls.length, again = await AwardAbstracts.forOpportunity(svc, opp, { fetcher: fetcher() });
+    expect([again.fetched, again.cached, calls.length]).toEqual([0, 2, callsBefore]);
   });
   it('CHECK: a not_published row without a reason, or a published row without text, is rejected', async () => {
     for (const bad of [{ status: 'not_published' }, { status: 'published', reason: 'x' }, { status: 'bogus', reason: 'x' }])

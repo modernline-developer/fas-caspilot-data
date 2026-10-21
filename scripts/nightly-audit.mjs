@@ -365,8 +365,8 @@ export function checkDeps({run = runPnpmAudit, parse = parseAudit, ignores, toda
 
 /** The audit's own lint/typecheck/test runs get none of the audit's credentials, so no unit test can reach a live service (and an
  * unstubbed check in a test stays SKIPPED and fast instead of calling GitHub, Vercel, Supabase or n8n). */
-export const API_KEYS = ['OPENROUTER_API_KEY', 'SUPABASE_ACCESS_TOKEN'];
-export const SERVICE_CREDENTIALS = ['SUPABASE_SERVICE_ROLE_KEY', 'GITHUB_TOKEN', 'VERCEL_TOKEN', 'INGEST_ALERT_WEBHOOK_URL', 'AUDIT_FILE_ISSUES'];
+export const API_KEYS = ['OPENROUTER_API_KEY', 'SUPABASE_ACCESS_TOKEN', 'SIMPLER_GRANTS_API_KEY'];
+export const SERVICE_CREDENTIALS = ['SUPABASE_SERVICE_ROLE_KEY', 'GITHUB_TOKEN', 'VERCEL_TOKEN', 'INGEST_ALERT_WEBHOOK_URL', 'AUDIT_FILE_ISSUES', 'INGEST_ALERT_SECRET', 'INGEST_ALERT_GITHUB_TOKEN', 'INGEST_REALERT'];
 export const testEnv = (env = process.env) => Object.fromEntries(Object.entries(env).filter(([k]) => !API_KEYS.includes(k) && !SERVICE_CREDENTIALS.includes(k)));
 export function checkBuild(run = execSync, clock = Date.now) {
   const r = {status: 'GREEN', findings: [], details: [], ran: {}};
@@ -484,20 +484,28 @@ export async function checkData(rest = supabaseRest(), now = new Date()) {
   }
 }
 
-const GRANTS_KEY_DAYS = 25;
+/** Simpler.grants.gov disables unused Search2 keys after 30 days. YELLOW from day 25 (at risk); RED from day 30. */
+const GRANTS_KEY_WARN_DAYS = 25;
+const GRANTS_KEY_LAPSE_DAYS = 30;
+const GRANTS_GOV_SEARCH = 'https://api.simpler.grants.gov/v1/opportunities/search';
 
 export function evalGrants(sources, runs, pipeline, now = new Date()) {
   const r = {status: 'GREEN', findings: [], details: []};
-  const src = sources.find(s => /grants/i.test(s.name));
+  const src = sources.find(s => s.id === 'grants_gov') || sources.find(s => /grants/i.test(s.name || ''));
   if (!src) {
     r.status = 'SKIPPED';
     r.reason = 'no grants source in source_registry yet (F-3xx); key-usage and refresh not checkable';
   } else {
     const ok = runs.filter(x => x.source_id === src.id && x.status === 'success').map(x => new Date(x.started_at)).sort((a, b) => b - a)[0];
     const last = ok ?? (src.last_success_at ? new Date(src.last_success_at) : null);
-    if (!last || now - last > GRANTS_KEY_DAYS * DAY_MS) {
+    const ageMs = last ? now - last : Infinity;
+    if (!last || ageMs > GRANTS_KEY_LAPSE_DAYS * DAY_MS) {
       r.status = 'RED';
-      r.findings.push(`Grants.gov key not used in ${GRANTS_KEY_DAYS} days (last ${last ? last.toISOString() : 'never'})`);
+      r.findings.push(`Grants.gov key not used in ${GRANTS_KEY_LAPSE_DAYS} days (last ${last ? last.toISOString() : 'never'})`);
+    } else if (ageMs > GRANTS_KEY_WARN_DAYS * DAY_MS) {
+      r.status = 'YELLOW';
+      r.findings.push('Grants.gov key at risk of 30-day lapse');
+      r.details.push(`Grants.gov last refresh ${last.toISOString()}`);
     } else r.details.push(`Grants.gov last refresh ${last.toISOString()}`);
   }
   const soon = pipeline.filter(p => p.status === 'pursuing' && p.opportunity?.close_date)
@@ -506,23 +514,57 @@ export function evalGrants(sources, runs, pipeline, now = new Date()) {
   return r;
 }
 
+/** One authenticated search (page_size 1) so the key counts as used. Logs HTTP status only — never the key (D-030). */
+export async function pingGrantsGovKey(env = process.env, httpFetch = fetch) {
+  if (!env.SIMPLER_GRANTS_API_KEY) {
+    return {status: 'SKIPPED', reason: 'needs SIMPLER_GRANTS_API_KEY', findings: [], details: ['Grants.gov key ping: SKIPPED, needs SIMPLER_GRANTS_API_KEY']};
+  }
+  try {
+    const body = {pagination: {page_offset: 1, page_size: 1, sort_order: [{order_by: 'post_date', sort_direction: 'descending'}]}};
+    const res = await httpFetch(GRANTS_GOV_SEARCH, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-API-Key': env.SIMPLER_GRANTS_API_KEY, 'X-Auth': env.SIMPLER_GRANTS_API_KEY},
+      body: JSON.stringify(body),
+    });
+    // Status only in details/findings — never headers or the key value.
+    if (!res.ok) {
+      return {status: 'YELLOW', findings: [`Grants.gov key ping HTTP ${res.status}`], details: []};
+    }
+    return {status: 'GREEN', findings: [], details: [`Grants.gov key ping HTTP ${res.status}`]};
+  } catch (e) {
+    return {status: 'YELLOW', findings: [`Grants.gov key ping could not run (${e.message})`], details: []};
+  }
+}
+
 export function evalRls(violations) {
   return violations.length
     ? {status: 'RED', findings: violations.map(v => `RLS/view guard: ${v.relname}`), details: []}
     : {status: 'GREEN', findings: [], details: ['rls_guard_violations(): none']};
 }
 
-export async function checkGrantsAndRls(rest = supabaseRest(), now = new Date()) {
+function mergeGrantParts(age, ping) {
+  const findings = [...(age.findings || []), ...(ping.findings || [])];
+  const details = [...(age.details || []), ...(ping.details || [])];
+  const ran = [age, ping].filter((p) => p.status !== 'SKIPPED');
+  if (!ran.length) {
+    return {status: 'SKIPPED', reason: age.reason || ping.reason, findings, details};
+  }
+  return {status: ran.reduce((s, p) => worst(s, p.status), 'GREEN'), findings, details};
+}
+
+export async function checkGrantsAndRls(rest = supabaseRest(), now = new Date(), env = process.env, httpFetch = fetch) {
   const skip = {status: 'SKIPPED', reason: 'needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY', findings: [], details: []};
-  if (!rest) return {grants: skip, rls: skip};
-  const since = new Date(now - 30 * DAY_MS).toISOString();
+  const ping = await pingGrantsGovKey(env, httpFetch);
+  if (!rest) return {grants: mergeGrantParts(skip, ping), rls: skip};
+  // Query window covers the 30-day lapse threshold so a late success still counts.
+  const since = new Date(now - 35 * DAY_MS).toISOString();
   const safe = (f) => f().catch(e => ({status: 'YELLOW', findings: [`could not query database (${e.message})`], details: []}));
-  const grants = await safe(async () => evalGrants(
-    await rest('source_registry?select=id,name,last_success_at'),
+  const age = await safe(async () => evalGrants(
+    await rest('source_registry?select=id,name,cadence,last_success_at'),
     await rest(`ingest_run?select=source_id,status,started_at&started_at=gte.${since}`),
     await rest('pipeline_status?select=status,opportunity(title,close_date)&status=eq.pursuing'), now));
   const rls = await safe(async () => evalRls(await rest('rpc/rls_guard_violations')));
-  return {grants, rls};
+  return {grants: mergeGrantParts(age, ping), rls};
 }
 
 // F-601 check 4: the suppression suite. Builds every evidence packet per org with the app's own builders (lib/packets/audit.ts) and runs the export
@@ -808,6 +850,47 @@ export async function syncAuditIssues(res, md, env = process.env, httpFetch = fe
   return out;
 }
 
+// F-201 re-alert: a scheduled source whose last success is older than its cadence alerts once per streak, however old its
+// failure (the freshness check only reads 2 days of runs). An open `Ingest failed: <name>` issue is the streak, the same rule
+// the n8n workflow applies; a success after the issue opened sends `recovered`. "On request" sources have no cadence and are skipped.
+export function staleAlertActions(sources, issues, now = new Date()) {
+  const open = new Map(issues.filter(i => !i.pull_request && i.state === 'open').map(i => [String(i.title).replace(/^Ingest failed: /, ''), i]));
+  const out = [];
+  for (const s of sources.filter(x => x.status === 'active' && CADENCE_DAYS[x.cadence])) {
+    const last = s.last_success_at ? new Date(s.last_success_at) : null, issue = open.get(s.name);
+    if (issue && last && last > new Date(issue.created_at)) out.push({kind: 'recovered', source: s.name, issueNumber: issue.number});
+    else if (!issue && (!last || now - last > CADENCE_DAYS[s.cadence] * DAY_MS)) {
+      out.push({kind: 'failure', source: s.name, error: `no successful run since ${last ? last.toISOString().slice(0, 10) : 'ever'} (${s.cadence} cadence)`});
+    }
+  }
+  return out;
+}
+
+/** Sends the actions through IngestAlert (n8n, then the GitHub fallback) only when INGEST_REALERT=true (scheduled runs on main); otherwise lists them. */
+export async function checkStaleAlerts(rest = supabaseRest(), env = process.env, httpFetch = fetch, now = new Date(), notify) {
+  if (!rest || !env.GITHUB_TOKEN || !env.GITHUB_REPOSITORY) return {status: 'SKIPPED', reason: 'needs Supabase secrets and GITHUB_TOKEN', findings: [], details: []};
+  const r = {status: 'GREEN', findings: [], details: []};
+  try {
+    const res = await httpFetch(`https://api.github.com/repos/${env.GITHUB_REPOSITORY}/issues?labels=ingest-alert&state=open&per_page=100`,
+      {headers: {authorization: `Bearer ${env.GITHUB_TOKEN}`, accept: 'application/vnd.github+json'}});
+    if (!res.ok) throw new Error(`issues HTTP ${res.status}`);
+    const actions = staleAlertActions(await rest('source_registry?select=name,cadence,status,last_success_at'), await res.json(), now);
+    const {IngestAlert} = await import('../packages/ingest/ingest-alert.ts');
+    const send = notify ?? ((p) => IngestAlert.notify(p, env, httpFetch));
+    for (const a of actions) {
+      if (env.INGEST_REALERT !== 'true') { r.details.push(`${a.source}: would send ${a.kind} alert (INGEST_REALERT not true)`); continue; }
+      const p = a.kind === 'recovered' ? IngestAlert.recovered(a.source, a.issueNumber, now) : IngestAlert.payload(a.source, new Error(a.error), env, null, now);
+      if (await send(p)) r.details.push(`${a.source}: ${a.kind} alert sent`);
+      else { r.status = 'YELLOW'; r.findings.push(`${a.source}: ${a.kind} alert not delivered`); }
+    }
+    if (!actions.length) r.details.push('No stale source without an open alert, no recovery pending');
+  } catch (e) {
+    r.status = 'YELLOW';
+    r.findings.push(`stale re-alert: could not run (${e.message})`);
+  }
+  return r;
+}
+
 export function worst(a, b) {
   const p = {RED: 3, YELLOW: 2, GREEN: 1, SKIPPED: 0};
   return p[a] > p[b] ? a : b;
@@ -918,6 +1001,8 @@ export async function main(opts = {}) {
   const alerts = await (opts.alerts || checkIngestAlerts)();
   res.checks.ingestAlerts = alerts;
   if (alerts.status !== 'SKIPPED') res.overall = worst(res.overall, alerts.status);
+  res.checks.staleAlerts = await (opts.staleAlerts || checkStaleAlerts)();
+  if (res.checks.staleAlerts.status !== 'SKIPPED') res.overall = worst(res.overall, res.checks.staleAlerts.status);
 
   res.checks.costCaps = await (opts.costCaps || checkCostCaps)();
   if (res.checks.costCaps.status !== 'SKIPPED') res.overall = worst(res.overall, res.checks.costCaps.status);
@@ -949,7 +1034,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   }
   const ok = () => ({status: 'GREEN', findings: [], details: [], ignored: [], stale: []});
   const opts = process.env.NIGHTLY_AUDIT_FIXTURE === 'red'
-    ? {secretScan: ok, build: ok, harness: ok, mainCi: ok, deploys: ok, alerts: ok, advisors: ok, costCaps: ok, grantsRls: async () => ({grants: ok(), rls: ok()}), deps: () => ({status: 'RED', findings: ['fixture'], details: [], ignored: [], stale: []})}
+    ? {secretScan: ok, build: ok, harness: ok, mainCi: ok, deploys: ok, alerts: ok, staleAlerts: ok, advisors: ok, costCaps: ok, grantsRls: async () => ({grants: ok(), rls: ok()}), deps: () => ({status: 'RED', findings: ['fixture'], details: [], ignored: [], stale: []})}
     : {issues: syncAuditIssues};
   main(opts).then(c => process.exit(c ?? 1)).catch(e => {
     console.error('Fatal:', e);
