@@ -1,5 +1,5 @@
 # Home dashboard 2/3: news card (issue #503)
 
-- New "In the news" card on the staff/admin home: five keyless Google News RSS search feeds (family courts, high-conflict custody, court-referred therapy, family advocacy, mental health), fetched server-side with `next.revalidate` of 3 hours and an 8 s timeout.
-- Each item shows source, date and topic and links out to the story. A failed feed is skipped; if all fail, the last good items in memory are shown as stale, else an empty state. No API key needed.
-- Evidence: lib/news/feed.test.ts (parsing, dedupe, revalidate, empty and stale fallback). Next: PR 3 grants and foundations cards.
+- "In the news" card on the staff/admin home from the free, keyless GDELT DOC 2.0 API (Google News RSS dropped: its terms are non-commercial). Five topic queries with grouped OR terms (`("family court" OR "juvenile court" OR custody) Utah`) plus a light per-topic headline filter.
+- GDELT allows one request per 5 s, so topics run one after another 5.5 s apart. Cached server-side: Next `revalidate` 3 h plus an in-memory copy; a stale copy is served while a background refresh runs. Failures show the last good items or an empty state; never throws.
+- Each item shows source domain, date and topic and links out; the card credits the GDELT Project. Evidence: lib/news/feed.test.ts.

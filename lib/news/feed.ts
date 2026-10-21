@@ -1,32 +1,35 @@
-/** Home dashboard news card (issue #503): free, keyless Google News RSS search feeds, fetched server-side with Next revalidate. Pure parsing;
- * `loadNews` fetches. A failed fetch falls back to the last good items in this server instance, else an empty list; it never throws. */
+/** Home dashboard news card (issue #503): the free, keyless GDELT DOC 2.0 API (terms allow commercial and nonprofit use with credit).
+ * GDELT asks for at most one request every 5 seconds, so topics are fetched one after another, never in parallel. Results are cached
+ * server-side (Next `revalidate` plus an in-memory last-good copy). Pure parsing and filtering; `loadNews` fetches and never throws. */
 export type NewsItem = { title: string; url: string; source: string; date: string; topic: string };
 export type NewsView = { state: 'items' | 'stale' | 'empty'; items: NewsItem[] };
-export const REVALIDATE_SECONDS = 3 * 60 * 60;
-/** One keyless feed per topic; `when:30d` keeps results recent. */
-export const TOPICS: { topic: string; q: string }[] = [
-  { topic: 'Family courts', q: '"family court" Utah OR "juvenile court" Utah OR "Utah custody"' },
-  { topic: 'High-conflict custody', q: '"high-conflict custody" OR "high conflict divorce" OR "parenting coordinator"' },
-  { topic: 'Court-referred therapy', q: '"court-ordered therapy" OR "court-ordered counseling" OR "reunification therapy"' },
-  { topic: 'Family advocacy', q: '"family advocacy" OR "family advocate" nonprofit' },
-  { topic: 'Mental health', q: '"children\'s mental health" OR "family therapy" OR "youth mental health"' },
+export const REVALIDATE_SECONDS = 3 * 60 * 60, GAP_MS = 5_500;
+/** Grouped OR terms, then the qualifier: GDELT reads `(a OR b) c` as "a or b, and c". `title` is the light headline filter. */
+export type Topic = { topic: string; terms: string[]; and?: string; title: RegExp };
+export const TOPICS: Topic[] = [
+  { topic: 'Family courts', terms: ['"family court"', '"juvenile court"', 'custody'], and: 'Utah', title: /court|custody|judge|juvenile/i },
+  { topic: 'High-conflict custody', terms: ['"high-conflict custody"', '"high conflict divorce"', '"parenting coordinator"', '"custody battle"'], title: /custody|divorce|parent/i },
+  { topic: 'Court-referred therapy', terms: ['"court-ordered therapy"', '"court-ordered counseling"', '"reunification therapy"'], title: /therap|counsel|court/i },
+  { topic: 'Family advocacy', terms: ['"family advocacy"', '"family advocate"', '"child advocacy"'], title: /advoca|famil|child/i },
+  { topic: 'Mental health', terms: ['"children\'s mental health"', '"youth mental health"', '"family therapy"'], and: 'sourcecountry:US', title: /mental|therap|youth|child/i },
 ];
-export const feedUrl = (q: string): string => `https://news.google.com/rss/search?q=${encodeURIComponent(`${q} when:30d`)}&hl=en-US&gl=US&ceid=US:en`;
-const ENT: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
-export const decode = (s: string): string => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
-  .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) => (e[0] === '#' ? String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1))) : ENT[e.toLowerCase()] ?? m)).trim();
-const tag = (xml: string, name: string): string | null => { const m = xml.match(new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)</${name}>`)); return m ? decode(m[1]) : null; };
+export const query = (t: Topic): string => `(${t.terms.join(' OR ')})${t.and ? ` ${t.and}` : ''} sourcelang:english`;
+export const feedUrl = (t: Topic): string =>
+  `https://api.gdeltproject.org/api/v2/doc/doc?query=${encodeURIComponent(query(t))}&mode=artlist&format=json&maxrecords=25&timespan=30d&sort=datedesc`;
+/** GDELT `seendate` is `YYYYMMDDTHHMMSSZ`. */
+const isoOf = (s: string): string | null => { const m = s.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/); return m ? `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}.000Z` : null; };
 
-/** RSS 2.0 `<item>`s to news items; items without a title, an http(s) link or a valid date are dropped. Google appends " - Source" to titles. */
-export function parseRss(xml: string, topic: string): NewsItem[] {
-  const out: NewsItem[] = [];
-  for (const [, body] of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
-    const title = tag(body, 'title'), url = tag(body, 'link'), pub = tag(body, 'pubDate'), time = pub ? Date.parse(pub) : NaN;
-    if (!title || !url || !/^https?:\/\//.test(url) || Number.isNaN(time)) continue;
-    const source = tag(body, 'source') ?? title.match(/ - ([^-]+)$/)?.[1]?.trim() ?? 'Unknown source';
-    out.push({ title: title.endsWith(` - ${source}`) ? title.slice(0, -(source.length + 3)) : title, url, source, date: new Date(time).toISOString(), topic });
-  }
-  return out;
+/** GDELT `artlist` JSON to items; drops rows without a title, an http(s) URL or a valid date, and headlines that miss the topic filter. */
+export function parseGdelt(body: string, t: Topic): NewsItem[] {
+  let data: unknown;
+  try { data = JSON.parse(body); } catch { throw new Error('not JSON (rate limited or error text)'); }
+  const rows = (data as { articles?: unknown }).articles;
+  if (!Array.isArray(rows)) return [];
+  return rows.flatMap((r: Record<string, unknown>) => {
+    const title = typeof r.title === 'string' ? r.title.trim() : '', url = typeof r.url === 'string' ? r.url : '', date = typeof r.seendate === 'string' ? isoOf(r.seendate) : null;
+    if (!title || !/^https?:\/\//.test(url) || !date || !t.title.test(title)) return [];
+    return [{ title, url, source: typeof r.domain === 'string' && r.domain ? r.domain : new URL(url).hostname, date, topic: t.topic }];
+  });
 }
 /** Round-robin across topics (each newest first) so one busy topic can't fill the card; one item per URL and per headline, at most `limit`. */
 export function merge(lists: NewsItem[][], limit = 8): NewsItem[] {
@@ -38,22 +41,33 @@ export function merge(lists: NewsItem[][], limit = 8): NewsItem[] {
   }
   return out;
 }
-let lastGood: NewsItem[] = [];
-/** Test hook: forget the in-memory fallback. */ export const resetNewsCache = () => { lastGood = []; };
+let lastGood: NewsItem[] = [], lastAt = 0, running: Promise<NewsItem[]> | null = null;
+/** Test hook: forget the in-memory cache. */ export const resetNewsCache = () => { lastGood = []; lastAt = 0; running = null; };
 type Fetch = (url: string, init?: RequestInit & { next?: { revalidate: number } }) => Promise<Response>;
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export async function loadNews(fetcher: Fetch = fetch, limit = 8): Promise<NewsView> {
-  const lists = await Promise.all(TOPICS.map(async ({ topic, q }) => {
+async function fetchAllTopics(fetcher: Fetch = fetch, limit = 8, wait: (ms: number) => Promise<unknown> = pause): Promise<NewsItem[]> {
+  const lists: NewsItem[][] = [];
+  for (const [i, t] of TOPICS.entries()) {
+    if (i > 0) await wait(GAP_MS);
     try {
-      const res = await fetcher(feedUrl(q), { next: { revalidate: REVALIDATE_SECONDS }, signal: AbortSignal.timeout(8000) });
+      const res = await fetcher(feedUrl(t), { next: { revalidate: REVALIDATE_SECONDS }, signal: AbortSignal.timeout(10_000) });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return parseRss(await res.text(), topic);
+      lists.push(parseGdelt(await res.text(), t));
     } catch (e) {
-      console.error('[news] feed failed', { topic, message: e instanceof Error ? e.message : 'unknown' });
-      return null;
+      console.error('[news] GDELT query failed', { topic: t.topic, message: e instanceof Error ? e.message : 'unknown' });
     }
-  }));
-  const items = merge(lists.filter((l): l is NewsItem[] => l !== null), limit);
-  if (items.length) { lastGood = items; return { state: 'items', items }; }
-  return lastGood.length ? { state: 'stale', items: lastGood } : { state: 'empty', items: [] };
+  }
+  const items = merge(lists, limit);
+  if (items.length) { lastGood = items; lastAt = Date.now(); }
+  return items;
+}
+/** Fresh cache (< revalidate) is served without any request. With older items, a refresh starts in the background and the page gets those items
+ * now, so the paced queries (about 25 s) never hold up a render twice. With nothing cached, the first render waits for the run. */
+export async function loadNews(fetcher: Fetch = fetch, limit = 8, wait: (ms: number) => Promise<unknown> = pause): Promise<NewsView> {
+  if (lastGood.length && Date.now() - lastAt < REVALIDATE_SECONDS * 1000) return { state: 'items', items: lastGood };
+  const run: Promise<NewsItem[]> = running ?? (running = fetchAllTopics(fetcher, limit, wait).finally(() => { running = null; }));
+  if (lastGood.length) { void run.catch(() => {}); return { state: 'stale', items: lastGood }; }
+  const items = await run;
+  return items.length ? { state: 'items', items } : { state: 'empty', items: [] };
 }
