@@ -17,7 +17,7 @@
             {"name":"sort","value":"datedesc"}
           ]
         },
-        "options": {"response":{"response":{"responseFormat":"text","neverError":true}},"timeout":20000}
+        "options": {"response":{"response":{"fullResponse":true,"responseFormat":"text","neverError":true}},"timeout":20000}
       },
       "id": "news-2",
       "name": "GDELT 1",
@@ -41,7 +41,7 @@
             {"name":"sort","value":"datedesc"}
           ]
         },
-        "options": {"response":{"response":{"responseFormat":"text","neverError":true}},"timeout":20000}
+        "options": {"response":{"response":{"fullResponse":true,"responseFormat":"text","neverError":true}},"timeout":20000}
       },
       "id": "news-4",
       "name": "GDELT 2",
@@ -65,7 +65,7 @@
             {"name":"sort","value":"datedesc"}
           ]
         },
-        "options": {"response":{"response":{"responseFormat":"text","neverError":true}},"timeout":20000}
+        "options": {"response":{"response":{"fullResponse":true,"responseFormat":"text","neverError":true}},"timeout":20000}
       },
       "id": "news-6",
       "name": "GDELT 3",
@@ -89,7 +89,7 @@
             {"name":"sort","value":"datedesc"}
           ]
         },
-        "options": {"response":{"response":{"responseFormat":"text","neverError":true}},"timeout":20000}
+        "options": {"response":{"response":{"fullResponse":true,"responseFormat":"text","neverError":true}},"timeout":20000}
       },
       "id": "news-8",
       "name": "GDELT 4",
@@ -113,7 +113,7 @@
             {"name":"sort","value":"datedesc"}
           ]
         },
-        "options": {"response":{"response":{"responseFormat":"text","neverError":true}},"timeout":20000}
+        "options": {"response":{"response":{"fullResponse":true,"responseFormat":"text","neverError":true}},"timeout":20000}
       },
       "id": "news-10",
       "name": "GDELT 5",
@@ -122,10 +122,23 @@
       "position": [1980,0],
       "notes": "Mental health"
     },
+    {"parameters": {"conditions": {"options": {"caseSensitive": true, "typeValidation": "loose", "version": 2}, "combinator": "and", "conditions": [{"id": "news-retry-1", "leftValue": "={{ !($json.statusCode === 200 && /^\\s*[{[]/.test(String($json.body ?? $json.data ?? ''))) && $runIndex < 2 }}", "rightValue": "", "operator": {"type": "boolean", "operation": "true", "singleValue": true}}]}, "options": {}}, "id": "news-retry-if-1", "name": "Retry GDELT 1?", "type": "n8n-nodes-base.if", "typeVersion": 2.2, "position": [330, 200], "notes": "429 / plain-text rate limit or non-JSON: back off and retry, 3 tries max"},
+    {"parameters": {"amount": 20, "unit": "seconds"}, "id": "news-retry-wait-1", "name": "Backoff GDELT 1", "type": "n8n-nodes-base.wait", "typeVersion": 1.1, "position": [220, 400]},
+    {"parameters": {"conditions": {"options": {"caseSensitive": true, "typeValidation": "loose", "version": 2}, "combinator": "and", "conditions": [{"id": "news-retry-2", "leftValue": "={{ !($json.statusCode === 200 && /^\\s*[{[]/.test(String($json.body ?? $json.data ?? ''))) && $runIndex < 2 }}", "rightValue": "", "operator": {"type": "boolean", "operation": "true", "singleValue": true}}]}, "options": {}}, "id": "news-retry-if-2", "name": "Retry GDELT 2?", "type": "n8n-nodes-base.if", "typeVersion": 2.2, "position": [770, 200], "notes": "429 / plain-text rate limit or non-JSON: back off and retry, 3 tries max"},
+    {"parameters": {"amount": 20, "unit": "seconds"}, "id": "news-retry-wait-2", "name": "Backoff GDELT 2", "type": "n8n-nodes-base.wait", "typeVersion": 1.1, "position": [660, 400]},
+    {"parameters": {"conditions": {"options": {"caseSensitive": true, "typeValidation": "loose", "version": 2}, "combinator": "and", "conditions": [{"id": "news-retry-3", "leftValue": "={{ !($json.statusCode === 200 && /^\\s*[{[]/.test(String($json.body ?? $json.data ?? ''))) && $runIndex < 2 }}", "rightValue": "", "operator": {"type": "boolean", "operation": "true", "singleValue": true}}]}, "options": {}}, "id": "news-retry-if-3", "name": "Retry GDELT 3?", "type": "n8n-nodes-base.if", "typeVersion": 2.2, "position": [1210, 200], "notes": "429 / plain-text rate limit or non-JSON: back off and retry, 3 tries max"},
+    {"parameters": {"amount": 20, "unit": "seconds"}, "id": "news-retry-wait-3", "name": "Backoff GDELT 3", "type": "n8n-nodes-base.wait", "typeVersion": 1.1, "position": [1100, 400]},
+    {"parameters": {"conditions": {"options": {"caseSensitive": true, "typeValidation": "loose", "version": 2}, "combinator": "and", "conditions": [{"id": "news-retry-4", "leftValue": "={{ !($json.statusCode === 200 && /^\\s*[{[]/.test(String($json.body ?? $json.data ?? ''))) && $runIndex < 2 }}", "rightValue": "", "operator": {"type": "boolean", "operation": "true", "singleValue": true}}]}, "options": {}}, "id": "news-retry-if-4", "name": "Retry GDELT 4?", "type": "n8n-nodes-base.if", "typeVersion": 2.2, "position": [1650, 200], "notes": "429 / plain-text rate limit or non-JSON: back off and retry, 3 tries max"},
+    {"parameters": {"amount": 20, "unit": "seconds"}, "id": "news-retry-wait-4", "name": "Backoff GDELT 4", "type": "n8n-nodes-base.wait", "typeVersion": 1.1, "position": [1540, 400]},
+    {"parameters": {"conditions": {"options": {"caseSensitive": true, "typeValidation": "loose", "version": 2}, "combinator": "and", "conditions": [{"id": "news-retry-5", "leftValue": "={{ !($json.statusCode === 200 && /^\\s*[{[]/.test(String($json.body ?? $json.data ?? ''))) && $runIndex < 2 }}", "rightValue": "", "operator": {"type": "boolean", "operation": "true", "singleValue": true}}]}, "options": {}}, "id": "news-retry-if-5", "name": "Retry GDELT 5?", "type": "n8n-nodes-base.if", "typeVersion": 2.2, "position": [2090, 200], "notes": "429 / plain-text rate limit or non-JSON: back off and retry, 3 tries max"},
+    {"parameters": {"amount": 20, "unit": "seconds"}, "id": "news-retry-wait-5", "name": "Backoff GDELT 5", "type": "n8n-nodes-base.wait", "typeVersion": 1.1, "position": [1980, 400]},
+    {"parameters": {"method": "POST", "url": "https://n8n.casepilot.io/webhook/ingest-failure-alert", "authentication": "predefinedCredentialType", "nodeCredentialType": "httpHeaderAuth", "sendBody": true, "specifyBody": "json", "jsonBody": "={{ JSON.stringify({ source: 'news', status: 'error', error: String($json.error ?? 'GDELT: all queries failed'), ingestRunId: null, at: $now.toISO() }) }}", "options": {}}, "id": "news-alert", "name": "POST ingest failure alert", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [2420, 200], "credentials": {"httpHeaderAuth": {"id": "XYit0wFy8TngKt2F", "name": "FAS ingest alert secret"}}},
+    {"parameters": {"errorMessage": "GDELT: all queries failed after retries; ingest skipped"}, "id": "news-fail", "name": "Fail the run", "type": "n8n-nodes-base.stopAndError", "typeVersion": 1, "position": [2640, 200]},
     {
-      "parameters": {"jsCode":"const T=['Family courts','High-conflict custody','Court-referred therapy','Family advocacy','Mental health'];\nreturn T.map((topic,i)=>({json:{i,topic,body:String($('GDELT '+(i+1)).first().json.data??'')}}));"},
+      "parameters": {"jsCode":"const T=['Family courts','High-conflict custody','Court-referred therapy','Family advocacy','Mental health'];\nconst out=T.map((topic,i)=>{const r=$('GDELT '+(i+1)).last().json,body=String(r.body??r.data??'');\nconst ok=(r.statusCode??200)===200&&/^\\s*[{[]/.test(body);return {json:{i,topic,ok,body:ok?body:''}};});\nif(!out.some((o)=>o.json.ok))throw new Error('GDELT: all '+T.length+' queries failed after 3 tries (rate limit or non-JSON)');\nreturn out;"},
       "id": "news-11",
       "name": "Collect GDELT responses",
+      "onError": "continueErrorOutput",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [2200,0]
@@ -178,20 +191,32 @@
   ],
   "connections": {
     "Schedule daily news": {"main":[[{"node":"GDELT 1","type":"main","index":0}]]},
-    "GDELT 1": {"main":[[{"node":"Wait before GDELT 2","type":"main","index":0}]]},
+    "GDELT 1":{"main":[[{"node":"Retry GDELT 1?","type":"main","index":0}]]},
+    "Retry GDELT 1?":{"main":[[{"node":"Backoff GDELT 1","type":"main","index":0}],[{"node":"Wait before GDELT 2","type":"main","index":0}]]},
+    "Backoff GDELT 1":{"main":[[{"node":"GDELT 1","type":"main","index":0}]]},
     "Wait before GDELT 2": {"main":[[{"node":"GDELT 2","type":"main","index":0}]]},
-    "GDELT 2": {"main":[[{"node":"Wait before GDELT 3","type":"main","index":0}]]},
+    "GDELT 2":{"main":[[{"node":"Retry GDELT 2?","type":"main","index":0}]]},
+    "Retry GDELT 2?":{"main":[[{"node":"Backoff GDELT 2","type":"main","index":0}],[{"node":"Wait before GDELT 3","type":"main","index":0}]]},
+    "Backoff GDELT 2":{"main":[[{"node":"GDELT 2","type":"main","index":0}]]},
     "Wait before GDELT 3": {"main":[[{"node":"GDELT 3","type":"main","index":0}]]},
-    "GDELT 3": {"main":[[{"node":"Wait before GDELT 4","type":"main","index":0}]]},
+    "GDELT 3":{"main":[[{"node":"Retry GDELT 3?","type":"main","index":0}]]},
+    "Retry GDELT 3?":{"main":[[{"node":"Backoff GDELT 3","type":"main","index":0}],[{"node":"Wait before GDELT 4","type":"main","index":0}]]},
+    "Backoff GDELT 3":{"main":[[{"node":"GDELT 3","type":"main","index":0}]]},
     "Wait before GDELT 4": {"main":[[{"node":"GDELT 4","type":"main","index":0}]]},
-    "GDELT 4": {"main":[[{"node":"Wait before GDELT 5","type":"main","index":0}]]},
+    "GDELT 4":{"main":[[{"node":"Retry GDELT 4?","type":"main","index":0}]]},
+    "Retry GDELT 4?":{"main":[[{"node":"Backoff GDELT 4","type":"main","index":0}],[{"node":"Wait before GDELT 5","type":"main","index":0}]]},
+    "Backoff GDELT 4":{"main":[[{"node":"GDELT 4","type":"main","index":0}]]},
     "Wait before GDELT 5": {"main":[[{"node":"GDELT 5","type":"main","index":0}]]},
-    "GDELT 5": {"main":[[{"node":"Collect GDELT responses","type":"main","index":0}]]},
-    "Collect GDELT responses": {"main":[[{"node":"Parse articles","type":"main","index":0}]]},
+    "GDELT 5":{"main":[[{"node":"Retry GDELT 5?","type":"main","index":0}]]},
+    "Retry GDELT 5?":{"main":[[{"node":"Backoff GDELT 5","type":"main","index":0}],[{"node":"Collect GDELT responses","type":"main","index":0}]]},
+    "Backoff GDELT 5":{"main":[[{"node":"GDELT 5","type":"main","index":0}]]},
+    "Collect GDELT responses": {"main":[[{"node":"Parse articles","type":"main","index":0}],
+      [{"node":"POST ingest failure alert","type":"main","index":0}]]},
     "Parse articles": {"main":[[{"node":"Topic headline filter","type":"main","index":0}]]},
     "Topic headline filter": {"main":[[{"node":"Drop incomplete rows","type":"main","index":0}]]},
     "Drop incomplete rows": {"main":[[{"node":"Shape news item","type":"main","index":0}]]},
     "Shape news item": {"main":[[{"node":"Wrap items","type":"main","index":0}]]},
+    "POST ingest failure alert":{"main":[[{"node":"Fail the run","type":"main","index":0}]]},
     "Wrap items": {"main":[[{"node":"POST ingest news","type":"main","index":0}]]}
   },
   "settings": {"executionOrder":"v1","timezone":"UTC"}
