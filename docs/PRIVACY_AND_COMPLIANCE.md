@@ -21,7 +21,7 @@
 9. **Retention:** configurable per org; deletion requests honored with an audit record.
 
 ## Legal gates before real data (Phase 6)
-- HIPAA: providers are likely covered entities; session data they send is protected health information. Confirm the basis (patient authorization or other) and whether CasePilot needs Business Associate Agreements, including with Supabase, Vercel and any LLM provider that would see the data. Confirm BAA availability on the plans you choose.
+- HIPAA: providers are likely covered entities; session data they send is protected health information. Confirm the basis (patient authorization or other) and whether FAS needs Business Associate Agreements, including with Supabase, Vercel and any LLM provider that would see the data. Confirm BAA availability on the plans you choose.
 - 42 CFR Part 2: avoid by never recording substance-use treatment information.
 - Utah court records: juvenile court social and legal records are non-public under Utah court rules; store dates, never documents.
 - Data source terms: see `docs/DATA_SOURCES.md` (KIDS COUNT non-commercial; NDACAN restricted; IBIS-PH linkage clause).
