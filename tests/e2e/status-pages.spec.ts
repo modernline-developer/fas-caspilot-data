@@ -2,14 +2,16 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 const WIDTHS = [375, 1024, 1440] as const;
-const SHOTS = "/opt/cursor/artifacts/ds-04b";
+// Screenshots go to E2E_SCREENSHOT_DIR (default test-results). The password falls back to the local seed one (supabase/seed.sql); set E2E_PASSWORD for other targets.
+const SHOTS = `${process.env.E2E_SCREENSHOT_DIR ?? "test-results"}/ds-04b`;
+const PASSWORD = process.env.E2E_PASSWORD ?? "testpass123";
 // Paths are relative: Playwright resolves them against baseURL (PLAYWRIGHT_BASE_URL for previews).
 const LEAKS = /at \w+ \(|\.tsx?:\d+|NEXT_PUBLIC_|SUPABASE_|Synthetic DS-04/;
 
 async function signIn(page: Page, email: string) {
   await page.goto("/login");
   await page.fill("#email", email);
-  await page.fill("#password", "testpass123");
+  await page.fill("#password", PASSWORD);
   await Promise.all([page.waitForURL((url) => !url.pathname.includes("/login"), { timeout: 10000 }), page.click("button[type=submit]")]);
 }
 
