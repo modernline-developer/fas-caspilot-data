@@ -5,14 +5,14 @@ export type HealthCheck = {
 
 export type HealthReport = {
   ok: boolean;
-  service: "casepilot-fas";
+  service: "fas-evidence";
   checks: HealthCheck[];
 };
 
 export function buildHealthReport(checks: readonly HealthCheck[]): HealthReport {
   return {
     ok: checks.every((check) => check.ok),
-    service: "casepilot-fas",
+    service: "fas-evidence",
     checks: checks.map((check) => ({ name: check.name, ok: check.ok })),
   };
 }
@@ -89,7 +89,7 @@ export function isHealthReport(value: unknown): value is HealthReport {
   if (!("ok" in value) || typeof value.ok !== "boolean") {
     return false;
   }
-  if (!("service" in value) || value.service !== "casepilot-fas") {
+  if (!("service" in value) || value.service !== "fas-evidence") {
     return false;
   }
   if (!("checks" in value) || !Array.isArray(value.checks)) {
