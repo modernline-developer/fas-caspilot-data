@@ -12,7 +12,7 @@ Prepared by the Engineer session for George. This is a working checklist that fo
 
 | Gate | Status | Evidence |
 |---|---|---|
-| Supabase org on a paid plan | DONE | Casepilot org reads `plan: pro` |
+| Supabase org on a paid plan | DONE | The Supabase org reads `plan: pro` |
 | `fas-prod` exists, separate from `fas-dev` | DONE | ref `jhgkqedyflfranngnodr`, ACTIVE_HEALTHY, us-west-1 |
 | Schema applied to `fas-prod` | PARTIAL | 46 migrations per D-045; main now has 48 plus PR #409's. Catch-up SQL: `docs/ops/fas-prod-catchup-2026-10-20.sql` |
 | F-602 security review clean | IN PROGRESS | #429 and #432 merged today; #409's migration (20261019221000) is now applied on fas-dev and the PR is in QA; #420 stacked on #409 |

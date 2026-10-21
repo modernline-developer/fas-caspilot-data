@@ -9,7 +9,7 @@ describe("buildHealthReport", () => {
       { name: "supabase", ok: true },
     ]);
     expect(report.ok).toBe(true);
-    expect(report.service).toBe("casepilot-fas");
+    expect(report.service).toBe("fas-evidence");
     expect(report.checks).toEqual([
       { name: "app", ok: true },
       { name: "supabase", ok: true },
