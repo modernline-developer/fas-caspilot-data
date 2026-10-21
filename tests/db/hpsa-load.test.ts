@@ -24,7 +24,7 @@ describe('integration: HRSA MH HPSA load into local DB', () => {
   const runIds: string[] = [];
 
   afterAll(async () => {
-    await client.from('public_indicator').delete().in('indicator_code', CODES);
+    if (runIds.length) await client.from('public_indicator').delete().in('ingest_run_id', runIds);
     if (runIds.length) await client.from('ingest_run').delete().in('id', runIds);
   });
 
@@ -32,7 +32,7 @@ describe('integration: HRSA MH HPSA load into local DB', () => {
     const first = await PublicIndicatorIngest.load(client, HrsaHpsaMh.SOURCE_NAME, HrsaHpsaMh.checksum(rows), rows);
     const second = await PublicIndicatorIngest.load(client, HrsaHpsaMh.SOURCE_NAME, HrsaHpsaMh.checksum(rows), rows);
     runIds.push(first.ingestRunId, second.ingestRunId);
-    const { data, error } = await client.from('public_indicator').select('geo_fips,indicator_code,value,unit,vintage,source_id,ingest_run_id').in('indicator_code', CODES);
+    const { data, error } = await client.from('public_indicator').select('geo_fips,indicator_code,value,unit,vintage,source_id,ingest_run_id').in('indicator_code', CODES).eq('ingest_run_id', second.ingestRunId);
     expect(error).toBeNull();
     expect(data).toHaveLength(COUNTIES.length * 3);
     expect(new Set(data!.map((r) => r.geo_fips))).toEqual(new Set(COUNTIES.map((c) => c.fips)));

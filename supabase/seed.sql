@@ -177,6 +177,23 @@ INSERT INTO match_result (id, org_id, opportunity_id, score, config_id, model_ve
     {"key":"effort_vs_time","label":"Effort vs time","weight":0.1,"value":1,"points":10,"max":10,"reason":"394 days to the 2027-10-31 close date, against 30 days of typical prep","source_refs":["opportunity.close_date","match_config.params.prep_days"]},
     {"key":"blocker_cap","label":"Blocker","weight":0,"value":0,"points":0,"max":0,"reason":"Score capped at 0: Only state governments may apply","source_refs":["opportunity.eligibility.applicant_types"]}
    ]');
+-- #478 synthetic AHRF for Salt Lake only. Counts mix 0, 1-10, and 11+. Not a raw HRSA file.
+INSERT INTO ingest_run (id, source_id, status, rows_loaded, checksum)
+SELECT 'a4780000-0000-4000-8000-000000000478', id, 'ok', 30, 'ahrf-synthetic-478' FROM source_registry WHERE name = 'hrsa-ahrf'
+ON CONFLICT (id) DO NOTHING;
+INSERT INTO public_indicator (source_id, indicator_code, geo_fips, period, value, unit, vintage, ingest_run_id)
+SELECT s.id, v.code, '49035', v.period, v.val, v.unit, v.vintage, 'a4780000-0000-4000-8000-000000000478' FROM (VALUES
+  ('hrsa-ahrf','hpsa_mentl_hlth_25',1,'code','2025','AHRF 2024-25'), ('hrsa-ahrf','hpsa_prim_care_25',0,'code','2025','AHRF 2024-25'), ('hrsa-ahrf','np_npi_24',20,'count','2024','AHRF 2024-25'), ('hrsa-ahrf','pa_npi_24',0,'count','2024','AHRF 2024-25'),
+  ('hrsa-ahrf','aprn_npi_24',5,'count','2024','AHRF 2024-25'), ('hrsa-ahrf','fedly_qualfd_hlth_ctr_24',11,'count','2024','AHRF 2024-25'), ('hrsa-ahrf','rural_hlth_clincs_24',20,'count','2024','AHRF 2024-25'), ('hrsa-ahrf','comn_mentl_hlth_ctr_24',0,'count','2024','AHRF 2024-25'),
+  ('hrsa-ahrf','nhsc_mentl_hlth_sites_24',20,'count','2024','AHRF 2024-25'), ('hrsa-ahrf','nhsc_fte_mentl_hlth_provdr_24',20,'count','2024','AHRF 2024-25'), ('hrsa-ahrf','pers_povty_0_17_pct_23',12.5,'percent','2023','AHRF 2024-25'),
+  ('hrsa-ahrf','pers_povty_0_17_23',20,'count','2023','AHRF 2024-25'), ('hrsa-ahrf','child_povty_famls_5_17_pct_23',8,'percent','2023','AHRF 2024-25'), ('hrsa-ahrf','child_povty_famls_5_17_23',10,'count','2023','AHRF 2024-25'),
+  ('hrsa-ahrf','pers_noins_lt19_pct_22',4,'percent','2022','AHRF 2024-25'), ('hrsa-ahrf','pers_noins_lt19_22',20,'count','2022','AHRF 2024-25'), ('hrsa-ahrf','births_3yr_avg_23',100,'count','2021-2023','AHRF 2024-25'),
+  ('hrsa-ahrf','lo_birth_wgt_3yr_avg_23',10,'count','2021-2023','AHRF 2024-25'), ('hrsa-ahrf','disbld_civ_nonnstl_lt18_23',20,'count','2019-2023','AHRF 2024-25'), ('hrsa-ahrf','disbld_civ_nonnstl_lt18_pct_23',3,'percent','2019-2023','AHRF 2024-25'),
+  ('hrsa-ahrf','disbld_civ_nonnstl_18_64_23',0,'count','2019-2023','AHRF 2024-25'), ('hrsa-ahrf','disbld_civ_nonnstl_18_64_pct_23',0,'percent','2019-2023','AHRF 2024-25'), ('hrsa-ahrf','hhld_publc_assistnc_incom_23',5,'count','2019-2023','AHRF 2024-25'),
+  ('hrsa-ahrf','food_stamp_recpnt_snap_est_22',20,'count','2022','AHRF 2024-25'), ('hrsa-ahrf','unemply_rate_ge16_24',5,'percent','2024','AHRF 2024-25'), ('hrsa-ahrf','rural_urban_contnm_23',1,'code','2023','AHRF 2024-25'),
+  ('hrsa-ahrf','popn_est_24',20000,'count','2024','AHRF 2024-25'), ('hrsa-hpsa-mh','mh_hpsa_designated',1,'count','2026-10-01','2026-10-01'), ('census-saipe','child_poverty_rate',20,'percent','2023-seed','2023'), ('census-sahie','uninsured_rate',4,'percent','2023-seed','2023')
+) AS v(source, code, val, unit, period, vintage) JOIN source_registry s ON s.name = v.source
+ON CONFLICT (source_id, indicator_code, geo_fips, period, vintage) DO NOTHING;
 -- FAS service counties: all 29 Utah counties come from migration 20261018060000_f211_service_area_all_utah.sql (D-043), not the seed.
 -- F-508f: one synthetic failed strategy draft (local/CI only) so e2e can show the citation report; failed drafts never render as usable.
 INSERT INTO strategy_draft (id, org_id, opportunity_id, snapshot, output, citation_report, model_meta, status, created_by) VALUES

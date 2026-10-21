@@ -4,6 +4,7 @@ import { Cluster, EmptyState, ErrorState, PageHeader, Stack } from "@/components
 import { FasFilter } from "@/components/need-map/FasFilter";
 import { MapSelect } from "@/components/need-map/MapSelect";
 import { NeedMap } from "@/components/need-map/NeedMap";
+import { ahrfAudience } from "@/lib/need-map/ahrf-panel";
 import { NeedMapQuery, type NeedTableData } from "@/lib/need-map/query";
 import { buttonVariants } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/server";
@@ -19,7 +20,7 @@ export default async function NeedMapPage({ searchParams }: { searchParams: Prom
   const role = client ? (await client.auth.getUser()).data.user?.app_metadata?.role : null;
   let data: NeedTableData | null = null;
   try {
-    data = client ? await NeedMapQuery.load(client, { fas }) : null;
+    data = client ? await NeedMapQuery.load(client, { fas, county: params.county, audience: ahrfAudience(role) }) : null;
   } catch (e) {
     console.error("[need-map] load failed", { message: e instanceof Error ? e.message : "unknown" });
   }

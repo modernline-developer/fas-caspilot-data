@@ -1,6 +1,7 @@
 import { ChevronRight, MapPin } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
+import { AhrfSections } from "@/components/need-map/AhrfSections";
 import { CompareBars } from "@/components/need-map/CompareBars";
 import { CountyPicker } from "@/components/need-map/CountyPicker";
 import { LowReliability } from "@/components/need-map/LowReliability";
@@ -12,6 +13,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { NeedCompare, type Compare } from "@/lib/need-map/compare";
 import { KEY_MEASURES, measureGroups, rankLine } from "@/lib/need-map/panel";
 import type { PickerOption } from "@/lib/need-map/picker";
+import type { AhrfPanelModel } from "@/lib/need-map/ahrf-panel";
 import { NeedMapQuery, type Column, type CountyRow } from "@/lib/need-map/query";
 import { FAS_BADGE, NEED_TERMS, moeWords, needTerm, scoreCell, splitMoe } from "@/lib/need-map/terms";
 
@@ -25,10 +27,11 @@ const NOT_PUBLISHED = "Not published";
 const SUMMARY = "flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-sm text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden";
 export type PanelSource = { code: string; name: string; vintage: string; asOf: string };
 export type CountyPanelProps = { county: CountyRow | null; columns: Column[]; version: string | null; rankedCount: number; sources: PanelSource[]; /** All counties, for the comparison. */ counties?: CountyRow[];
-  /** Before a pick: the top ranked rows (FAS-filtered when `fas`). */ top?: CountyRow[]; fas?: boolean; /** County picker options (DS-22). */ options?: PickerOption[] };
+  /** Before a pick: the top ranked rows (FAS-filtered when `fas`). */ top?: CountyRow[]; fas?: boolean; /** County picker options (DS-22). */ options?: PickerOption[];
+  /** AHRF sections for the selected county. Already trimmed server-side for the signed-in role. */ ahrf?: AhrfPanelModel | null };
 
 /** County detail (DS-20b): name, the rank in words, the score, the county in one sentence, the five key measures against the state median, then every measure behind one disclosure, grouped by source. */
-export function CountyPanel({ county, columns, version, sources, counties = [], top = [], fas = false, options = [] }: CountyPanelProps) {
+export function CountyPanel({ county, columns, version, sources, counties = [], top = [], fas = false, options = [], ahrf = null }: CountyPanelProps) {
   const title = county ? county.name : top.length ? `Highest need${fas ? " among FAS counties" : ""}` : "County detail", compare = county ? NeedCompare.rows(county, counties, columns) : [];
   return (
     <Card id="county-panel" data-slot="county-panel" aria-labelledby="county-panel-title" role="region">
@@ -42,6 +45,7 @@ export function CountyPanel({ county, columns, version, sources, counties = [], 
       <CardContent className="grid gap-6">
         {county && counties.length ? <p data-slot="county-compare" className="m-0 font-serif text-base leading-snug">{NeedCompare.sentence(county, compare)}</p> : null}
         {county ? <KeyMeasures rows={KEY_MEASURES.flatMap((code) => compare.filter((r) => r.code === code))} /> : null}
+        {county && ahrf ? <AhrfSections panel={ahrf} /> : null}
         {county ? <AllMeasures county={county} columns={columns} sources={sources} />
           : top.length ? <TopCounties rows={top} version={version} fas={fas} /> : <p className="text-sm text-muted-foreground">{SELECT_PROMPT}</p>}
       </CardContent>

@@ -43,7 +43,7 @@ for (const [variant, query, scope] of [["grant", "variant=grant&county=49035", "
     expect(text).not.toMatch(EXACT_DATE);
     expect(text).not.toMatch(/\$0\b|NaN|undefined|null|case_id/);
     expect(text).toMatch(/fewer than 11|hidden/i);
-    await expect(page.locator("[data-slot=packet-footer]")).toHaveText(/^FAS Evidence · Counts under 11 are hidden · \w{3} \d{4}$/);
+    await expect(page.locator("[data-slot=packet-footer]")).toHaveText(/^FAS Evidence · Counts under 11 are hidden · \w{3} \d{4} Health Resources and Services Administration\. \(2026\)\./);
     expect(await axe(page)).toEqual([]);
     expect(await page.setViewportSize({ width: 375, height: 800 }).then(() => page.evaluate(() => document.documentElement.scrollWidth))).toBe(375);
     await page.setViewportSize({ width: 816, height: 1056 });
