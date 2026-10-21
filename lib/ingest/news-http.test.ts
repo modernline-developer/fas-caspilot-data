@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FoundationHistoryIngest } from './propublica-http';
-import { MAX_ITEMS, NewsHttp } from './news-http';
+import { MAX_BODY_BYTES, MAX_ITEMS, NewsHttp } from './news-http';
 
 const env = { INGEST_TOKEN: 's' }, now = new Date('2026-10-21T13:00:00Z');
 const req = (body: unknown, token: string | null = 's'): Request => new Request('http://127.0.0.1/api/ingest/news', {
@@ -85,5 +85,33 @@ describe('NewsHttp', () => {
     const res = await NewsHttp.handle(req({ items: [item(1)] }), { env, client, now, load: FoundationHistoryIngest.load.bind(FoundationHistoryIngest) });
     expect(res.status).toBe(200);
     expect(calls).toEqual(expect.arrayContaining(['ingest_run.insert', 'news_item.upsert{"onConflict":"url"}', 'ingest_run.update', 'source_registry.update']));
+  });
+
+  describe('body size limit (512 KB)', () => {
+    const big = JSON.stringify({ items: [item(1, { title: 'x'.repeat(MAX_BODY_BYTES) })] });
+    const stream = (text: string) => new ReadableStream<Uint8Array>({ start(c) { const b = new TextEncoder().encode(text); for (let i = 0; i < b.length; i += 65536) c.enqueue(b.slice(i, i + 65536)); c.close(); } });
+    const raw = (body: BodyInit, headers: Record<string, string> = {}) => new Request('http://127.0.0.1/api/ingest/news', { method: 'POST', headers: { authorization: 'Bearer s', ...headers }, body, duplex: 'half' } as RequestInit);
+    it('413 when Content-Length is over the limit, before reading', async () => {
+      const load = ok();
+      const res = await NewsHttp.handle(raw('{"items":[]}', { 'content-length': String(MAX_BODY_BYTES + 1) }), { env, now, load });
+      expect([res.status, await res.json()]).toEqual([413, { error: 'payload too large' }]);
+      expect(load).not.toHaveBeenCalled();
+    });
+    it('413 when a streamed body without Content-Length passes the limit', async () => {
+      const load = ok(), r = raw(stream(big));
+      expect(r.headers.get('content-length')).toBeNull();
+      expect((await NewsHttp.handle(r, { env, now, load })).status).toBe(413);
+      expect(load).not.toHaveBeenCalled();
+    });
+    it('413 when Content-Length lies (claims small, sends more)', async () => {
+      const load = ok();
+      expect((await NewsHttp.handle(raw(stream(big), { 'content-length': '20' }), { env, now, load })).status).toBe(413);
+      expect(load).not.toHaveBeenCalled();
+    });
+    it('accepts a streamed body under the limit and still checks the token first', async () => {
+      const load = ok();
+      expect((await NewsHttp.handle(raw(stream(JSON.stringify({ items: [item(1)] }))), { env, client: {} as SupabaseClient, now, load })).status).toBe(200);
+      expect((await NewsHttp.handle(new Request('http://127.0.0.1/api/ingest/news', { method: 'POST', headers: { 'content-length': String(MAX_BODY_BYTES + 1) } }), { env, load })).status).toBe(401);
+    });
   });
 });
