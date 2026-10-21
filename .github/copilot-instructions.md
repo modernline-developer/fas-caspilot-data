@@ -48,7 +48,7 @@ See `docs/DESIGN_WORKFLOW.md` for the full design-review checklist.
 - Never show status by colour alone.
 - No horizontal scroll at 375px (`document.documentElement.scrollWidth <= 375`).
 - WCAG 2.2 AA in light and dark: text contrast ≥ 4.5:1, UI and focus rings ≥ 3:1.
-- Branding is "FAS Evidence" only; no CasePilot text anywhere users see it.
+- Branding is "FAS Evidence" only, wherever users see it.
 - Copy must match the spec wording exactly.
 - If the spec gives no wording, ask in the PR rather than invent it.
 - Copy must not promise behavior the app doesn't have.

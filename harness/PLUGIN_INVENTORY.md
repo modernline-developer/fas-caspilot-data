@@ -7,7 +7,7 @@
 
 **Column key**
 - **Verdict:** **Use** / Maybe / Avoid.
-- **FAS data → 3rd party?** **Yes** = using the tool for its purpose here would send FAS data (real or derived) outside CasePilot's own stack · **No** = it never touches FAS data · **Only if misused** = safe for its intended use, but someone could paste or route FAS data into it. Synthetic data only until Phase 6 applies regardless.
+- **FAS data → 3rd party?** **Yes** = using the tool for its purpose here would send FAS data (real or derived) outside FAS's own stack · **No** = it never touches FAS data · **Only if misused** = safe for its intended use, but someone could paste or route FAS data into it. Synthetic data only until Phase 6 applies regardless.
 - **Verified?** ✅ = confirmed live on 2026-10-08 · ⚠️ = partly confirmed · ❓ = unverified, needs George or the Engineer Supervisor to confirm.
 
 ---
@@ -21,12 +21,12 @@
 | Cursor Cloud Agents | Build | **Use** | One cloud agent per packet (F-003, PLAN working limits) | Cursor $60 plan with $0 on-demand (D-009). When usage runs out, work pauses and resumes after the reset; no cap on parallel agents (George's 7:55 PM MT relay). Dev/preview secrets only | Only if misused (code + synthetic data go to the selected model's provider) | ⚠️ in use per D-009 |
 | Cursor Automations | Build | Avoid | Not used. The Nightly Audit runs on a GitHub Actions cron instead (implementation choice, not D-009 wording) | Each Automation run is a Cloud Agent using the model's **maximum** context window (cursor.com/docs/cloud-agent/automations); with $0 on-demand there's no budget for it | Only if misused | n/a |
 | Cursor Bugbot / PR review (if enabled) | Build | Maybe | Second-opinion review on PRs | Doesn't replace QA | Only if misused | ❓ |
-| GitHub (`aimogga/fas-caspilot-data`, private) | Build | **Use** | Repo, Issues (packets), PRs, Actions CI | Branch protection on main (F-104). Repo is under the personal `aimogga` account; D-001 recommends a CasePilot org | No (repo must never hold real data) | ✅ read via cursor-github |
+| GitHub (`aimogga/fas-caspilot-data`, private) | Build | **Use** | Repo, Issues (packets), PRs, Actions CI | Branch protection on main (F-104). Repo is under the personal `aimogga` account; D-001 recommended a separate org (superseded: product is FAS Evidence, FAS-owned) | No (repo must never hold real data) | ✅ read via cursor-github |
 | GitHub Actions | Build | **Use** | CI (F-104) and the Nightly Audit cron (implementation choice; D-009 sets the under-$2-per-run cap) | Secret scanning on; no production secrets | No | ✅ workflows on main: ci.yml, nightly-audit.yml, nightly-audit-backup.yml, audit-staleness.yml, copilot-setup-steps.yml |
 | Supabase MCP | Cursor | **Use** (dev/preview only) | Schema inspection, migrations on dev, advisors | Never connected to production project | No while on dev/synthetic. **Yes** if pointed at production | ❓ Cursor side. A Grok-side Supabase connector also exists (see Grok table) |
 | Vercel MCP | Cursor | **Use** (read-mostly) | Deployment status, logs, preview URLs | Promotions to production need George | No (preview/synthetic) | ❓ Cursor side |
 | Shadcn UI MCP | Cursor | **Use** | UI components and blocks | — | No | ⚠️ in the Cursor marketplace (cursor.com/marketplace/shadcn); install not confirmed |
-| n8n MCP | Cursor | Maybe *(template said Use)* | Create/inspect schedule + alert workflows | CasePilot instance, dev only; new workflows inactive; don't edit live ones (D-002, D-007). **D-007 says Cursor's `mcp.json` currently points at the ModernLine n8n MCP server, which is the wrong instance** | Only if misused | ❓ no official Cursor plugin found; community `n8n-mcp` or `n8n-as-code` would be needed |
+| n8n MCP | Cursor | Maybe *(template said Use)* | Create/inspect schedule + alert workflows | this project's n8n instance, dev only; new workflows inactive; don't edit live ones (D-002, D-007). **D-007 says Cursor's `mcp.json` currently points at the ModernLine n8n MCP server, which is the wrong instance** | Only if misused | ❓ no official Cursor plugin found; community `n8n-mcp` or `n8n-as-code` would be needed |
 | Context7 (docs MCP) | Cursor | Maybe → recommended | Current library docs so agents don't use outdated APIs | Add in Phase 0 if not installed | Only if misused (queries go to Upstash) | ⚠️ in the Cursor marketplace (cursor.com/marketplace/upstash); install not confirmed |
 | Playwright MCP | Cursor/QA | Maybe → recommended | QA screenshots of dashboards and exported PDFs | Preview environments only | No (preview/synthetic) | ❓ Cursor side. A Grok-side Playwright connector exists |
 
@@ -42,7 +42,7 @@
 | Canva | Avoid (core) | Manual design only; the app must generate packets itself | No | Only if misused |
 | Claude in Chrome / Control Chrome / macOS control | Avoid | Desktop control isn't reproducible in cloud builds and is risky with credentials | No (Claude-only) | Only if misused |
 | Stripe | Avoid (v1) | No billing in v1 | No | No |
-| HubSpot, Clay, Vibe Prospecting | **Avoid for FAS data** | Sales and CRM tools. FAS client data must never go to them. Might help CasePilot's own sales later | HubSpot + Clay yes; Vibe no | **Yes** if ever used with FAS data |
+| HubSpot, Clay, Vibe Prospecting | **Avoid for FAS data** | Sales and CRM tools. FAS client data must never go to them. Not a sales tool for this product | HubSpot + Clay yes; Vibe no | **Yes** if ever used with FAS data |
 | Apify (scraping) | Avoid | Prefer official APIs. PRD non-goals and DATA_SOURCES "Avoid" both forbid scraping | Yes (`user-Apify` + 5 skills) | Only if misused |
 | Buffer, OpusClip | Avoid | Not relevant to this build | Buffer yes (wrong account, see below); OpusClip no | Only if misused |
 
@@ -68,7 +68,7 @@
 | cursor-github | ready | `mogga1991` (George Mogga) + `aimogga` ✅ get_me | **Use** | Only connector that can read the repo. Has write/merge/delete tools across both accounts; restrict to the bots that need it | No |
 | cursor-origin | ready | Origin-hosted repos (not checked) | Avoid | Repo lives on GitHub, not Origin. Not needed | Only if misused |
 | user-GitHub-xai | ready | `modernline-developer` ✅ get_me | Avoid | Wrong account (ModernLine). Can't see the repo | Only if misused |
-| user-Vercel-xai | ready | Team "aimogga's projects" ✅ list_teams | Maybe | Matches the planned stack. Read-mostly for deployment status/logs once the project exists. D-001 recommends a CasePilot-owned team instead | No (preview/synthetic) |
+| user-Vercel-xai | ready | Team "aimogga's projects" ✅ list_teams | Maybe | Matches the planned stack. Read-mostly for deployment status/logs once the project exists. D-001 recommended a separate team (superseded: product is FAS Evidence, FAS-owned) | No (preview/synthetic) |
 | user-Vercel | ready | **Unknown**: list_teams returns 0 teams; `/v2/user` returns 404 "User not found" | Avoid | Can't tell which account it is. Don't use until identified or removed | Only if misused |
 | user-Vercel--aimogga | ready | **Unknown**: same results as above, despite the "aimogga" label | Avoid | Same as above. Three Vercel connectors is two too many | Only if misused |
 | user-Supabase | ready | Not checked (no calls made) ❓ | Maybe | Planned stack. Very powerful: execute_sql, apply_migration, create_project, merge_branch, pause_project. Dev/preview only, per D-001/D-007, once confirmed the org/project | No on dev. **Yes** if pointed at production |
@@ -173,18 +173,18 @@ No ingest-schedule workflows are on the instance yet, though `n8n/census-sahie.j
 **Doc assumptions (still unverified):**
 | Assumption | Source |
 |---|---|
-| "Already running on CasePilot's Google Cloud", i.e. **self-hosted on GCP**, not n8n Cloud | D-002 |
+| "Already running on the Google Cloud project already in use", i.e. **self-hosted on GCP**, not n8n Cloud | D-002 |
 | Workflow JSON exported to `n8n/`; new workflows created inactive; live workflows not edited without George | 20-data-ingestion.mdc, D-002, D-007 |
-| Cursor's n8n MCP currently points at **ModernLine's** n8n, not CasePilot's | D-007 |
+| Cursor's n8n MCP currently points at **ModernLine's** n8n, not this project's | D-007 |
 
-**Data-residency note:** if n8n is self-hosted on CasePilot's GCP, execution data stays in CasePilot's project; if it's n8n Cloud, n8n GmbH becomes a processor and needs a decision. Workflows should pass run IDs and aggregates only, and failure alerts must never include row payloads. **Instance verdict: Maybe until hosting and retention are confirmed. FAS data → 3rd party: Only if misused (self-hosted) / Yes (n8n Cloud).**
+**Data-residency note:** if n8n is self-hosted on that Google Cloud project, execution data stays in that project; if it's n8n Cloud, n8n GmbH becomes a processor and needs a decision. Workflows should pass run IDs and aggregates only, and failure alerts must never include row payloads. **Instance verdict: Maybe until hosting and retention are confirmed. FAS data → 3rd party: Only if misused (self-hosted) / Yes (n8n Cloud).**
 
 ---
 
 ## Gaps that need George to confirm
 1. **Cursor plan (D-009, decided):** $60 plan, $0 on-demand; no cap on parallel agents (7:55 PM MT relay). Implementation: Automations not used; Nightly Audit on a GitHub Actions cron. Still to confirm: which account pays (D-001).
 2. **n8n:** confirm the instance (`n8n.casepilot.io`), hosting (self-hosted GCP vs. cloud), region, retention, and repoint the MCP away from ModernLine (D-002, D-007).
-3. **Supabase:** the Grok connector is installed and ready, but which org/projects it can reach wasn't checked. Confirm the org (D-001 recommends CasePilot-owned), that a dev/preview project exists, and that no agent-visible token can reach production.
+3. **Supabase:** the Grok connector is installed and ready, but which org/projects it can reach wasn't checked. Confirm the org (D-001 recommended FAS-owned (superseded: product is FAS Evidence, FAS-owned)), that a dev/preview project exists, and that no agent-visible token can reach production.
 4. **Vercel:** three connectors. Only `user-Vercel-xai` resolves (team "aimogga's projects"). `user-Vercel` and `user-Vercel--aimogga` return no teams and 404 on user lookup. Pick one; disconnect or fix the others (D-001).
 5. **Least privilege on the Grok side:** every bot on this account can reach ~40 connectors, including write/merge on GitHub, SQL on Supabase, and send on Gmail/X/Agentmail. Proposed: a decision entry with a per-bot allowlist (table above) and disconnecting unused connectors.
 6. **Task-packet template: resolved.** `grok/task_packet_template.md` was added in commit bc9a07d (2026-10-08). It defines `context_files`, `plugins_allowed` ("only items marked Use in harness/PLUGIN_INVENTORY.md"), `data_allowed`, `environments_allowed` and `human_gate`. Consequence: until the Maybe rows here are decided, packets can only list the Use rows in `plugins_allowed`.
@@ -192,7 +192,7 @@ No ingest-schedule workflows are on the instance yet, though `n8n/census-sahie.j
 ## Conflicts between the docs and the kickoff rules
 1. **Cloud Agents assumed everywhere:** template, AGENTS.md, ARCHITECTURE, PLAN, F-003, NIGHTLY_AUDIT and D-009 all assume Cloud Agents; that matches the D-009 setup. Docs that say the Nightly Audit runs as a Cursor Automation in "Max Mode" should be updated: it runs on a GitHub Actions cron (implementation choice).
 2. **Template pre-marked Use before decisions:** D-001, D-002, D-005, D-006, D-007 and D-009 are now decided (see harness/DECISIONS.md). n8n MCP stays Maybe until the instance is confirmed and the MCP is repointed (Gap 2); Cursor Automations are Avoid (not used, D-009).
-3. **Ownership:** D-001 recommends CasePilot-owned GitHub org/Vercel team/Supabase org. The repo is on personal `aimogga`, and the only working Vercel connector is "aimogga's projects". (Also: the repo name is spelled `fas-caspilot-data`, missing an "e". Intended?)
+3. **Ownership:** D-001 recommended FAS-owned (superseded: product is FAS Evidence, FAS-owned) GitHub org/Vercel team/Supabase org. The repo is on personal `aimogga`, and the only working Vercel connector is "aimogga's projects". (The repo slug `fas-caspilot-data` stays.)
 4. **Template header** says it was seeded from the Claude account. Several seeded rows (PDF Tools, Canva, Claude in Chrome, Stripe, Vibe Prospecting, OpusClip) don't exist on the Grok side, and the Grok side has ~30 connectors the template never mentions.
 5. **Google Drive for packets (template: Maybe)** would put FAS-Shareable data in Google after Phase 6. The kickoff requires a decision before any FAS data goes to a third party, so D-006's BAA/plan review should cover Google Workspace too, not just Supabase/Vercel/LLM.
 6. **The Grok bots themselves are an LLM third party.** PRIVACY's BAA list names "any LLM provider that would see the data". The synthetic-only rule covers Phases 0–5, but D-003 and D-006 should explicitly cover the build agents (Grok, Cursor's model providers), not just the in-app LLM.
