@@ -18,7 +18,7 @@ export function NewsCard({ view }: { view: NewsView }) {
             ))}
           </ul>
         )}
-        <p className="text-xs text-muted-foreground">{view.state === "stale" ? "Showing the last stories we could load. " : ""}Headlines via Google News RSS search, refreshed every few hours.</p>
+        <p className="text-xs text-muted-foreground">{view.state === "stale" ? "Showing the last stories we could load. " : ""}News data from the <a href="https://www.gdeltproject.org/" target="_blank" rel="noopener noreferrer" className="underline">GDELT Project</a>, refreshed every few hours.</p>
       </CardContent>
     </Card></section>
   );
