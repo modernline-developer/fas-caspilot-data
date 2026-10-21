@@ -1,9 +1,1 @@
-[
-  {
-    "lint": "auth_leaked_password_protection",
-    "name": "Auth",
-    "reason": "leaked-password protection needs the Supabase Pro plan (D-009); turn on once fas-dev is on Pro",
-    "reviewer": "Engineer F-601b, QA to confirm",
-    "expires": "2026-12-31"
-  }
-]
+[]

@@ -1,0 +1,4 @@
+## 2026-10-20 (UTC) — Claude Code (cloud, Engineer) — F-602 AC4: advisor allowlist is empty; leaked-password lint is a finding again
+Did: Removed the last entry (`auth_leaked_password_protection`/Auth) from `harness/advisor-allowlist.json`. fas-dev has leaked-password protection on (Management API `config/auth` `password_hibp_enabled=true`, read-only 2026-10-20), and its security advisors report only `intake_rollback`, which #420 fixes. With the stale entry, turning the protection off again would have stayed GREEN in the nightly audit until 2026-12-31; now it is a YELLOW finding. `scripts/nightly-audit.test.mjs` uses an inline fixture for the allowlist mechanics (GREEN when allowlisted, expiry) and asserts the real list makes the lint a finding.
+Stacked on #420 (`gateBase origin/claude/intake-rollback-service`); after #420 merges, fas-dev advisors are clean with an empty allowlist.
+Next: none.

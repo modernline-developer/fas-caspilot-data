@@ -923,6 +923,8 @@ describe('F-601b check 4: Supabase advisors, fas-dev only (mocked fetch, no netw
   const allow = JSON.parse(readFileSync('harness/advisor-allowlist.json', 'utf-8'));
   const sd = (name) => ({name: 'authenticated_security_definer_function_executable', title: 'Signed-In Users Can Execute SECURITY DEFINER Function', level: 'WARN', metadata: {name, schema: 'public'}});
   const leaked = {name: 'auth_leaked_password_protection', title: 'Leaked Password Protection Disabled', level: 'WARN', metadata: {type: 'auth', entity: 'Auth'}};
+  // Mechanics fixture: the real allowlist is empty since fas-dev turned leaked-password protection on (F-602).
+  const fixture = [{lint: leaked.name, name: 'Auth', reason: 'test fixture', reviewer: 'test', expires: '2026-12-31'}];
   const api = (sec, perf = [], status = 200) => {
     const calls = [];
     const f = async (url, init) => { calls.push({url, init}); return {ok: status < 400, status, json: async () => ({lints: url.endsWith('/security') ? sec : perf})}; };
@@ -943,13 +945,15 @@ describe('F-601b check 4: Supabase advisors, fas-dev only (mocked fetch, no netw
   it('SKIPPED without SUPABASE_ACCESS_TOKEN; with it reads both advisor sets for fas-dev with the bearer token', async () => {
     expect(await checkAdvisors({}, api([]))).toMatchObject({status: 'SKIPPED', reason: 'needs SUPABASE_ACCESS_TOKEN'});
     const f = api([leaked, {...leaked, name: 'x_info', level: 'INFO'}]);
-    const r = await checkAdvisors({SUPABASE_ACCESS_TOKEN: 'tok'}, f, {allow, today: TODAY});
+    const r = await checkAdvisors({SUPABASE_ACCESS_TOKEN: 'tok'}, f, {allow: fixture, today: TODAY});
     expect(f.calls.map(c => c.url)).toEqual([`https://api.supabase.com/v1/projects/${FAS_DEV_REF}/advisors/security`, `https://api.supabase.com/v1/projects/${FAS_DEV_REF}/advisors/performance`]);
     expect(f.calls[0].init.headers.authorization).toBe('Bearer tok');
     expect(r.status).toBe('GREEN');
     expect(r.details).toContain('security advisors: 1 WARN/ERROR lint(s)');
     // F-602: org_settings_save and intake_rollback are service-role only now, so the lint showing up again is a finding, not allowlisted.
     for (const fn of ['org_settings_save', 'intake_rollback']) expect(evalAdvisors({security: [sd(fn)]}, allow, TODAY).status).toBe('YELLOW');
+    // F-602: leaked-password protection is on in fas-dev, so the lint coming back (protection turned off) is a finding too.
+    expect(evalAdvisors({security: [leaked]}, allow, TODAY)).toMatchObject({status: 'YELLOW', findings: ['advisor security WARN auth_leaked_password_protection on Auth: Leaked Password Protection Disabled']});
   });
   it('unlisted WARN is YELLOW, unlisted security ERROR is RED, grouped MCP form is read, expired or invalid entries are findings', () => {
     const w = evalAdvisors({security: [sd('other_fn')]}, allow, TODAY);
@@ -958,7 +962,7 @@ describe('F-601b check 4: Supabase advisors, fas-dev only (mocked fetch, no netw
     expect(evalAdvisors({performance: [{name: 'unindexed_foreign_keys', title: 'FK', level: 'ERROR', metadata: {name: 't1'}}]}, allow, TODAY).status).toBe('YELLOW');
     const grouped = {name: sd('').name, title: 't', level: 'WARN', findings: [{metadata: {name: 'new_fn'}}]};
     expect(evalAdvisors({security: [grouped]}, allow, TODAY).findings).toEqual(['advisor security WARN authenticated_security_definer_function_executable on new_fn: t']);
-    const exp = evalAdvisors({security: [leaked]}, allow, '2027-01-01');
+    const exp = evalAdvisors({security: [leaked]}, fixture, '2027-01-01');
     expect(exp.status).toBe('YELLOW');
     expect(exp.findings[0]).toMatch(/auth_leaked_password_protection on Auth: allowlist entry expired 2026-12-31/);
     expect(evalAdvisors({security: [leaked]}, [{lint: leaked.name, name: 'Auth'}], TODAY).findings[0]).toMatch(/allowlist entry 1 invalid/);
