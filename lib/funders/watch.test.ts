@@ -38,6 +38,8 @@ describe('robots.txt', () => {
   });
 });
 
+const PUB = async () => ['93.184.216.34'];
+
 describe('runWatch', () => {
   const funders = [
     { id: 'f1', org_id: 'o1', website_url: 'https://a.test/', rss_url: 'https://a.test/feed' },
@@ -57,20 +59,20 @@ describe('runWatch', () => {
   });
   it('fetches each host at most once, honours robots, prefers the feed and stores a change', async () => {
     const inserted: unknown[] = [];
-    const r = await runWatch(db(inserted), site, new Date('2026-10-21T13:00:00Z'));
+    const r = await runWatch(db(inserted), site, new Date('2026-10-21T13:00:00Z'), PUB);
     expect(site.mock.calls.map((c) => c[0])).toEqual(['https://a.test/robots.txt', 'https://a.test/feed', 'https://c.test/robots.txt']);
     expect(r).toEqual({ checked: 1, changed: 1, skipped: [{ funder_id: 'f2', reason: 'host already fetched this run' }, { funder_id: 'f3', reason: 'disallowed by robots.txt' }] });
     expect(inserted[0]).toMatchObject({ funder_id: 'f1', org_id: 'o1', kind: 'feed', source_url: 'https://a.test/feed', items: [{ title: 'Grant round & dates' }] });
   });
   it('an unchanged hash is not a change; a failing site is skipped, not fatal', async () => {
-    expect((await runWatch(db([], true), site)).changed).toBe(0);
+    expect((await runWatch(db([], true), site, undefined, PUB)).changed).toBe(0);
     const down = vi.fn(async (u: string) => (u.endsWith('robots.txt') ? new Response('', { status: 404 }) : new Response('x', { status: 503 })));
-    expect((await runWatch(db([]), down)).skipped.map((s) => s.reason)).toContain('HTTP 503');
+    expect((await runWatch(db([]), down, undefined, PUB)).skipped.map((s) => s.reason)).toContain('HTTP 503');
   });
   it('the ingest route needs the bearer token', async () => {
     const env = { INGEST_TOKEN: 'not-a-secret' };
     expect((await handleFunderWatch(new Request('http://x', { method: 'POST' }), { env })).status).toBe(401);
-    const ok = await handleFunderWatch(new Request('http://x', { method: 'POST', headers: { authorization: 'Bearer not-a-secret' } }), { env, client: db([]), fetcher: site as typeof fetch });
+    const ok = await handleFunderWatch(new Request('http://x', { method: 'POST', headers: { authorization: 'Bearer not-a-secret' } }), { env, client: db([]), fetcher: site as typeof fetch, lookup: PUB });
     expect(ok.status).toBe(200);
   });
 });
