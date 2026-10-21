@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Archive, Check, FileText, PencilLine } from "lucide-react";
+import Link from "next/link";
 import { EmptyState, ErrorState, PageHeader, ResponsiveTable, Stack } from "@/components/layout";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -29,7 +30,7 @@ export default async function ApplicationsPage() {
       {items === null ? <ErrorState message="Couldn't load the applications" referenceId={errorId ?? randomUUID()} href="/staff/grants/applications">Something went wrong on our side. Try again.</ErrorState>
         : items.length === 0 ? (
           <EmptyState icon={<FileText aria-hidden className="size-6 text-muted-foreground" />} title="No applications yet"
-            action={<a href="/staff/grants/matches" className={buttonVariants({ variant: "outline" })}>Go to Grant matches</a>}>
+            action={<Link href="/staff/grants/matches" className={buttonVariants({ variant: "outline" })}>Go to Grant matches</Link>}>
             Pick a match, draft a response strategy, approve it, then choose Write the application. It will show up here.
           </EmptyState>
         ) : (

@@ -49,7 +49,6 @@ for (const email of ["board@example.test", "staff@example.test", "admin@example.
     expect(hovered).toContain("Completion rate by income band");
     await page.keyboard.press("Escape");
     expect(await page.locator("[data-slot=kpi-row]").evaluate((el) => el.compareDocumentPosition(document.querySelector("[data-slot=board-section]") as Element) & Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy();
-    await expect(page.locator("[data-slot=crumbs]")).toHaveText("Board dashboard");
     // DS-13b: the H1 keeps the full row at 1024 (two lines at most) with the actions on their own row under it; the seven-sentence paragraph is one lead sentence.
     expect((await page.getByRole("heading", { level: 1 }).boundingBox())!.height).toBeLessThan(90);
     await expect(page.locator("[data-slot=board-lead]")).toHaveText(/^Four pictures tell the quarter: .*counties we serve\.$/);

@@ -40,8 +40,7 @@ test.describe('auth-roles', () => {
         await page.goto(route);
         await expect(page.locator('[data-slot=status-eyebrow]')).toContainText('403');
       }
-      await page.goto('/');
-      await page.locator('[data-slot=user-menu] summary').click();
+      await page.goto('/settings');
       await page.getByRole('button', { name: 'Sign out' }).click();
       await expect(page).toHaveURL(/\/login/);
     });

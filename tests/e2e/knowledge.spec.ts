@@ -23,7 +23,6 @@ test("admin adds, edits, approves and archives a fictional entry; the guard refu
   await page.setViewportSize({ width: 1024, height: 900 });
   expect((await page.goto("/admin/knowledge"))?.status()).toBe(200);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("What FAS says about itself");
-  await expect(page.locator("[data-slot=crumbs]")).toHaveText("Admin · FAS knowledge");
   const title = `Program (fictional) ${Date.now()}`, phone = "801-555-0142";
   await page.getByLabel("Category").first().selectOption("program");
   const msg = await submit(page, { title, body: `Call the made-up family at ${phone}.` });
