@@ -39,4 +39,4 @@ It names the packet id (for example `DS-10a`), the route, the role to sign in as
 - Board and packet pages print to Letter in one ink.
 
 ## Never
-Merge or close PRs; touch `supabase/migrations`, `lib/auth`, `middleware`, `n8n/`, `.github/workflows`; edit `harness/feature_list.json`; print or commit a password, token or key; use real FAS data; add a token; put CasePilot branding where a user can see it; exceed the cap to "finish".
+Merge or close PRs; touch `supabase/migrations`, `lib/auth`, `middleware`, `n8n/`, `.github/workflows`; edit `harness/feature_list.json`; print or commit a password, token or key; use real FAS data; add a token; put a product name other than FAS Evidence where a user can see it; exceed the cap to "finish".
