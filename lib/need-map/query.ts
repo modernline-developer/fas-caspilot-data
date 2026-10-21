@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { fetchAll } from '../db/fetch-all';
 import { COUNTIES } from '../synthetic/generate';
+import { loadCurrentIndicators } from './indicators';
 import { AHRF_FIELDS } from '../trust/hrsa-citation';
 import { ahrfPanel, type AhrfPanelModel, type Audience } from './ahrf-panel';
 import { NeedBins } from './bins';
@@ -186,7 +186,7 @@ export class NeedMapQuery {
     const [configs, scores, indicators, sources, fas] = await Promise.all([
       client.from('need_score_config').select('version,created_at,approved_by,weights'),
       client.from('need_score').select('version,geo_fips,score,components'),
-      fetchAll<IndicatorRow>((from, to) => client.from('public_indicator').select('source_id,indicator_code,geo_fips,value,moe,unit,vintage').order('id').range(from, to)),
+      loadCurrentIndicators(client),
       client.from('source_registry').select('id,name,last_success_at'),
       client.from('fas_service_county').select('fips'),
     ]);

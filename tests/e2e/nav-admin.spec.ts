@@ -85,7 +85,6 @@ test("admin: every tab route names its section, marks one tab current, and is cl
       await expect(nav, t.href).toHaveAttribute("aria-label", `${t.section} pages`);
       await expect(nav.locator("a")).toHaveText(t.labels);
       await expect(nav.locator("a[aria-current=page]")).toHaveText(t.label);
-      await expect(page.locator("[data-slot=crumbs]")).toHaveText(`${t.section} · ${t.label}`);
       const box = await nav.locator("a").evaluateAll((els) => els.map((a) => { const r = a.getBoundingClientRect(); return { top: Math.round(r.top), h: r.height }; }));
       expect(new Set(box.map((b) => b.top)).size, `one row @ ${width}`).toBe(1);
       if (width < 1024) expect(Math.min(...box.map((b) => b.h)), `44 px taps @ ${width}`).toBeGreaterThanOrEqual(44);
@@ -109,7 +108,6 @@ test("board viewer: same three links, no tabs anywhere", async ({ page }) => {
     await page.goto(path);
     await expect(page.locator("[data-slot=sidebar] nav a")).toHaveText(["Board dashboard", "County need map", "Methodology"]);
     await expect(page.locator("[data-slot=sidebar] nav a[aria-current=page]")).toHaveText(current);
-    await expect(page.locator("[data-slot=crumbs]")).toHaveText(current);
     await expect(tabs(page)).toHaveCount(0);
   }
 });

@@ -6,7 +6,7 @@ import { SourceFooter } from "@/components/trust";
 import { NOT_AVAILABLE } from "@/lib/dashboard/cards";
 import { MatchQuery, type MatchList as MatchData } from "@/lib/grants/match-query";
 import { parseTopic, TOPICS } from "@/lib/grants/topics";
-import { createClient } from "@/lib/supabase/server";
+import { getVerifiedUser } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
@@ -14,8 +14,8 @@ const CHIP = "inline-flex min-h-11 items-center gap-2 rounded-full border border
 
 export default async function GrantMatchesPage({ searchParams }: { searchParams: Promise<{ topic?: string | string[] }> }) {
   const topic = parseTopic((await searchParams).topic);
-  const client = await createClient();
-  const orgId = client ? (await client.auth.getUser()).data.user?.app_metadata?.org_id : null;
+  const { supabase: client, user } = await getVerifiedUser();
+  const orgId = user?.app_metadata?.org_id;
   const data: MatchData | null = client && typeof orgId === "string" ? await MatchQuery.list(client, orgId, new Date()).catch((e: unknown) => { console.error("[grant-matches] load failed", { message: e instanceof Error ? e.message : "unknown" }); return null; }) : null;
   const all = data?.rows ?? [], rows = topic ? all.filter((r) => r.mentalHealth) : all, mentalCount = all.filter((r) => r.mentalHealth).length;
   const rules = data?.config ? `${data.config.id}${data.config.draft ? " DRAFT" : ""}` : null;

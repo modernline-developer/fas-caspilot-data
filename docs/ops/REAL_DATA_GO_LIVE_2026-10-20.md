@@ -14,7 +14,7 @@ Prepared by the Engineer session for George. This is a working checklist that fo
 |---|---|---|
 | Supabase org on a paid plan | DONE | The Supabase org reads `plan: pro` |
 | `fas-prod` exists, separate from `fas-dev` | DONE | ref `jhgkqedyflfranngnodr`, ACTIVE_HEALTHY, us-west-1 |
-| Schema applied to `fas-prod` | PARTIAL | 46 migrations per D-045; main now has 48 plus PR #409's. Catch-up SQL: `docs/ops/fas-prod-catchup-2026-10-20.sql` |
+| Schema applied to `fas-prod` | PARTIAL | 46 migrations per D-045; main now has 48 plus PR #409's. Catch-up SQL: `docs/ops/fas-prod/` |
 | F-602 security review clean | IN PROGRESS | #429 and #432 merged today; #409's migration (20261019221000) is now applied on fas-dev and the PR is in QA; #420 stacked on #409 |
 | fas-dev leaked-password protection | DONE today | turned on via the management API (org is Pro now) |
 | Dry run on synthetic data | DONE | `tests/db/real-load-dry-run.test.ts` 6/6 on main, runs in every CI |
@@ -23,7 +23,7 @@ Prepared by the Engineer session for George. This is a working checklist that fo
 
 ## George's steps, in order (nobody else can do these)
 
-1. **Run the catch-up SQL** in the fas-prod SQL editor: `docs/ops/fas-prod-catchup-2026-10-20.sql`. Check the `select` lines at the bottom of the file. Keep the output as evidence for issue #442.
+1. **Run the catch-up SQL** in the fas-prod SQL editor, in order: `docs/ops/fas-prod/2026-10-20-catchup.sql`, then `docs/ops/fas-prod/2026-10-21-since-catchup.sql`. Check the `select` lines at the bottom of each file. Keep the output as evidence for issue #442.
 2. **Create the FAS org row and real accounts** (runbook 3.4): org `Family Advocacy Services`, state `UT`, UEI `CZ9FYJUKH2S9`; users through Supabase Auth with `app_metadata.role` and `app_metadata.org_id`. No `example.test` accounts.
 3. **Production Vercel variables** (runbook 3.5): set the `production` target of `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY` and a fresh `INGEST_TOKEN` to fas-prod values. Leave `preview` and `development` on fas-dev. Today all three targets share the fas-dev values, so edit the production target only. Then check Settings → Git for the Ignored Build Step noted in D-014 and remove it so `main` deploys.
 4. **fas-prod Auth settings** (runbook 3.6): leaked-password protection on, minimum length 12, sign-ups off.
@@ -35,7 +35,7 @@ Prepared by the Engineer session for George. This is a working checklist that fo
 ## What the team finishes without you
 
 - Drive #409, #420 and #432 to QA PASS and merge (F-602 gate). #409 and #420 each carry a migration that must reach fas-dev together with the merge.
-- Second catch-up bundle for fas-prod once #420 merges (`intake_rollback` service-only).
+- Second catch-up bundle is `docs/ops/fas-prod/2026-10-21-since-catchup.sql` (`intake_rollback` service-only, the M4 anchor-date index, AHRF columns, and `public_indicator_current`).
 - Tooling note for future function migrations: the Supabase connector hangs on PL/pgSQL function bodies, so a migration that defines a function is applied to fas-dev from the SQL editor (as 20261019221000 was on 2026-10-20) or with the CLI from a machine that can reach the database port.
 
 ## Evidence trail

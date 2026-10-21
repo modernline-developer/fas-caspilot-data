@@ -13,6 +13,7 @@ describe("DS-21 sections", () => {
   it("finds the section and tab for every tab route, canonicalising the path", () => {
     for (const s of SECTIONS) for (const t of s.tabs) expect(sectionFor(t.href, "staff")).toEqual({ section: s, tab: t });
     expect(sectionFor("/Staff//grants/./matches", "admin")?.tab.label).toBe("Matches");
+    expect(sectionFor("/staff/grants/matches/40404040-4040-4040-4040-404040404051", "staff")?.tab.label).toBe("Matches");
     for (const path of ["/staff", "/staff/packets", "/board", "/admin", "/403", "/staff/grants/other", "/%00"]) expect(sectionFor(path, "admin"), path).toBeNull();
   });
 
