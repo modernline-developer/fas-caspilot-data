@@ -1,14 +1,15 @@
 # FAS Evidence Progress Checklist
 
-Last updated: 2026-10-20 (per gap audit #454)
+Last updated: 2026-10-21 (PR states rechecked; 34/44 unchanged)
 
 ## Summary
 
 - **Done:** 34 of 44 features (77%), per gap audit #454.
-- **In an open PR (5):** F-201 (#403), F-403 (#410), F-508 (#353), F-602 (#409, #420), F-604 (#453, #445).
-- **Merged, awaiting QA PASS (3):** F-404 (#455), F-501 (#456), F-505 (#457).
+- **In an open PR:** none. #410, #420, #469, #458, and #472 have merged.
+- **Merged, awaiting QA PASS (7):** F-201 (#403 at 49ad9fb; n8n address fix #472 merged), F-403 (#410 merged), F-404 (#455; verification #458 merged), F-501 (#456; key-lapse issue #465 closed), F-505 (#457; issue #459 closed, not merged), F-508 (#353 at da2c67c), F-602 (#409 at ad26d53; #420 and #469 merged).
+- **Still with George:** F-604 code is merged (#453 at 31d5466, #445 at 3569647); go-live checklist issue #442 is still open.
 - **George only (2):** F-603, F-605.
-- **George-gated:** F-403, F-508, F-602 (approve before merge); F-505 (turn on sending); F-603 (legal opinion, BAAs); F-604 (real data load); F-605 (board launch).
+- **George-gated:** F-505 (turn on sending); F-603 (legal opinion, BAAs); F-604 (real data load); F-605 (board launch).
 
 ## Design system
 
@@ -78,7 +79,7 @@ Last updated: 2026-10-20 (per gap audit #454)
 
 ## Phase 2: Public data and county need
 
-- [ ] **In progress** F-201 Source registry, ingest run logging and failure alerts: we keep a record of every data import and get an alert if one fails, with no duplicate data on re-runs. (open PR #403 (hardening; issues #424, #425, #426))
+- [ ] **Awaiting QA** F-201 Source registry, ingest run logging and failure alerts: we keep a record of every data import and get an alert if one fails, with no duplicate data on re-runs. (#403 hardening squash-merged at 49ad9fb, covers #424, #425, #426; n8n alert-address fix #472 merged)
 - [x] **Done** F-202 Ingest: Census SAHIE uninsured by county: brings in how many people lack health insurance in each Utah county. QA PASS on #86 (2d44deb) and #92 (5f547d3), plus a live run on fas-dev that loaded all 29 counties.
 - [x] **Done** F-203 Ingest: Census SAIPE poverty by county: brings in poverty levels for each Utah county. QA PASS on #105 (af26c70), squash-merged at 6f65d72, plus a live run on fas-dev that loaded all 29 counties (re-run added no duplicates).
 - [x] **Done** F-204 Ingest: ACS 5-year denominators: brings in population counts so rates can be calculated fairly. Part 1 PR #109 (squash-merged at abc93bb); QA PASS on part 2 PR #110 (98ff670), squash-merged at a54e1de.
@@ -103,27 +104,27 @@ Last updated: 2026-10-20 (per gap audit #454)
 
 - [x] **Done** F-401 Team dashboard: one screen for staff with the key numbers, trends, data freshness and grant pipeline, each with its as-of date.
 - [x] **Done** F-402 Board dashboard (print-friendly): a plain-language one-page view for the board that prints cleanly.
-- [ ] **In progress** F-403 Evidence packet PDF: a ready-made PDF for grant applications and board packets, with no identifying details. (open PR #410; George approval before merge)
-- [ ] **Awaiting QA** F-404 Evidence packet DOCX and CSV appendix: the same packet as an editable Word file plus a spreadsheet of the numbers. (#175, #429 merged, no QA PASS yet; #455)
+- [ ] **Awaiting QA** F-403 Evidence packet PDF: a ready-made PDF for grant applications and board packets, with no identifying details. (#410 merged 2026-10-20; status flip pending)
+- [ ] **Awaiting QA** F-404 Evidence packet DOCX and CSV appendix: the same packet as an editable Word file plus a spreadsheet of the numbers. (#175, #429 merged, no QA PASS yet; #455; verification #458 merged)
 
 ## Phase 5: Grant finding and writing help
 
-- [ ] **Awaiting QA** F-501 Grants.gov opportunity ingest: automatically finds federal grants that match FAS's work. (#176, #204, #382 merged, no QA PASS yet; #456)
+- [ ] **Awaiting QA** F-501 Grants.gov opportunity ingest: automatically finds federal grants that match FAS's work. (#176, #204, #382 merged, no QA PASS yet; #456; key-lapse issue #465 closed)
 - [x] **Done** F-502 Foundation opportunities: manual entry and CSV import: staff can add private foundation grants by hand or by spreadsheet.
 - [x] **Done** F-503 Eligibility filters and flags: checks whether FAS qualifies for each grant and clearly flags any requirement not met.
 - [x] **Done** F-504 Fit score and 'How we matched' panel: rates how well each grant fits and explains why in plain terms.
-- [ ] **Awaiting QA** F-505 Weekly grant digest: a weekly email of the best new grant matches, turned on only when George says so. (#200, #329 merged, no QA PASS yet; #457 (George turns on sending))
+- [ ] **Awaiting QA** F-505 Weekly grant digest: a weekly email of the best new grant matches, turned on only when George says so. (#200, #329 merged, no QA PASS yet; #457; verification issue #459 closed without merge; George turns on sending)
 - [x] **Done** F-506 Award history from USAspending: shows past federal awards for similar grants, like typical size and how much went to Utah.
 - [x] **Done** F-507 Foundation grant history (ProPublica / 990-PF): looks up what a foundation has given in the past, noting the year and any gaps.
-- [ ] **In progress** F-508 Response strategy builder (cited drafts): drafts a grant response where every number links to its source; staff must approve before export. (open PR #353; George approval before merge)
+- [ ] **Awaiting QA** F-508 Response strategy builder (cited drafts): drafts a grant response where every number links to its source; staff must approve before export. (#353 squash-merged at da2c67c; status flip pending)
 - [x] **Done** F-509 Grant match eval set and regression gate: a test set of grants that makes sure match quality stays good over time.
 
 ## Phase 6: Safety checks and launch
 
 - [x] **Done** F-601 Nightly audit script: runs nightly and fails on serious problems. QA PASS #377.
-- [ ] **In progress** F-602 Security review: a full check that data access rules, passwords and software are all safe. (open PRs #409, #420; George approval before merge)
+- [ ] **Awaiting QA** F-602 Security review: a full check that data access rules, passwords and software are all safe. (#432 and #409 merged, #409 at ad26d53; #420 and #469 merged; merge delegated under D-058)
 - [ ] **Not started** F-603 Legal review gate: a written legal opinion on health privacy rules and court records, with required agreements signed. (George only: legal opinion and BAAs)
-- [ ] **In progress** F-604 Real-data onboarding runbook and migration: a step-by-step plan for loading FAS's real data, practiced first on fake data. (open PRs #453, #445; George runs or approves the real load)
+- [ ] **In progress** F-604 Real-data onboarding runbook and migration: a step-by-step plan for loading FAS's real data, practiced first on fake data. (#453 merged at 31d5466, #445 at 3569647; George runs the go-live checklist in #442)
 - [ ] **Not started** F-605 Board launch: board accounts created, board packet delivered and their feedback recorded. (George only: after F-403, F-603, F-604)
 
 ---
