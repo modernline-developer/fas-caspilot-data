@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { FunderForm } from "@/components/funders/FunderForm";
+import { FunderImport } from "@/components/funders/FunderImport";
 import { EmptyState, Grid, PageHeader, Stack } from "@/components/layout";
 import { listFunders, STATUS_WORDS, TYPE_WORDS, type Funder } from "@/lib/funders/funder";
 import { createClient } from "@/lib/supabase/server";
@@ -25,7 +26,7 @@ export default async function FundersPage({ searchParams }: { searchParams: Prom
               ))}</ul>
             )}
         </section>
-        <FunderForm key={editing?.id ?? "new"} funder={editing} />
+        <Stack gap={6}><FunderForm key={editing?.id ?? "new"} funder={editing} /><FunderImport /></Stack>
       </Grid>
     </Stack>
   );
