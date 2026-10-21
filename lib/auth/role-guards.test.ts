@@ -65,6 +65,7 @@ describe('role-guards', () => {
     expect(isPublicRoute('/api/ingest/propublica')).toBe(true);
     expect(isPublicRoute('/api/ingest/winner-profiles')).toBe(true); // bearer INGEST_TOKEN in the handler
     expect(isPublicRoute('/api/ingest/usaspending')).toBe(true);
+    expect(isPublicRoute('/api/ingest/news')).toBe(true); // n8n daily news, bearer INGEST_TOKEN
     expect(isPublicRoute('/api/ingest/grants-gov')).toBe(true);
     expect(isPublicRoute('/api/grants/recompute')).toBe(true);
     expect(isPublicRoute('/api/grants/digest')).toBe(true);
