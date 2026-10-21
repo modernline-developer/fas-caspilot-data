@@ -1,50 +1,63 @@
-/** Funders seed parsing (issue #503): `funders.csv` (name, type, website, contact, notes) and `strategies.json`
- * (`[{ funder: <name> | null, summary?, sections: [{heading, body_markdown}], source_doc? }]`, null = the general strategy). Pure and all-or-nothing:
- * any bad row or entry is an error and nothing is loaded. Errors name the row and field, never the text, so private content is not logged. */
+/** Funders seed parsing (issue #503). JSON only:
+ * - funders.json: `[{ slug, name, type, website_url?, rss_url?, contact?, notes?, source? }]`
+ * - strategies.json: `{ general: { summary?, sections, source_doc?, ... } | null, funders: [{ slug, name?, summary?, sections, rank?, recommended_action?, source_doc? }] }`
+ *   Each strategy names its funder by slug, which must be in funders.json. `general` is the org-wide strategy (funder_id null).
+ * Pure and all-or-nothing: any bad entry is an error and nothing is loaded. Errors name the entry and field, never the text, so private content is not logged. */
 import { validateFunder, type FunderInput, type FunderRow } from './funder.ts';
 
-export type SeedStrategy = { funder: string | null; summary: string | null; sections: { heading: string; body_markdown: string }[]; source_doc: string | null };
-export type SeedPlan = { funders: FunderRow[]; strategies: SeedStrategy[]; errors: string[] };
-const COLS = ['name', 'type', 'website', 'contact', 'notes'];
+export type SeedFunder = Omit<FunderRow, 'status' | 'last_gift_amount' | 'last_gift_date'> & { slug: string; source: string | null };
+export type SeedStrategy = { slug: string | null; summary: string | null; sections: { heading: string; body_markdown: string }[]; source_doc: string | null; rank: number | null; recommended_action: string | null };
+export type SeedPlan = { funders: SeedFunder[]; strategies: SeedStrategy[]; errors: string[] };
+const FUNDER_KEYS = ['slug', 'name', 'type', 'website_url', 'rss_url', 'contact', 'notes', 'source'];
+const SLUG = /^[a-z0-9-]{1,100}$/;
+const str = (v: unknown) => (typeof v === 'string' ? v : v == null ? '' : null);
+const parse = (text: string, file: string, errors: string[]): unknown => { try { return JSON.parse(text); } catch { errors.push(`${file} is not valid JSON`); return null; } };
 
-export function splitCsv(text: string): string[][] {
-  const rows: string[][] = [], src = text.replace(/^\uFEFF/, '');
-  let row: string[] = [], cell = '', q = false;
-  for (let i = 0; i < src.length; i++) {
-    const ch = src[i];
-    if (q) { if (ch === '"' && src[i + 1] === '"') { cell += '"'; i++; } else if (ch === '"') q = false; else cell += ch; }
-    else if (ch === '"') q = true; else if (ch === ',') { row.push(cell); cell = ''; }
-    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && src[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; } else cell += ch;
-  }
-  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
-  return rows.filter((r) => r.some((c) => c.trim() !== ''));
+function strategy(s: Record<string, unknown>, at: string, errors: string[], slug: string | null): SeedStrategy | null {
+  const sections = s.sections;
+  if (!Array.isArray(sections) || sections.length > 50 || !sections.every((x) => x && typeof x.heading === 'string' && typeof x.body_markdown === 'string' && x.heading.length <= 200 && x.body_markdown.length <= 20_000))
+    return void errors.push(`${at}: sections must be up to 50 {heading, body_markdown} strings`), null;
+  for (const [k, max] of [['summary', 2000], ['source_doc', 300], ['recommended_action', 2000]] as const)
+    if (s[k] != null && (typeof s[k] !== 'string' || (s[k] as string).length > max)) return void errors.push(`${at}: ${k} is invalid`), null;
+  if (s.rank != null && !(Number.isInteger(s.rank) && (s.rank as number) >= 0 && (s.rank as number) <= 10_000)) return void errors.push(`${at}: rank must be a whole number`), null;
+  return { slug, summary: (s.summary as string) || null, sections, source_doc: (s.source_doc as string) || null, rank: (s.rank as number) ?? null, recommended_action: (s.recommended_action as string) || null };
 }
 
-export function parseSeed(csv: string, json: string): SeedPlan {
-  const errors: string[] = [], funders: FunderRow[] = [], strategies: SeedStrategy[] = [];
-  const [header = [], ...body] = splitCsv(csv), cols = header.map((h) => h.trim().toLowerCase());
-  const bad = cols.filter((c) => !COLS.includes(c));
-  if (!cols.includes('name') || !cols.includes('type') || bad.length) errors.push(`funders.csv header must use only: ${COLS.join(', ')} (with name and type)`);
-  else body.forEach((cells, i) => {
-    const v = validateFunder(Object.fromEntries(cols.map((c, j) => [c === 'website' ? 'website_url' : c, cells[j] ?? ''])) as FunderInput);
-    if (v.ok) funders.push(v.ok); else errors.push(...v.errors.map((e) => `funders.csv row ${i + 2}: ${e.column} is invalid`));
+export function parseSeed(fundersJson: string, strategiesJson: string): SeedPlan {
+  const errors: string[] = [], funders: SeedFunder[] = [], strategies: SeedStrategy[] = [];
+  const list = parse(fundersJson, 'funders.json', errors);
+  if (list !== null && !Array.isArray(list)) errors.push('funders.json must be an array');
+  (Array.isArray(list) ? list : []).forEach((f: Record<string, unknown>, i) => {
+    const at = `funders.json entry ${i + 1}`;
+    if (!f || typeof f !== 'object' || Array.isArray(f)) return void errors.push(`${at}: must be an object`);
+    const extra = Object.keys(f).filter((k) => !FUNDER_KEYS.includes(k));
+    if (extra.length) return void errors.push(`${at}: unknown field(s) ${extra.join(', ')}`);
+    const bad = FUNDER_KEYS.filter((k) => str(f[k]) === null);
+    if (bad.length) return void errors.push(`${at}: ${bad.join(', ')} must be text`);
+    const slug = str(f.slug)!.trim(), source = str(f.source)!.trim();
+    if (!SLUG.test(slug)) errors.push(`${at}: slug must be 1-100 of a-z, 0-9, -`);
+    if (source.length > 300) errors.push(`${at}: source is invalid`);
+    const v = validateFunder({ name: str(f.name)!, type: str(f.type)!, website_url: str(f.website_url)!, rss_url: str(f.rss_url)!, contact: str(f.contact)!, notes: str(f.notes)! } as FunderInput);
+    if (!v.ok) return void errors.push(...v.errors.map((e) => `${at}: ${e.column} is invalid`));
+    const { name, type, website_url, rss_url, contact, notes } = v.ok;
+    if (SLUG.test(slug) && source.length <= 300) funders.push({ slug, name, type, website_url, rss_url, contact, notes, source: source || null });
   });
-  const names = new Set(funders.map((f) => f.name.toLowerCase()));
-  if (names.size !== funders.length) errors.push('funders.csv has duplicate names');
-  let data: unknown;
-  try { data = JSON.parse(json); } catch { errors.push('strategies.json is not valid JSON'); data = []; }
-  if (!Array.isArray(data)) { errors.push('strategies.json must be an array'); data = []; }
-  const seen = new Set<string>();
-  (data as Record<string, unknown>[]).forEach((s, i) => {
-    const at = `strategies.json entry ${i + 1}`, funder = s?.funder ?? null, key = typeof funder === 'string' ? funder.toLowerCase() : '(general)';
-    if (funder !== null && (typeof funder !== 'string' || !names.has(key))) return void errors.push(`${at}: funder must be null or a name from funders.csv`);
-    if (seen.has(key)) return void errors.push(`${at}: duplicate strategy for the same funder`);
-    seen.add(key);
-    const sections = s.sections;
-    if (!Array.isArray(sections) || sections.length > 50 || !sections.every((x) => x && typeof x.heading === 'string' && typeof x.body_markdown === 'string' && x.heading.length <= 200 && x.body_markdown.length <= 20_000))
-      return void errors.push(`${at}: sections must be up to 50 {heading, body_markdown} strings`);
-    for (const k of ['summary', 'source_doc'] as const) if (s[k] != null && (typeof s[k] !== 'string' || (s[k] as string).length > (k === 'summary' ? 2000 : 300))) return void errors.push(`${at}: ${k} is invalid`);
-    strategies.push({ funder: funder as string | null, summary: (s.summary as string) ?? null, sections, source_doc: (s.source_doc as string) ?? null });
-  });
+  if (new Set(funders.map((f) => f.name.toLowerCase().replace(/\s+/g, ' '))).size !== funders.length) errors.push('funders.json has duplicate names');
+  if (new Set(funders.map((f) => f.slug)).size !== funders.length) errors.push('funders.json has duplicate slugs');
+  const slugs = new Set(funders.map((f) => f.slug));
+  const doc = parse(strategiesJson, 'strategies.json', errors) as Record<string, unknown> | null;
+  if (doc !== null && (typeof doc !== 'object' || Array.isArray(doc) || !Array.isArray(doc.funders))) errors.push('strategies.json must be { general, funders: [...] }');
+  else if (doc) {
+    if (doc.general != null) { const g = strategy(doc.general as Record<string, unknown>, 'strategies.json general', errors, null); if (g) strategies.push(g); }
+    const seen = new Set<string>();
+    (doc.funders as Record<string, unknown>[]).forEach((s, i) => {
+      const at = `strategies.json funders entry ${i + 1}`, slug = s?.slug;
+      if (typeof slug !== 'string' || !slugs.has(slug)) return void errors.push(`${at}: slug must match a funder in funders.json`);
+      if (seen.has(slug)) return void errors.push(`${at}: duplicate strategy for the same funder`);
+      seen.add(slug);
+      const r = strategy(s, at, errors, slug);
+      if (r) strategies.push(r);
+    });
+  }
   return errors.length ? { funders: [], strategies: [], errors } : { funders, strategies, errors };
 }

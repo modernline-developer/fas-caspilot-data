@@ -71,7 +71,7 @@ const retryAfter = (r: Response): string => { const v = r.headers.get('retry-aft
 export async function runWatch(client: SupabaseClient, fetcher: Fetch = pinnedFetch, now = new Date(), lookup: Lookup = systemLookup, clock = Date.now): Promise<WatchResult> {
   const res = await client.from('funder').select('id,org_id,website_url,rss_url').or('website_url.not.is.null,rss_url.not.is.null');
   if (res.error) throw new Error(res.error.message);
-  const robots = new Map<string, string>(), used = new Set<string>(), out: WatchResult = { checked: 0, changed: 0, skipped: [] };
+  const robots = new Map<string, string | null>(), used = new Set<string>(), out: WatchResult = { checked: 0, changed: 0, skipped: [] };
   const skip = (funder_id: string, reason: string) => out.skipped.push({ funder_id, reason });
   const rows = (res.data ?? []) as FunderRow[], start = rows.length > MAX_PER_RUN ? (Math.floor(now.getTime() / 86_400_000) * MAX_PER_RUN) % rows.length : 0, t0 = clock();
   for (const f of [...rows.slice(start), ...rows.slice(0, start)]) {
@@ -81,10 +81,13 @@ export async function runWatch(client: SupabaseClient, fetcher: Fetch = pinnedFe
     used.add(u.host);
     try {
       if (!robots.has(u.host)) {
+        // RFC 9309 2.3.1: 2xx = rules; 4xx (or other) = no rules (allow); 5xx or unreachable = complete disallow (null).
         const r = await get(fetcher, `${u.origin}/robots.txt`, lookup).catch((e: Error) => (/^blocked/.test(e.message) ? Promise.reject(e) : null));
-        robots.set(u.host, r?.res.ok ? await readCapped(r.res, 100_000) : '');
+        robots.set(u.host, !r || r.res.status >= 500 ? null
+          : r.res.ok ? await readCapped(r.res, 100_000) : '');
       }
-      if (!robotsAllows(robots.get(u.host)!, u.pathname + u.search)) { skip(f.id, 'disallowed by robots.txt'); continue; }
+      const rules = robots.get(u.host)!;
+      if (rules === null || !robotsAllows(rules, u.pathname + u.search)) { skip(f.id, 'disallowed by robots.txt'); continue; }
       const { res: page } = await get(fetcher, url, lookup);
       if (!page.ok) { skip(f.id, `HTTP ${page.status}${page.status === 429 ? retryAfter(page) : ''}`); continue; }
       const body = await readCapped(page, MAX_BYTES), feed = isFeed(page.headers.get('content-type') ?? '', body);
