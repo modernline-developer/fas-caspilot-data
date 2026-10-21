@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from 'next/server';
+import { staleGuardMode } from '@/lib/auth/session-claims';
 import { updateSession } from '@/lib/supabase/middleware';
 import { authCookieOptions, requestCookieContext } from '@/lib/auth/cookie-options';
 import { EXPIRED_LINK_ERROR, isLinkSession } from '@/lib/auth/set-password';
@@ -23,7 +24,17 @@ export async function middleware(request: NextRequest) {
   const rawPath = request.nextUrl.pathname;
   const canonical = canonicalizePath(rawPath);
   const linkRoute = canonical === '/set-password' || canonical === '/api/auth/set-password';
-  const { response, user, amr } = await updateSession(request, linkRoute);
+  const guard = staleGuardMode(canonical ?? rawPath);
+  const { response, user, amr, stale } = await updateSession(request, linkRoute, guard !== 'skip');
+  if (stale && guard === 'json') {
+    return withCookies(request, response, NextResponse.json({ error: 'session_stale' }, { status: 401 }));
+  }
+  // Signed out above; /login is skipped by the guard, so the redirect cannot loop.
+  if (stale) {
+    const loginUrl = new URL('/login', request.url);
+    loginUrl.searchParams.set('reason', 'stale');
+    return withCookies(request, response, NextResponse.redirect(loginUrl));
+  }
   // A percent-encoded /api path must not be rewritten onto a real route. Next has
   // answered these with a generic 500; fail closed with 404. Page paths stay decoded.
   if (rawPath.startsWith('/api/') && rawPath.includes('%')) {

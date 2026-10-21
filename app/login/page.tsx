@@ -13,6 +13,7 @@ import { ORGANIZATION_NAME, PRODUCT_NAME } from '@/lib/branding';
 import { supabaseConfigured } from '@/lib/supabase/configured';
 import { safeRedirect } from '@/lib/auth/role-guards';
 import { LOGIN_UNAVAILABLE, mapLoginError, UNAVAILABLE_ERROR, UNAVAILABLE_HINT, type LoginError } from '@/lib/auth/login-errors';
+import { STALE_SESSION_MESSAGE } from '@/lib/auth/session-claims';
 import { syntheticBadgeVisible } from '@/lib/shell/nav';
 
 /** The one number on the page is an example; its card says so and still carries source, period, n and as of (D-040). */
@@ -42,6 +43,7 @@ function LoginForm() {
   const params = useSearchParams();
   const rawRedirect = params.get('redirect');
   const expired = params.get('reason') === 'expired';
+  const stale = params.get('reason') === 'stale';
   const client = supabaseConfigured();
   useEffect(() => {
     if (error) alertRef.current?.focus();
@@ -84,6 +86,11 @@ function LoginForm() {
         </Alert>
       ) : (
         <form onSubmit={handleLogin} data-slot="login-form">
+          {stale && !error ? (
+            <Alert variant="info" data-reason="stale">
+              <AlertTitle>{STALE_SESSION_MESSAGE}</AlertTitle>
+            </Alert>
+          ) : null}
           {expired && !error ? (
             <Alert variant="info" data-reason="expired">
               <AlertTitle>Your session has ended.</AlertTitle>
