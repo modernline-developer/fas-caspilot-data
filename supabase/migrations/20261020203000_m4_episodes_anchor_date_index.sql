@@ -3,5 +3,5 @@
 -- and filters the coalesce; this index matches that predicate so date-bounded reads use a bitmap index.
 -- View definition and security_invoker are unchanged.
 
-CREATE INDEX delivery_episode_anchor_date_idx
+CREATE INDEX IF NOT EXISTS delivery_episode_anchor_date_idx
   ON public.delivery_episode ((COALESCE(last_session_date, first_session_date)));

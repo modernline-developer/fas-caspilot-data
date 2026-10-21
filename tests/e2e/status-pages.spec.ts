@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 const WIDTHS = [375, 1024, 1440] as const;
 const SHOTS = "/opt/cursor/artifacts/ds-04b";
+// Paths are relative: Playwright resolves them against baseURL (PLAYWRIGHT_BASE_URL for previews).
 const LEAKS = /at \w+ \(|\.tsx?:\d+|NEXT_PUBLIC_|SUPABASE_|Synthetic DS-04/;
 
 async function signIn(page: Page, email: string) {
