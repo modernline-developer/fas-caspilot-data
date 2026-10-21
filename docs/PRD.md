@@ -1,6 +1,6 @@
 # PRD — "Public Data to Proof" for Family Advocacy Services
 
-**Owner:** George Mogga (CasePilot) · **Customer:** Family Advocacy Services (FAS), Utah · **Status:** v1 draft, Oct 2026
+**Owner:** Family Advocacy Services (FAS), Utah. Built and donated by George Mogga. · **Status:** v1 draft, Oct 2026
 
 ## 1. Problem and goal
 Every funder asks FAS two questions: *Is the need real?* and *Does your help work?* Free public data can answer the first. Only FAS's own records can answer the second. Today FAS has no system that does either reliably.
@@ -10,7 +10,7 @@ Every funder asks FAS two questions: *Is the need real?* and *Does your help wor
 ## 2. Users and roles
 | Role | Who | Can |
 |---|---|---|
-| `admin` | George / CasePilot | Everything, incl. settings, users, data sources |
+| `admin` | George / FAS admin | Everything, incl. settings, users, data sources |
 | `staff` | FAS program director, case managers, grant writer | Enter/upload FAS data, view everything for FAS, run matches, request strategy drafts, export |
 | `board_viewer` | FAS board members | View the board dashboard and download board packets (suppressed, aggregate only) |
 
