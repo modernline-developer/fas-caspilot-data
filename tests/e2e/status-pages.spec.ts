@@ -100,6 +100,13 @@ test("403 for a user with no role shows Account not set up with a neutral breadc
   }
 });
 
+test("a user with no role opening /403 directly gets HTTP 403 (#73)", async ({ page }) => {
+  await signIn(page, "norole@example.test");
+  const res = await page.goto("/403");
+  expect(res?.status()).toBe(403);
+  await expect(page.locator("[data-slot=status-card] [data-slot=status-eyebrow]")).toHaveText("Error 403 · Account not set up");
+});
+
 test("403 names the area for any letter case", async ({ page }) => {
   await signIn(page, "board@example.test");
   await page.goto("/403?from=%2FSTAFF");

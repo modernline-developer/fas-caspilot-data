@@ -44,6 +44,12 @@ export async function middleware(request: NextRequest) {
     return withCookies(request, response, NextResponse.redirect(new URL(target, request.url)));
   }
 
+  // #73: the no-role "Account not set up" page answers 403 even when /403 is opened directly.
+  if (user && roleHome(userRole) === null && canonical === '/403') {
+    const page = request.nextUrl.clone();
+    page.pathname = '/403';
+    return withCookies(request, response, NextResponse.rewrite(page, { status: 403 }));
+  }
   if (user && roleHome(userRole) === null && !isNoroleAllowed(canonical)) {
     return deny(request, response, rawPath);
   }
