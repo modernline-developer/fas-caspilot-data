@@ -14,8 +14,18 @@ export const STATUS_WORDS: Record<FunderStatus, string> = { prospect: 'Prospect'
 export const TYPE_WORDS: Record<FunderType, string> = { individual: 'Individual', family: 'Family', business: 'Business', foundation: 'Foundation' };
 
 const oneOf = <T extends string>(list: readonly T[], v: string): v is T => (list as readonly string[]).includes(v);
-/** A public http(s) URL, at most 500 characters; anything else (javascript:, mailto:, relative) is refused. */
-export const isWebUrl = (v: string): boolean => { if (v.length > 500 || !/^https?:\/\//i.test(v)) return false; try { return !!new URL(v).hostname; } catch { return false; } };
+/** Host names that are never a funder's public site: localhost, *.local/*.internal, and any literal IP address (v4, v6 or numeric forms). */
+const PRIVATE_HOST = /^(localhost|.*\.localhost|.*\.local|.*\.internal|\[.*\]|[\d.]+|0x[0-9a-f.x]+)$/i;
+/** A public http(s) URL normalised with `new URL(v).href` (lower-case scheme and host, as the DB check expects), at most 500 characters after
+ * normalising. Refuses other schemes, user:password@ credentials, localhost and literal-IP or private hosts. Returns null when refused. */
+export function normalizeWebUrl(v: string): string | null {
+  let u: URL;
+  try { u = new URL(v.trim()); } catch { return null; }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+  if (u.username || u.password || !u.hostname.includes('.') || PRIVATE_HOST.test(u.hostname)) return null;
+  return u.href.length <= 500 ? u.href : null;
+}
+export const isWebUrl = (v: string): boolean => normalizeWebUrl(v) !== null;
 const MONEY = /^\$?(\d{1,3}(,\d{3})+|\d+)(\.\d{1,2})?$/, DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Checks one form row; returns the DB row or field errors. Same limits as the table's check constraints. */
@@ -29,10 +39,11 @@ export function validateFunder(input: FunderInput): { ok?: FunderRow; errors: Fi
   if (v('notes').length > 2000) err('notes', 'Notes must be 2,000 characters or fewer');
   if (amount && !MONEY.test(amount)) err('last_gift_amount', 'Last gift must be an amount like 250 or 1,500.00');
   if (date && (!DATE.test(date) || Number.isNaN(Date.parse(date)))) err('last_gift_date', 'Last gift date must be YYYY-MM-DD');
-  for (const [k, label] of [['website_url', 'Website'], ['rss_url', 'RSS or Atom feed']] as const) if (v(k) && !isWebUrl(v(k))) err(k, `${label} must be a full http(s) address`);
+  for (const [k, label] of [['website_url', 'Website'], ['rss_url', 'RSS or Atom feed']] as const) if (v(k) && !isWebUrl(v(k))) err(k, `${label} must be a public http(s) address`);
   if (errors.length) return { errors };
   return { ok: { name, type: type as FunderType, status: status as FunderStatus, contact: v('contact') || null, notes: v('notes') || null,
-    last_gift_amount: amount ? Number(amount.replace(/[$,]/g, '')) : null, last_gift_date: date || null, website_url: v('website_url') || null, rss_url: v('rss_url') || null }, errors };
+    last_gift_amount: amount ? Number(amount.replace(/[$,]/g, '')) : null, last_gift_date: date || null, website_url: v('website_url') ? normalizeWebUrl(v('website_url')) : null,
+    rss_url: v('rss_url') ? normalizeWebUrl(v('rss_url')) : null }, errors };
 }
 
 export type FundersCard = { saved: Funder[]; inProgress: Funder[]; total: number };
