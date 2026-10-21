@@ -35,13 +35,13 @@ function Part({ c, asOf, opportunityId }: { c: Component; asOf?: string; opportu
   const term = COMPONENT[c.key] ?? { id: c.key, title: c.label, plain: "One part of the fit score, as the matching rules stored it." };
   const width = c.max > 0 ? `${Math.round((c.points / c.max) * 100)}%` : "0%";
   return (
-    <li data-slot="match-component" data-key={c.key} className="grid gap-1">
+    <li data-slot="match-component" data-key={c.key} className="grid gap-1.5 border-b border-border pb-4 last:border-b-0 last:pb-0">
       <div className="flex items-baseline justify-between gap-3">
         <ExplainCard term={term} value={`${c.points} of ${c.max} points`} source={FIT_SOURCE} asOf={asOf} className="text-sm font-medium">{term.title}</ExplainCard>
-        <span className="shrink-0 text-sm tabular-nums"><span className="font-semibold">{c.points}</span> of {c.max} points</span>
+        <span className="shrink-0 text-xs tabular-nums text-muted-foreground"><span className="text-sm font-semibold text-foreground">{c.points}</span> of {c.max} points</span>
       </div>
-      <span aria-hidden className="relative h-2 overflow-hidden rounded-r-[4px] bg-muted"><span className="absolute inset-y-0 left-0 bg-chart-1" style={{ width }} /></span>
-      <p className="text-sm text-muted-foreground">{c.reason}</p>
+      <span aria-hidden className="relative h-1.5 overflow-hidden rounded-full bg-muted"><span className="absolute inset-y-0 left-0 rounded-full bg-chart-1" style={{ width }} /></span>
+      <p className="text-sm leading-snug text-muted-foreground">{c.reason}</p>
       <Sources refs={c.source_refs} />
       {links.length ? (
         <ul data-slot="evidence-links" className="flex flex-wrap gap-x-4 text-sm">
@@ -63,26 +63,28 @@ function CheckItem({ row }: { row: CheckRow }) {
   );
 }
 
-/** `onClose` adds a Close button (below 1024, where the panel sits inside its card). `focus` moves focus to the heading on open or switch; off for the default top match. */
-export function MatchPanel({ id, row, asOf, onClose, focus = true }: { id: string; row: MatchItem; asOf?: string; onClose?: () => void; focus?: boolean }) {
+/** `onClose` adds a Close button (below 1024, where the panel sits inside its card). `focus` moves focus to the heading on open or switch; off for the default top match.
+ * `showTitle` is off on the grant page, where the page heading already names the opportunity. */
+export function MatchPanel({ id, row, asOf, onClose, focus = true, showTitle = true }: { id: string; row: MatchItem; asOf?: string; onClose?: () => void; focus?: boolean; showTitle?: boolean }) {
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { if (focus) heading.current?.focus(); }, [row.id, focus]);
+  useEffect(() => { if (focus && showTitle) heading.current?.focus(); }, [row.id, focus, showTitle]);
   const parts = row.components.filter((c) => !(c.key in CAP)), caps = row.components.filter((c) => c.key in CAP);
   return (
-    <aside id={id} data-slot="match-panel" aria-labelledby={`${id}-title`} className="flex flex-col gap-6 rounded-lg border border-border bg-card p-4 shadow-sm lg:p-6">
-      <div className="flex flex-col gap-2">
+    <aside id={id} data-slot="match-panel" aria-labelledby={showTitle ? `${id}-title` : undefined} aria-label={showTitle ? undefined : "How we matched"} className="flex flex-col gap-5 rounded-lg border border-border bg-card p-4 shadow-sm">
+      <div className="flex flex-col gap-3 rounded-md bg-muted/60 p-3">
         <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">How we matched</p>
-        <h3 id={`${id}-title`} ref={heading} tabIndex={-1} className="font-serif text-xl leading-snug font-semibold break-words">{row.title}</h3>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <p className="flex items-baseline gap-2"><span data-slot="panel-score" className="text-4xl leading-none font-semibold tabular-nums">{row.score}</span><span className="text-sm text-muted-foreground">of 100 fit</span></p>
+        {showTitle ? <h3 id={`${id}-title`} ref={heading} tabIndex={-1} className="font-serif text-xl leading-snug font-semibold break-words">{row.title}</h3> : null}
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <p className="flex items-baseline gap-2"><span data-slot="panel-score" className="text-5xl leading-none font-semibold tabular-nums">{row.score}</span><span className="text-sm text-muted-foreground">of 100 fit</span></p>
           {row.band ? <FitBandBadge band={row.band} /> : null}
         </div>
+        <span aria-hidden className="relative h-2 overflow-hidden rounded-full bg-background"><span className="absolute inset-y-0 left-0 rounded-full bg-chart-1" style={{ width: `${Math.max(0, Math.min(100, row.score))}%` }} /></span>
       </div>
       <ul data-slot="match-components" className="flex flex-col gap-4">{parts.map((c) => <Part key={c.key} c={c} asOf={asOf} opportunityId={row.opportunityId} />)}</ul>
-      {caps.map((c) => <p key={c.key} data-slot="match-cap" className="text-sm"><ExplainCard term={CAP[c.key]} source={FIT_SOURCE} asOf={asOf} className="font-medium">{CAP[c.key].title}</ExplainCard>: {c.reason}</p>)}
-      <div className="flex flex-col gap-2">
+      {caps.map((c) => <p key={c.key} data-slot="match-cap" className="rounded-md bg-destructive-soft px-3 py-2 text-sm"><ExplainCard term={CAP[c.key]} source={FIT_SOURCE} asOf={asOf} className="font-medium">{CAP[c.key].title}</ExplainCard>: {c.reason}</p>)}
+      <div className="flex flex-col gap-2 border-t border-border pt-4">
         <h4 className="text-sm font-medium">Eligibility checks</h4>
-        <ul data-slot="match-checks" className="flex flex-col gap-2">{checklist(row.flags).map((r) => <CheckItem key={r.code} row={r} />)}</ul>
+        <ul data-slot="match-checks" className="flex flex-col gap-1.5">{checklist(row.flags).map((r) => <CheckItem key={r.code} row={r} />)}</ul>
       </div>
       {row.awards && row.awards.count > 0 ? (
         <p data-slot="match-awards" className="text-sm text-muted-foreground">

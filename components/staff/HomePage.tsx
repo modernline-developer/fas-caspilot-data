@@ -18,7 +18,7 @@ import { loadFundersCard, type FundersCard as FundersData } from "@/lib/funders/
 import { Funding, type FundingCard as FundingData } from "@/lib/home/funding";
 import { Highlights, type Highlight } from "@/lib/home/highlights";
 import { dateEyebrow, firstName, greeting, sourceName, StaffHome, summary, vintageWords, type StaffHomeData } from "@/lib/staff/home";
-import { createClient } from "@/lib/supabase/server";
+import { getVerifiedUser } from "@/lib/supabase/server";
 import { GLOSSARY } from "@/lib/trust/glossary";
 import { cn } from "@/lib/utils";
 
@@ -59,9 +59,8 @@ export async function HomePage({ heading, links, actions, tag }: Props) {
   const now = new Date();
   let data: StaffHomeData | null = null, name: string | null = null, highlights: Highlight[] | null = null, funding: FundingData | null = null, funders: FundersData | null = null;
   try {
-    const client = await createClient();
+    const { supabase: client, user } = await getVerifiedUser();
     if (client) {
-      const user = (await client.auth.getUser()).data.user;
       name = firstName(user?.user_metadata);
       const meta = user?.app_metadata ?? {};
       [data, highlights, funding, funders] = await Promise.all([

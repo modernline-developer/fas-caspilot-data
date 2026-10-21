@@ -17,7 +17,7 @@ async function signIn(page: Page, email: string) {
   await Promise.all([page.waitForURL((url) => !url.pathname.includes("/login"), { timeout: 10000 }), page.click("button[type=submit]")]);
 }
 async function openMenu(page: Page) {
-  await page.locator("[data-slot=user-menu] summary").click();
+  await page.goto("/settings");
   await expect(page.locator("[data-slot=theme-menu]")).toBeVisible();
 }
 const THEME_VALUE: Record<string, string> = { Light: "light", Dark: "dark", "Match device": "system" };

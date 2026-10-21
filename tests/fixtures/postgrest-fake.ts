@@ -13,7 +13,10 @@ type Row = Record<string, unknown>;
  */
 export function fakePostgrest(tables: Record<string, Row[]>, maxRows = MAX_ROWS): SupabaseClient {
   const from = (table: string) => {
-    let rows = table === 'public_indicator_latest_vintage' ? latestPerSource(tables.public_indicator ?? []) : [...(tables[table] ?? [])];
+    let rows = table === 'public_indicator_latest_vintage' ? latestPerSource(tables.public_indicator ?? [])
+      : table === 'public_indicator_current' ? currentIndicators(tables.public_indicator ?? [])
+      : table === 'case_referral_source' ? referralSources(tables)
+      : [...(tables[table] ?? [])];
     let start = 0;
     let end = Infinity;
     const q = {
@@ -35,6 +38,27 @@ export function fakePostgrest(tables: Record<string, Row[]>, maxRows = MAX_ROWS)
     return q;
   };
   return { from } as unknown as SupabaseClient;
+}
+
+function referralSources(tables: Record<string, Row[]>): Row[] {
+  if (tables.case_referral_source) return tables.case_referral_source.map((r) => ({ ...r }));
+  const seen = new Set<string>();
+  for (const r of tables.case ?? []) {
+    const v = r.referral_source;
+    if (typeof v === 'string' && v.trim()) seen.add(v);
+  }
+  return [...seen].map((referral_source) => ({ referral_source }));
+}
+
+/** Stand-in for `public_indicator_current`: Utah rows whose vintage is the newest for that indicator code. */
+function currentIndicators(rows: Row[]): Row[] {
+  const utah = rows.filter((r) => String(r.geo_fips ?? '').startsWith('49'));
+  const newest = new Map<string, string>();
+  for (const r of utah) {
+    const code = String(r.indicator_code), vintage = String(r.vintage), seen = newest.get(code);
+    if (seen === undefined || NeedMapQuery.newer(vintage, seen)) newest.set(code, vintage);
+  }
+  return utah.filter((r) => newest.get(String(r.indicator_code)) === String(r.vintage));
 }
 
 function latestPerSource(rows: Row[]): Row[] {

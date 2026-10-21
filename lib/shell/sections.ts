@@ -34,7 +34,8 @@ export function sectionFor(pathname: string, role: string): { section: Section; 
   const path = canonicalizePath(pathname);
   if (path === null) return null;
   for (const section of sectionsForRole(role)) {
-    const tab = section.tabs.find((t) => t.href === path);
+    const tab = section.tabs.find((t) => t.href === path)
+      ?? (path.startsWith("/staff/grants/matches/") ? section.tabs.find((t) => t.href === "/staff/grants/matches") : undefined);
     if (tab) return { section, tab };
   }
   return null;
