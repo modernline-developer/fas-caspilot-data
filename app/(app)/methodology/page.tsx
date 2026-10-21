@@ -47,7 +47,7 @@ export default async function MethodologyPage() {
               </Sec>
               <Sec id="reliability" eyebrow={eyebrow.reliability!} title={h!.reliability}><ReliabilitySection view={view} /></Sec>
               <Sec id="vintages" eyebrow={eyebrow.vintages!} title={h!.vintages}>
-                <p className="max-w-prose text-sm">Each input carries the vintage the source published and the date of our last successful load.</p>
+                <p className="max-w-prose text-sm">Each input carries the vintage the source published and the date of our last successful load. <Link href="/data-sources" className="underline decoration-dotted underline-offset-4">What each source is and how we use it</Link>.</p>
                 <ul className="flex flex-col gap-2 text-sm">
                   {view.inputs.map((r) => <li key={r.key} data-vintage={r.key} className="flex flex-wrap items-center gap-2"><span>{r.label}: {r.source} {r.vintage} · as of {r.asOf}
                     {(r.also ?? []).map((a) => `; ${a.label}: ${a.source} ${a.vintage} · as of ${a.asOf}`).join("")}</span>{r.status === "current" ? <FreshnessChip status="current" /> : <NotPublished />}</li>)}

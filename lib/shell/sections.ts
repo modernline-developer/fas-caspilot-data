@@ -12,6 +12,7 @@ export const SECTIONS: readonly Section[] = [
       { label: "Upload", href: "/staff/intake" },
       { label: "Enter by hand", href: "/staff/entry" },
       { label: "Freshness", href: "/data-freshness" },
+      { label: "Sources", href: "/data-sources" },
       { label: "Methodology", href: "/methodology" },
     ],
   },
