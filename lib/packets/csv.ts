@@ -1,5 +1,6 @@
 /** F-404 CSV appendix (pure): one row per `Figure`, no free-text paragraphs. Header `section,label,value,unit,source,as_of,status`; a suppressed
  * figure keeps its label with an empty value and status `fewer_than_11` or `hidden`. RFC 4180 quoting, CRLF rows, UTF-8 BOM so Excel opens it. */
+import { HRSA_AHRF_URL } from '../trust/hrsa-citation';
 import type { Figure, Packet } from './model';
 
 export const CSV_HEADER = ['section', 'label', 'value', 'unit', 'source', 'as_of', 'status'] as const, BOM = '﻿';
@@ -20,4 +21,7 @@ export function csvRows(p: Packet): string[][] {
     return [s.title, f.label, shown ? f.value : '', shown ? unitOf(f.value) : '', f.sourceLabel, f.asOf, status];
   }));
 }
-export const packetToCsv = (p: Packet): string => BOM + [[...CSV_HEADER], ...csvRows(p)].map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
+export const packetToCsv = (p: Packet): string => {
+  const table = BOM + [[...CSV_HEADER], ...csvRows(p)].map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
+  return p.footer.includes(HRSA_AHRF_URL) ? `${table}\r\n${p.footer}\r\n` : table;
+};

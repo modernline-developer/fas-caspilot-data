@@ -73,6 +73,7 @@ describe('buildPacket (F-403)', () => {
     expect(inject((p) => sec(p).paragraphs.push('Finished (12 of 13), (30 of 40), (30 of 30) and (19 of 30).'))).toEqual(['small-cell:(12 of 13)', 'small-cell:(30 of 40)']);
     expect(inject((p) => sec(p).figures.push({ label: 'Cases', value: '7', kind: 'count', sourceLabel: 'FAS records', asOf: 'Sep 2024' }))).toEqual(['small-cell:Cases: 7']);
     expect(inject((p) => sec(p).paragraphs.push('Exported case_id and zip_code and dob columns.'))).toEqual(['case-field:case_id', 'case-field:zip_code', 'case-field:dob']);
+    expect(inject((p) => sec(p).paragraphs.push('Exported npi beside the CMS NPI File source.'))).toEqual(['case-field:npi']);
     expect(inject((p) => sec(p).figures.push({ label: 'Wait', value: '12 days', kind: 'value', sourceLabel: '', asOf: 'Sep 2024' }))).toEqual(['unsourced:Wait: 12 days (no source · Sep 2024)']);
     expect(inject((p) => sec(p).figures.push({ label: 'Wait', value: '12 days', kind: 'value', sourceLabel: 'FAS records', asOf: '2024-09-30' }))).toEqual(['exact-date:2024-09-30', 'unsourced:Wait: 12 days (FAS records · 2024-09-30)']);
     expect(inject((p) => { sec(p).source = ''; })).toEqual(['unsourced:numbers without a section source']);
