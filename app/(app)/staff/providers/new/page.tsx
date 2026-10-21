@@ -5,7 +5,7 @@ export default function Page() {
   return (
     <Stack gap={6}>
       <PageHeader eyebrow="STAFF" title="Onboard Provider" description="Onboard a new FAS provider." />
-      <EmptyState title="Not built yet">Provider onboarding are not available in FAS Evidence yet. This page is a placeholder.</EmptyState>
+      <EmptyState title="Not built yet">Provider onboarding is not available in FAS Evidence yet. This page is a placeholder.</EmptyState>
     </Stack>
   );
 }

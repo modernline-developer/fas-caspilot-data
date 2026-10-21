@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 /** DS-10a/b staff and admin home: dated greeting, one sentence, three explained KPI cards, the "Needs you" list, public sources in words beside the quick links. */
 test.setTimeout(120_000);
-/** Falls back to the local seed password (supabase/seed.sql); set E2E_PASSWORD for other targets (same as PR #507). */
+/** Falls back to the local seed password (supabase/seed.sql); set E2E_PASSWORD for other targets. */
 const PASSWORD = process.env.E2E_PASSWORD ?? "testpass123";
 async function signIn(page: Page, email: string) {
   await page.goto("/login");
