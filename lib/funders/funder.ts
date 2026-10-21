@@ -22,7 +22,8 @@ export function normalizeWebUrl(v: string): string | null {
   let u: URL;
   try { u = new URL(v.trim()); } catch { return null; }
   if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
-  if (u.username || u.password || !u.hostname.includes('.') || PRIVATE_HOST.test(u.hostname)) return null;
+  const host = u.hostname.toLowerCase().replace(/\.+$/, ''); // a trailing dot (FQDN form) must not dodge the host check
+  if (u.username || u.password || !host.includes('.') || PRIVATE_HOST.test(host)) return null;
   return u.href.length <= 500 ? u.href : null;
 }
 export const isWebUrl = (v: string): boolean => normalizeWebUrl(v) !== null;

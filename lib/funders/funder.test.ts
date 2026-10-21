@@ -21,6 +21,9 @@ describe('validateFunder (issue #503)', () => {
     expect(normalizeWebUrl(`https://example.org/${'a'.repeat(490)}`)).toBeNull();
     expect(normalizeWebUrl(`https://example.org/${'é'.repeat(100)}`)).toBeNull();
   });
+  it('refuses hosts written with a trailing dot', () => {
+    for (const bad of ['http://LOCALHOST./', 'http://Foo.LOCAL./', 'http://localhost../', 'http://foo.local./', 'http://app.internal./', 'http://10.0.0.1./']) expect(normalizeWebUrl(bad), bad).toBeNull();
+  });
   it('refuses credentials, localhost, private and literal-IP hosts', () => {
     for (const bad of ['https://user:pw@example.org/', 'https://user@example.org/', 'http://localhost:3000/', 'http://app.localhost/', 'http://printer.local/',
       'http://127.0.0.1/', 'http://10.0.0.5/', 'http://169.254.169.254/latest', 'http://[::1]/', 'http://2130706433/', 'http://0x7f.1/', 'http://intranet/', 'ftp://example.org/'])
