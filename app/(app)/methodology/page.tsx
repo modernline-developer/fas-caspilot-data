@@ -9,14 +9,14 @@ import { buttonVariants } from "@/components/ui/button";
 import { MethodologyQuery, type MethodologyView } from "@/lib/methodology/query";
 import { headlines, summary } from "@/lib/methodology/words";
 import { whyHidden } from "@/lib/trust/glossary";
-import { createClient } from "@/lib/supabase/server";
+import { getVerifiedUser } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 const DESCRIPTION = "How the county need score is calculated from public data — inputs, weights, vintages, and what it cannot tell you.";
 
 export default async function MethodologyPage() {
-  const client = await createClient();
-  const role = client ? (await client.auth.getUser()).data.user?.app_metadata?.role : null;
+  const { supabase: client, user } = await getVerifiedUser();
+  const role = user?.app_metadata?.role ?? null;
   let view: MethodologyView | null | undefined;
   try {
     view = client ? await MethodologyQuery.load(client, process.env.NEXT_PUBLIC_ENV) : undefined;

@@ -9,9 +9,9 @@ async function signIn(page: Page, email: string) {
   await Promise.all([page.waitForURL((url) => !url.pathname.includes("/login"), { timeout: 10000 }), page.click("button[type=submit]")]);
 }
 
-const CASES = [["staff@example.test", "WORKSPACE", "Data · Sources"], ["board@example.test", "BOARD", "Public data sources"]] as const;
+const CASES = [["staff@example.test", "WORKSPACE"], ["board@example.test", "BOARD"]] as const;
 
-for (const [email, eyebrow, crumb] of CASES) {
+for (const [email, eyebrow] of CASES) {
   test(`public data sources page for ${email}`, async ({ page }) => {
     await signIn(page, email);
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -19,7 +19,6 @@ for (const [email, eyebrow, crumb] of CASES) {
     expect(res?.status()).toBe(200);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Public data sources");
     await expect(page.locator("[data-slot=page-header] p").first()).toHaveText(eyebrow);
-    await expect(page.locator("[data-slot=crumbs]")).toHaveText(crumb);
     await expect(page.locator("[data-slot=source-card]")).toHaveCount(DATA_SOURCES.length);
     const sahie = page.locator("[data-source=census-sahie]");
     await expect(sahie).toContainText(/What the site is.*What they do.*How we use their data/s);

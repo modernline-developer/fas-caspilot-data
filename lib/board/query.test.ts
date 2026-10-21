@@ -27,13 +27,14 @@ describe('BoardQuery (F-402)', () => {
   it('load runs the metric views and the freshness query together and survives a freshness failure', async () => {
     const calls: string[] = [];
     const chain = (table: string) => {
-      const c: Record<string, unknown> = { then: (res: (v: unknown) => void) => res(table === 'geo_county' ? { data: null, error: { message: 'boom' } } : { data: [], error: null }) };
+      const c: Record<string, unknown> = { then: (res: (v: unknown) => void) => res(table === 'source_registry' ? { data: null, error: { message: 'boom' } } : { data: [], error: null }) };
       for (const k of ['select', 'gte', 'lte', 'eq', 'order', 'limit', 'range']) c[k] = () => c;
       return c;
     };
     const client = { from: (table: string) => { calls.push(table); return chain(table); } } as never;
     const out = await BoardQuery.load(client, new Date('2026-10-14T00:00:00Z'));
     expect(calls).toEqual(expect.arrayContaining(['m1_court_to_first_session', 'm4_m5_m6_episodes', 'outcome_measure', 'source_registry']));
+    expect(calls).not.toContain('case');
     expect([out.period, out.freshness, out.asOf, out.metrics.m2]).toEqual(['2026-Q3', null, 'Not available yet', { rows: 0, viewRows: 0, n: 0, median: null, asOf: 'Not available yet', delta: null }]);
   });
 });

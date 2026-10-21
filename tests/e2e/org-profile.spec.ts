@@ -9,7 +9,7 @@ test("staff saves 0 years and no audit, sees them after reload; axe clean, no ov
   await Promise.all([page.waitForURL((url) => !url.pathname.includes("/login"), { timeout: 10000 }), page.click("button[type=submit]")]);
   await page.setViewportSize({ width: 375, height: 812 });
   expect((await page.goto("/staff/grants/profile"))?.status()).toBe(200);
-  await expect(page.locator("[data-slot=crumbs]")).toHaveText("Grants · FAS profile");
+  await expect(page.locator("[data-slot=section-tabs] a[aria-current=page]")).toHaveText("FAS profile");
   expect((await new AxeBuilder({ page }).analyze()).violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
   const audit = (label: string) => page.getByRole("group", { name: "Audited financial statements" }).getByLabel(label, { exact: true });
