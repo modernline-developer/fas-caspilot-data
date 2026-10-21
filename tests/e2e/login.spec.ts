@@ -141,6 +141,35 @@ test("success honors the redirect param", async ({ page }) => {
   await expect(page).toHaveURL(/\/board$/);
 });
 
+// #73 (QA on #71): ?redirect=/login must land on the role home after sign-in, with no redirect loop back to /login.
+for (const [email, home] of [["staff@example.test", "/staff"], ["admin@example.test", "/admin"], ["board@example.test", "/board"]] as const) {
+  test(`sign-in from /login?redirect=/login lands ${email} on ${home} without looping`, async ({ page }) => {
+    const loginHits: string[] = [];
+    page.on("request", (r) => { if (r.isNavigationRequest() && new URL(r.url()).pathname === "/login") loginHits.push(r.url()); });
+    await page.goto("/login?redirect=/login");
+    await submit(page, email, "testpass123");
+    await page.waitForURL((url) => url.pathname === home, { timeout: 15000 });
+    await page.waitForLoadState("networkidle");
+    expect(new URL(page.url()).pathname).toBe(home);
+    // The first load plus at most one hop through /login on the way home; a loop would keep hitting it.
+    expect(loginHits.length, loginHits.join(" ")).toBeLessThanOrEqual(2);
+  });
+}
+
+test("signed in, /login?redirect=/login goes straight to the role home in one redirect (#73)", async ({ page }) => {
+  await page.goto("/login");
+  await submit(page, "staff@example.test", "testpass123");
+  await page.waitForURL((url) => url.pathname === "/staff", { timeout: 15000 });
+  const loginHits: string[] = [];
+  page.on("request", (r) => { if (r.isNavigationRequest() && new URL(r.url()).pathname === "/login") loginHits.push(r.url()); });
+  for (const redirect of ["/login", "/login?redirect=%2Flogin", "/login#top"]) {
+    loginHits.length = 0;
+    await page.goto(`/login?redirect=${encodeURIComponent(redirect)}`);
+    expect(new URL(page.url()).pathname, redirect).toBe("/staff");
+    expect(loginHits.length, `${redirect}: ${loginHits.join(" ")}`).toBe(1);
+  }
+});
+
 test("an auth outage or a dropped connection says sign-in is unavailable, never 'incorrect' (#85)", async ({ page }) => {
   await page.goto("/login");
   const alert = page.locator("[data-slot=alert][role=alert]");
