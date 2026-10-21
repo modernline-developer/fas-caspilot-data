@@ -48,7 +48,7 @@ describe('n8n news-daily', () => {
       'GDELT 5': JSON.stringify({ articles: [art('  Youth mental health study  ', 'http://news.example.test/d', '20261019T010203Z')] }),
     };
     let items = run('Collect GDELT responses', [], bodies);
-    for (const step of ['Parse articles', 'Topic headline filter', 'Drop incomplete rows', 'Shape news item', 'Wrap items']) items = run(step, items);
+    for (const step of ['Any GDELT answer?', 'Parse articles', 'Topic headline filter', 'Drop incomplete rows', 'Shape news item', 'Wrap items']) items = run(step, items);
     const body = items[0]!.json;
     expect(body).toEqual({ items: [
       { url: 'https://news.example.test/a', title: 'Utah judge rules on custody', source: 'news.example.test', topic: 'Family courts', published_at: '2026-10-20T15:00:00Z' },
@@ -78,12 +78,12 @@ describe('n8n news-daily', () => {
   });
 
   it('errors the run and alerts when every query still fails, so nothing is POSTed to ingest', () => {
-    expect(() => run('Collect GDELT responses', [], {})).toThrow(/all 5 queries failed/);
-    expect(() => run('Collect GDELT responses', [], { 'GDELT 3': 'Please limit requests to one every 5 seconds' })).toThrow(/all 5 queries failed/);
-    expect(run('Collect GDELT responses', [], { 'GDELT 4': '{}' }).map((i) => i.json.ok)).toEqual([false, false, false, true, false]);
-    const collect = wf.nodes.find((n) => n.name === 'Collect GDELT responses') as Node & { onError?: string };
-    expect(collect.onError).toBe('continueErrorOutput');
-    expect(wf.connections['Collect GDELT responses']!.main[1]![0]!.node).toBe('POST ingest failure alert');
+    const check = (bodies: Record<string, string>) => run('Any GDELT answer?', run('Collect GDELT responses', [], bodies));
+    expect(() => check({})).toThrow(/all queries failed/);
+    expect(() => check({ 'GDELT 3': 'Please limit requests to one every 5 seconds' })).toThrow(/all queries failed/);
+    expect(check({ 'GDELT 4': '{}' }).map((i) => i.json.ok)).toEqual([false, false, false, true, false]);
+    expect((node('Any GDELT answer?') as Node & { onError?: string }).onError).toBe('continueErrorOutput');
+    expect(wf.connections['Any GDELT answer?']!.main[1]![0]!.node).toBe('POST ingest failure alert');
     expect(wf.connections['POST ingest failure alert']!.main[0]![0]!.node).toBe('Fail the run');
     expect(node('Fail the run').type).toBe('n8n-nodes-base.stopAndError');
     const alert = node('POST ingest failure alert');
