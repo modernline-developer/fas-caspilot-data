@@ -14,9 +14,9 @@ export const pinnedFetch = undiciFetch as unknown as Fetch;
 export const systemLookup: Lookup = async (host) => (await dnsLookup(host, { all: true, verbatim: true })).map((a) => a.address);
 
 const v4Private = (ip: string): boolean => {
-  const [a, b, c] = ip.split('.').map(Number); // TEST-NET-1/2/3 (192.0.2/24, 198.51.100/24, 203.0.113/24) are never public
+  const [a, b] = ip.split('.').map(Number);
   return a === 0 || a === 10 || a === 127 || a >= 224 || (a === 100 && b >= 64 && b < 128) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b < 32)
-    || (a === 192 && (b === 168 || (b === 0 && (c === 0 || c === 2)))) || (a === 198 && (b === 18 || b === 19 || (b === 51 && c === 100))) || (a === 203 && b === 0 && c === 113);
+    || (a === 192 && (b === 168 || (b === 0 && ip.split('.')[2] === '0'))) || (a === 198 && (b === 18 || b === 19));
 };
 /** Expands an IPv6 address to eight 16-bit groups (an embedded dotted IPv4 tail becomes two groups). */
 const v6Groups = (ip: string): number[] => {
@@ -36,10 +36,9 @@ export function isPrivateAddress(ip: string): boolean {
   const g = v6Groups(ip), v4 = (hi: number, lo: number) => v4Private(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`);
   if (g.slice(0, 7).every((x) => x === 0)) return g[7] <= 1;                                     // :: and ::1
   if (g.slice(0, 5).every((x) => x === 0) && (g[5] === 0xffff || g[5] === 0)) return v4(g[6], g[7]); // ::ffff:a.b.c.d and ::a.b.c.d
-  if (g.slice(0, 4).every((x) => x === 0) && g[4] === 0xffff && g[5] === 0) return v4(g[6], g[7]);   // ::ffff:0:a.b.c.d (SIIT)
   if (g[0] === 0x64 && g[1] === 0xff9b) return v4(g[6], g[7]);                                     // NAT64
   if (g[0] === 0x2002) return v4(g[1], g[2]);                                                      // 6to4
-  return (g[0] & 0xfe00) === 0xfc00 || (g[0] & 0xffc0) === 0xfe80 || (g[0] & 0xffc0) === 0xfec0 || (g[0] & 0xff00) === 0xff00; // ULA, link-local, site-local, multicast
+  return (g[0] & 0xfe00) === 0xfc00 || (g[0] & 0xffc0) === 0xfe80 || (g[0] & 0xff00) === 0xff00;    // ULA, link-local, multicast
 }
 
 /** Throws unless the URL is http(s), carries no credentials, and every resolved address is public. Returns the address to pin. */
@@ -81,14 +80,11 @@ export async function safeGet(fetcher: Fetch, start: string, init: RequestInit, 
   let url = new URL(start);
   for (let hop = 0; ; hop++) {
     const address = await assertPublicUrl(url, lookup);
-    const agent = pinnedAgent(address);
-    // close() is graceful: on the final hop it lets the caller finish reading the body, then frees the pool; redirect hops are closed after cancel.
-    const res = await fetcher(url.href, { ...init, redirect: 'manual', dispatcher: agent } as RequestInit).catch(async (e) => { await agent.close().catch(() => {}); throw e; });
+    const res = await fetcher(url.href, { ...init, redirect: 'manual', dispatcher: pinnedAgent(address) } as RequestInit);
     const loc = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null;
-    if (!loc) { void agent.close().catch(() => {}); return { res, url: url.href }; }
-    await res.body?.cancel().catch(() => {});
-    await agent.close().catch(() => {});
+    if (!loc) return { res, url: url.href };
     if (hop >= MAX_REDIRECTS) throw new Error('too many redirects');
+    await res.body?.cancel().catch(() => {});
     url = new URL(loc, url);
   }
 }
