@@ -34,6 +34,7 @@ type Row = { title: string; url: string; source: string; topic: string; publishe
 export async function loadNews(client?: SupabaseClient, limit = 8): Promise<NewsView> {
   try {
     const db = client ?? (await createClient());
+    if (!db) return { state: 'empty', items: [] };
     const { data, error } = await db.from('news_item').select('title,url,source,topic,published_at').order('published_at', { ascending: false }).limit(READ_ROWS);
     if (error) throw new Error(error.message);
     const byTopic = new Map<string, NewsItem[]>();
