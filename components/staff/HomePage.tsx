@@ -56,7 +56,7 @@ function PublicSources({ view }: { view: FreshnessPageView | null }) {
 /** A role's home (DS-10a): dated eyebrow, greeting, one sentence about the quarter, three KPI cards, then public sources beside that role's quick links. */
 export async function HomePage({ heading, links, actions, tag }: Props) {
   const now = new Date(), newsLoad = loadNews();
-  let data: StaffHomeData | null = null, name: string | null = null, highlights: Highlight[] | null = null, funding: FundingData[] | null = null;
+  let data: StaffHomeData | null = null, name: string | null = null, highlights: Highlight[] | null = null, funding: FundingData | null = null;
   try {
     const client = await createClient();
     if (client) {
@@ -89,10 +89,7 @@ export async function HomePage({ heading, links, actions, tag }: Props) {
         <HighlightsCard items={highlights} />
         <NewsCard view={news} />
       </Grid>
-      <Grid cols={2}>
-        <FundingCard kind="government" card={funding?.[0] ?? null} />
-        <FundingCard kind="foundation" card={funding?.[1] ?? null} />
-      </Grid>
+      <FundingCard card={funding} />
       <TodoList view={data?.todo ?? null} />
       <Grid cols={2}>
         <PublicSources view={data?.freshness ?? null} />
