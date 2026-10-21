@@ -11,7 +11,7 @@ import { whyHidden } from "@/lib/trust/glossary";
 import { Info } from "lucide-react";
 import type { ReactNode } from "react";
 
-export const TOC = [["how", "How we calculate it"], ["inputs", "Inputs"], ["weights", "Weights"], ["reliability", "Outliers and reliability"], ["vintages", "Vintages"], ["limits", "Limits"]] as const;
+export const TOC = [["how", "How we calculate it"], ["inputs", "Inputs"], ["weights", "Weights"], ["reliability", "Outliers and reliability"], ["vintages", "Vintages"], ["limits", "Limits"], ["ahrf", "Area Health Resources Files"]] as const;
 const LIMITS = [
   ["It is not a measure of how well FAS is doing.", "Public county indicators only, not FAS cases or outcomes."],
   ["It is county-level only.", "No cities, ZIP codes, tracts, or addresses."],
