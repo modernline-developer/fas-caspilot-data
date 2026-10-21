@@ -57,7 +57,7 @@ describe('n8n news-daily', () => {
     expect(NewsBody.safeParse(body).success).toBe(true);
   });
 
-  it('retries a 429, plain-text or non-JSON answer after a 15-30 s backoff, at most 3 tries per query', () => {
+  it('retries a 429, plain-text or non-JSON answer after a backoff, at most 3 tries per query', () => {
     // Evaluates the IF expression the way n8n does: `$json` is the full HTTP response, `$runIndex` counts earlier tries of this IF.
     const expr = (i: number) => String((node(`Retry GDELT ${i}?`).parameters as { conditions: { conditions: { leftValue: string }[] } }).conditions.conditions[0]!.leftValue).replace(/^=\{\{|\}\}$/g, '');
     for (let i = 1; i <= 5; i++) {
@@ -66,15 +66,30 @@ describe('n8n news-daily', () => {
       expect([retry(limit, 0), retry(limit, 1), retry(limit, 2)]).toEqual([true, true, false]);
       expect(retry({ statusCode: 200, body: 'Please limit requests to one every 5 seconds' }, 0)).toBe(true);
       expect(retry({ statusCode: 200, body: '<html>busy</html>' }, 0)).toBe(true);
+      expect(retry({ statusCode: 200, body: '[]' }, 0)).toBe(true); // same rule as Collect: GDELT answers an object with "articles"
+      expect(run('Collect GDELT responses', [], { 'GDELT 1': '[]' })[0]!.json.ok).toBe(false);
       expect([retry({ statusCode: 200, body: '{"articles":[]}' }, 0), retry({ statusCode: 200, body: '{}' }, 0)]).toEqual([false, false]);
-      const wait = node(`Backoff GDELT ${i}`).parameters as { amount: number; unit: string };
-      expect(wait.unit).toBe('seconds');
-      expect(wait.amount).toBeGreaterThanOrEqual(15);
-      expect(wait.amount).toBeLessThanOrEqual(30);
+      expect(node(`Backoff GDELT ${i}`).parameters.unit).toBe('seconds');
       expect(wf.connections[`Retry GDELT ${i}?`]!.main[0]![0]!.node).toBe(`Backoff GDELT ${i}`);
       expect(wf.connections[`Backoff GDELT ${i}`]!.main[0]![0]!.node).toBe(`GDELT ${i}`);
       expect(node(`GDELT ${i}`).parameters.options).toMatchObject({ response: { response: { fullResponse: true, neverError: true } } });
     }
+  });
+
+  it('backs off for Retry-After (seconds or HTTP date) clamped to 15-60 s, else 20 s', () => {
+    const now = Date.parse('2026-10-21T21:00:00Z'), realNow = Date.now;
+    Date.now = () => now;
+    try {
+      for (let i = 1; i <= 5; i++) {
+        const amount = String(node(`Backoff GDELT ${i}`).parameters.amount).replace(/^=\{\{|\}\}$/g, '');
+        const wait = (headers?: Record<string, string>) => new Function('$json', `return (${amount})`)({ statusCode: 429, headers }) as number;
+        expect(wait({ 'retry-after': '25' })).toBe(25);
+        expect(wait({ 'retry-after': new Date(now + 40_000).toUTCString() })).toBe(40);
+        expect([wait({ 'retry-after': '3' }), wait({ 'retry-after': new Date(now - 5_000).toUTCString() })]).toEqual([15, 15]);
+        expect([wait({ 'retry-after': '600' }), wait({ 'retry-after': new Date(now + 3_600_000).toUTCString() })]).toEqual([60, 60]);
+        expect([wait(), wait({}), wait({ 'retry-after': 'soon' }), wait({ 'retry-after': '' })]).toEqual([20, 20, 20, 20]);
+      }
+    } finally { Date.now = realNow; }
   });
 
   it('errors the run and alerts when every query still fails, so nothing is POSTed to ingest', () => {
