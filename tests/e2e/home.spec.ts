@@ -3,10 +3,12 @@ import { expect, test, type Page } from "@playwright/test";
 
 /** DS-10a/b staff and admin home: dated greeting, one sentence, three explained KPI cards, the "Needs you" list, public sources in words beside the quick links. */
 test.setTimeout(120_000);
+/** Falls back to the local seed password (supabase/seed.sql); set E2E_PASSWORD for other targets. */
+const PASSWORD = process.env.E2E_PASSWORD ?? "testpass123";
 async function signIn(page: Page, email: string) {
   await page.goto("/login");
   await page.fill("#email", email);
-  await page.fill("#password", "testpass123");
+  await page.fill("#password", PASSWORD);
   await Promise.all([page.waitForURL((url) => !url.pathname.includes("/login"), { timeout: 10000 }), page.click("button[type=submit]")]);
 }
 const axe = (page: Page) => new AxeBuilder({ page }).analyze().then((r) => r.violations.filter((v) => v.impact === "serious" || v.impact === "critical"));
