@@ -1,5 +1,5 @@
 # Deck (text version): From Public Data to Proof — How FAS Will Show Need and Impact
-*Team briefing, October 2026. 16 slides. Speaker notes included. Source of the visual deck: CasePilot (claude.ai artifact, private).*
+*Team briefing, October 2026. 16 slides. Speaker notes included. Source of the visual deck: FAS Evidence (claude.ai artifact, private).*
 
 ---
 ## 1. Cover
