@@ -76,14 +76,14 @@ export class MatchQuery {
     return { config: { id: config.id, draft: config.approved_by === null }, asOf: newest ? fmt(newest, { month: 'short', year: 'numeric' }) : null, rows };
   }
 
-  /** One read of stored `award_history` rows for the listed Assistance Listings, summarised per listing (count, median) with the pure `summarize`. Listings with no rows are absent. */
+  /** Every stored `award_history` row for the listed Assistance Listings, paged past the 1000-row cap (F-210) because the count and median are shown,
+   * summarised per listing with the pure `summarize`. Listings with no rows are absent. */
   static async awardLines(client: SupabaseClient, listings: (string | null)[]): Promise<Map<string, AwardLine>> {
     const wanted = [...new Set(listings.filter((l): l is string => !!l))], out = new Map<string, AwardLine>();
     if (wanted.length === 0) return out;
-    const { data, error } = await client.from('award_history').select(AwardHistoryQuery.COLUMNS).in('assistance_listing', wanted).limit(2000);
-    if (error) throw new Error(error.message);
+    const data = await fetchAll<StoredAward>((a, b) => client.from('award_history').select(AwardHistoryQuery.COLUMNS).in('assistance_listing', wanted).order('id').range(a, b) as never);
     const byListing = new Map<string, StoredAward[]>();
-    for (const r of (data ?? []) as StoredAward[]) if (r.assistance_listing) byListing.set(r.assistance_listing, [...(byListing.get(r.assistance_listing) ?? []), { ...r, amount: r.amount === null ? null : Number(r.amount) }]);
+    for (const r of data) if (r.assistance_listing) byListing.set(r.assistance_listing, [...(byListing.get(r.assistance_listing) ?? []), { ...r, amount: r.amount === null ? null : Number(r.amount) }]);
     for (const [listing, rows] of byListing) { const { count, median } = summarize(rows); out.set(listing, { count, median }); }
     return out;
   }
