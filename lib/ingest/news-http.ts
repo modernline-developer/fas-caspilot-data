@@ -6,7 +6,24 @@ import { TOPICS } from '../news/feed';
 import { FoundationHistoryIngest } from './propublica-http';
 import { SahieHttp } from './sahie-http';
 
-export const MAX_ITEMS = 200;
+export const MAX_ITEMS = 200, MAX_BODY_BYTES = 512 * 1024;
+class TooLarge extends Error {}
+/** Reads the body as UTF-8, stopping once it passes `max` bytes, whatever Content-Length claims. */
+export async function readCapped(request: Request, max = MAX_BODY_BYTES): Promise<string> {
+  const declared = request.headers.get('content-length');
+  if (declared !== null && Number(declared) > max) throw new TooLarge();
+  if (!request.body) return '';
+  const reader = request.body.getReader(), chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) { await reader.cancel().catch(() => {}); throw new TooLarge(); }
+    chunks.push(value);
+  }
+  return new TextDecoder().decode(Buffer.concat(chunks));
+}
 const httpUrl = z.string().trim().max(2048).transform((s, ctx) => {
   try { const u = new URL(s); if (u.protocol === 'http:' || u.protocol === 'https:') return u.href; } catch { /* reported below */ }
   ctx.addIssue({ code: 'custom', message: 'url must be http(s)' }); return z.NEVER;
@@ -39,7 +56,12 @@ export class NewsHttp {
     if (!SahieHttp.tokenOk(request, env)) return Response.json({ error: 'unauthorized' }, { status: 401 });
     let rows: NewsRow[];
     try {
-      const parsed = NewsBody.safeParse(JSON.parse(await request.text()) as unknown);
+      let text: string;
+      try { text = await readCapped(request); } catch (e) {
+        if (e instanceof TooLarge) return Response.json({ error: 'payload too large' }, { status: 413 });
+        throw e;
+      }
+      const parsed = NewsBody.safeParse(JSON.parse(text) as unknown);
       if (!parsed.success) return Response.json({ error: 'bad request', issues: parsed.error.issues.slice(0, 5).map((i) => ({ path: i.path.join('.'), message: i.message })) }, { status: 400 });
       rows = NewsHttp.rows(parsed.data.items, deps.now ?? new Date());
     } catch {
