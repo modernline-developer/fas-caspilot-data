@@ -1,0 +1,29 @@
+variable,source,year
+hpsa_mentl_hlth_25,HRSA Data Warehouse,2025
+hpsa_prim_care_25,HRSA Data Warehouse,2025
+np_npi_24,CMS NPI File,2024
+pa_npi_24,CMS NPI File,2024
+aprn_npi_24,CMS NPI File,2024
+fedly_qualfd_hlth_ctr_24,CMS Provider of Services,2024
+rural_hlth_clincs_24,CMS Provider of Services,2024
+comn_mentl_hlth_ctr_24,CMS Provider of Services,2024
+nhsc_mentl_hlth_sites_24,HRSA DNHSC,2024
+nhsc_fte_mentl_hlth_provdr_24,HRSA DNHSC,2024
+pers_povty_0_17_pct_23,Census SAIPE,2023
+pers_povty_0_17_23,Census SAIPE,2023
+child_povty_famls_5_17_pct_23,Census SAIPE,2023
+child_povty_famls_5_17_23,Census SAIPE,2023
+pers_noins_lt19_pct_22,Census SAHIE,2022
+pers_noins_lt19_22,Census SAHIE,2022
+births_3yr_avg_23,NCHS Natality,2021-2023
+lo_birth_wgt_3yr_avg_23,NCHS Natality,2021-2023
+disbld_civ_nonnstl_lt18_23,Census ACS,2019-2023
+disbld_civ_nonnstl_lt18_pct_23,Census ACS,2019-2023
+disbld_civ_nonnstl_18_64_23,Census ACS,2019-2023
+disbld_civ_nonnstl_18_64_pct_23,Census ACS,2019-2023
+hhld_publc_assistnc_incom_23,Census ACS,2019-2023
+hhld_ssi_23,Census ACS,2019-2023
+food_stamp_recpnt_snap_est_22,Census SNAP File,2022
+unemply_rate_ge16_24,BLS,2024
+rural_urban_contnm_23,ERS/USDA,2023
+popn_est_24,Census County Pop Est,2024
