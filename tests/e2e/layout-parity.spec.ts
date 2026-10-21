@@ -57,6 +57,9 @@ test("signed-out screens use the Page layout at 375, 800, 1024 and 1440", async 
       const got = await pageBox(page);
       const exp = SIGNED_OUT[width];
       expect(got, `${path} @ ${width}`).toMatchObject({ ...(path.startsWith("/set-password") && width > 375 ? {} : { left: exp.left }), width: exp.width, scroll: width }); // set-password: same Page box, form in a centred card
+      // #91: the signed-out bar lines its wordmark up with the Page content edge at every width.
+      const mark = await page.evaluate(() => { const el = document.querySelector("[data-slot=signed-out-bar] [data-slot=wordmark]"); return el ? Math.round(el.getBoundingClientRect().left) : null; });
+      if (mark !== null) expect(mark, `${path} wordmark @ ${width}`).toBe(exp.left);
       if (exp.container) expect(got?.container, `${path} container @ ${width}`).toBe(exp.container);
     }
   }
@@ -122,6 +125,9 @@ test("signed-in 404, signed-in error and the / redirect use the shell Page layou
       const got = await pageBox(page);
       const exp = SHELL[width];
       expect(got, `${path} @ ${width}`).toMatchObject({ left: exp.left, width: exp.width, scroll: width });
+      // #91: the signed-out bar lines its wordmark up with the Page content edge at every width.
+      const mark = await page.evaluate(() => { const el = document.querySelector("[data-slot=signed-out-bar] [data-slot=wordmark]"); return el ? Math.round(el.getBoundingClientRect().left) : null; });
+      if (mark !== null) expect(mark, `${path} wordmark @ ${width}`).toBe(exp.left);
       if (exp.container) expect(got?.container, `${path} container @ ${width}`).toBe(exp.container);
     }
   }
@@ -137,6 +143,9 @@ for (const [email, paths] of [["staff@example.test", ["/need-map"]], ["board@exa
         const got = await pageBox(page);
         const exp = SHELL[width];
         expect(got, `${path} @ ${width}`).toMatchObject({ left: exp.left, width: exp.width, scroll: width });
+      // #91: the signed-out bar lines its wordmark up with the Page content edge at every width.
+      const mark = await page.evaluate(() => { const el = document.querySelector("[data-slot=signed-out-bar] [data-slot=wordmark]"); return el ? Math.round(el.getBoundingClientRect().left) : null; });
+      if (mark !== null) expect(mark, `${path} wordmark @ ${width}`).toBe(exp.left);
         if (exp.container) expect(got?.container, `${path} container @ ${width}`).toBe(exp.container);
       }
     }

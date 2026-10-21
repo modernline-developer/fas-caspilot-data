@@ -107,3 +107,12 @@ test("403 names the area for any letter case", async ({ page }) => {
   await page.goto("/403?from=%2FAdmin");
   await expect(page.locator("[data-slot=status-card] h1")).toHaveText("You don't have access to admin tools");
 });
+
+test("signed-out /403 tells the visitor to sign in with an account that has access (#91)", async ({ page }) => {
+  const res = await page.goto("/403?from=%2Fadmin");
+  expect(res?.status()).toBe(200);
+  const card = page.locator("[data-slot=status-card]");
+  await expect(card.locator("[data-slot=status-guidance]")).toHaveText("Sign in with an account that has access.");
+  await expect(card.getByRole("link", { name: "Go to sign in" })).toHaveAttribute("href", "/login");
+  await expect(page.locator("[data-slot=signed-out-bar]")).toBeVisible();
+});

@@ -48,7 +48,7 @@ export default async function ForbiddenPage({ searchParams }: { searchParams: Pr
         focusTitle
       >
         {viewer.role ? <p data-slot="status-role">You&apos;re signed in as <Hint text={roleHint(roleWords(viewer.role))} className={ROLE}>{roleWords(viewer.role)}</Hint>.</p> : null}
-        <p data-slot="status-guidance">Ask your FAS admin to change your role.</p>
+        <p data-slot="status-guidance">{viewer.signedIn ? "Ask your FAS admin to change your role." : "Sign in with an account that has access."}</p>
       </StatusCard>
     </StatusFrame>
   );
