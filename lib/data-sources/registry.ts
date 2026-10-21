@@ -3,14 +3,14 @@
  * `id` is the `source_registry.name` the ingest module writes (see `SOURCE_NAME` in `lib/ingest/*-http.ts`), so the
  * Freshness page and this page describe the same row. Facts mirror `docs/DATA_SOURCES.md`; change them there first.
  */
-export type SourceGroup = "Need data" | "Grants and funders";
+export type SourceGroup = "Need data" | "Grants and funders" | "News";
 export type DataSource = {
   id: string; name: string; owner: string; group: SourceGroup; siteUrl: string;
   whatItIs: string; whatTheyDo: string; howWeUseIt: string;
   geography: string; cadence: string; license: string; usedIn: readonly string[]; note?: string;
 };
 
-export const GROUPS: readonly SourceGroup[] = ["Need data", "Grants and funders"];
+export const GROUPS: readonly SourceGroup[] = ["Need data", "Grants and funders", "News"];
 
 export const DATA_SOURCES: readonly DataSource[] = [
   {
@@ -97,6 +97,13 @@ export const DATA_SOURCES: readonly DataSource[] = [
     whatTheyDo: "They issue the Unique Entity ID and track whether a registration is active, which federal grants require.",
     howWeUseIt: "A weekly check reads FAS's own public registration status and warns 60 days before it lapses. Only FAS's record is read.",
     geography: "FAS only", cadence: "Weekly check", license: "Federal public data (API key)", usedIn: ["Applications", "Ingest alerts"],
+  },
+  {
+    id: "gdelt-news", name: "GDELT DOC 2.0 news search", owner: "The GDELT Project", group: "News", siteUrl: "https://www.gdeltproject.org/",
+    whatItIs: "A free, open index of news coverage from around the world, searchable by keyword.",
+    whatTheyDo: "They monitor online news in many languages and publish each article's headline, link, outlet and date.",
+    howWeUseIt: "Once a day we search five topics (family courts, custody, court-referred therapy, family advocacy, mental health) and show the newest headlines on the home page.",
+    geography: "National (one topic Utah)", cadence: "Daily", license: "Free for commercial and nonprofit use with credit", usedIn: ["Home"],
   },
 ];
 
