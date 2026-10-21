@@ -87,3 +87,19 @@ for (const [email, path, primary, heading] of [["staff@example.test", "/staff", 
     }
   });
 }
+
+test("staff home shows not-started cards when the org has no application or episode rows in the period", async ({ page }) => {
+  await signIn(page, "other@example.test");
+  expect((await page.goto("/staff"))?.status()).toBe(200);
+  await expect(page.locator("[data-slot=home-summary]")).toHaveText("No applications yet. FAS applications haven't started.");
+  const tiles = page.locator("[data-slot=home-tile]");
+  await expect(tiles).toHaveCount(3);
+  for (const tile of await tiles.all()) {
+    await expect(tile).toHaveAttribute("data-state", "not-started");
+    await expect(tile.locator("h2")).toHaveText(/.+/);
+    await expect(tile.locator("[data-slot=kpi-value]")).toHaveText("—");
+    await expect(tile.locator("[data-slot=kpi-value]")).not.toHaveText(/\d/);
+    await expect(tile).toContainText("No applications yet. FAS applications haven't started.");
+    await expect(tile.locator("[data-slot=direction], [data-slot=sparkline], [data-slot=source-footer]")).toHaveCount(0);
+  }
+});

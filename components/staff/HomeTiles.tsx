@@ -17,11 +17,12 @@ function Body({ k, href }: { k: Kpi; href: string }) {
   switch (k.state) {
     case "error": return <ErrorState message="Couldn't load this number" referenceId={`home-${k.id}`} href={href} />;
     case "not-available": return <><p className="font-medium">{NOT_AVAILABLE}</p><p className={MUTED}>{whyHidden("not_available")}</p></>;
+    case "not-started": return <><p data-slot="kpi-value" className={BIG}>{k.value}</p><p className={MUTED}>{k.noData}</p></>;
     case "no-data": return <p className="font-medium">{k.noData}</p>;
     case "suppressed": return <p className={BIG}><SuppressedCell /></p>;
     default: return (
       <>
-        <p className={BIG}><span aria-hidden>{k.value}</span><span className="sr-only">{k.valueText}</span></p>
+        <p data-slot="kpi-value" className={BIG}><span aria-hidden>{k.value}</span><span className="sr-only">{k.valueText}</span></p>
         {k.points.some((p) => p.value != null) ? <Sparkline points={k.points} noun={k.noun} unit={k.unit} goodWhen={k.goodWhen} /> : null}
       </>
     );
@@ -32,7 +33,7 @@ export function HomeTiles({ cards, period, href }: { cards: Kpi[]; period: strin
   return (
     <Grid cols={3}>
       {cards.map((k) => {
-        const live = k.state !== "error" && k.state !== "not-available", titleId = `home-${k.id}-title`;
+        const live = k.state !== "error" && k.state !== "not-available" && k.state !== "not-started", titleId = `home-${k.id}-title`;
         const hidden = k.state === "suppressed" ? whyHidden("suppressed") : k.state === "not-available" ? whyHidden("not_available") : k.state === "error" ? whyHidden("error") : undefined;
         return (
           <section key={k.id} aria-labelledby={titleId} data-slot="home-tile" data-metric={k.id} data-state={k.state}>
