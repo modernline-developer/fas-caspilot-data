@@ -46,6 +46,7 @@ describe('role-guards', () => {
     expect(getAllowedRoles('/data-freshness')).toEqual(['admin', 'staff']);
     expect(matchGuardedPrefix('/data-freshness')).toBe('/data-freshness');
     expect([...(['board_viewer', 'staff', 'admin'] as const), null].map((r) => isRouteAllowed('/api/packets/export', r))).toEqual([true, true, true, false]);
+    expect([isRouteAllowed('/api/exports/ahrf', 'board_viewer'), isRouteAllowed('/api/staff/ahrf-v2', 'board_viewer'), isRouteAllowed('/api/staff/ahrf-v2', 'staff'), isRouteAllowed('/api/exports/ahrf', null)]).toEqual([true, false, true, false]);
     expect(matchGuardedPrefix('/api/packets/export')).toBe('/api/packets');
     expect(getAllowedRoles('/api/grants/foundation')).toEqual(['admin', 'staff']);
     expect(isRouteAllowed('/api/grants/foundation/template', 'board_viewer')).toBe(false);
