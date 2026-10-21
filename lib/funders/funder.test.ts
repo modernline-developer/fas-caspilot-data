@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { fundersCard, validateFunder, type Funder } from './funder';
+import { fundersCard, normalizeWebUrl, validateFunder, type Funder } from './funder';
 import { postFunder } from './http';
 
 // Synthetic names only; no real donor data.
@@ -14,6 +14,17 @@ describe('validateFunder (issue #503)', () => {
   it('keeps http(s) website and feed URLs and refuses others', () => {
     expect(validateFunder({ name: 'A', type: 'business', website_url: 'https://example.test/', rss_url: 'http://example.test/feed' }).ok).toMatchObject({ website_url: 'https://example.test/', rss_url: 'http://example.test/feed' });
     expect(validateFunder({ name: 'A', type: 'business', website_url: 'javascript:alert(1)', rss_url: 'example.test/feed' }).errors.map((e) => e.column)).toEqual(['website_url', 'rss_url']);
+  });
+  it('stores the normalised URL so the lower-case DB check always passes', () => {
+    expect(validateFunder({ name: 'A', type: 'business', website_url: 'HTTPS://Example.org', rss_url: 'Http://EXAMPLE.org/Feed' }).ok)
+      .toMatchObject({ website_url: 'https://example.org/', rss_url: 'http://example.org/Feed' });
+    expect(normalizeWebUrl(`https://example.org/${'a'.repeat(490)}`)).toBeNull();
+    expect(normalizeWebUrl(`https://example.org/${'é'.repeat(100)}`)).toBeNull();
+  });
+  it('refuses credentials, localhost, private and literal-IP hosts', () => {
+    for (const bad of ['https://user:pw@example.org/', 'https://user@example.org/', 'http://localhost:3000/', 'http://app.localhost/', 'http://printer.local/',
+      'http://127.0.0.1/', 'http://10.0.0.5/', 'http://169.254.169.254/latest', 'http://[::1]/', 'http://2130706433/', 'http://0x7f.1/', 'http://intranet/', 'ftp://example.org/'])
+      expect([bad, normalizeWebUrl(bad)]).toEqual([bad, null]);
   });
   it('reports every bad field', () => {
     const cols = validateFunder({ name: '', type: 'church', status: 'maybe', last_gift_amount: 'lots', last_gift_date: '30/09/2026' }).errors.map((e) => e.column);

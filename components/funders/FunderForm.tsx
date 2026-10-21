@@ -8,7 +8,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FUNDER_STATUSES, FUNDER_TYPES, STATUS_WORDS, TYPE_WORDS, validateFunder, type FieldError, type Funder, type FunderInput } from "@/lib/funders/funder";
 
-const FIELDS = [["name", "Name", "text"], ["contact", "Contact (email or phone)", "text"], ["website_url", "Website", "url"], ["rss_url", "RSS or Atom feed (optional)", "url"], ["last_gift_amount", "Last gift amount ($)", "text"], ["last_gift_date", "Last gift date", "date"], ["notes", "Notes", "text"]] as const;
+const FIELDS = [
+  ["name", "Name", "text"], ["contact", "Contact (email or phone)", "text"],
+  ["website_url", "Website", "url"], ["rss_url", "RSS or Atom feed (optional)", "url"],
+  ["last_gift_amount", "Last gift amount ($)", "text"], ["last_gift_date", "Last gift date", "date"], ["notes", "Notes", "text"],
+] as const;
 const SELECT = "h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm";
 
 /** Add or edit one funder (issue #503); `funder` set means edit. Validates in the browser, then the server checks again. */
