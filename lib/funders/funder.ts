@@ -5,15 +5,28 @@ export const FUNDER_TYPES = ['individual', 'family', 'business', 'foundation'] a
 export const FUNDER_STATUSES = ['prospect', 'asked', 'pledged', 'given'] as const;
 export type FunderType = (typeof FUNDER_TYPES)[number];
 export type FunderStatus = (typeof FUNDER_STATUSES)[number];
-export type Funder = { id: string; name: string; type: FunderType; contact: string | null; status: FunderStatus; last_gift_amount: number | null; last_gift_date: string | null; notes: string | null; updated_at: string };
-export type FunderInput = Partial<Record<'name' | 'type' | 'contact' | 'status' | 'last_gift_amount' | 'last_gift_date' | 'notes', string>>;
+export type Funder = { id: string; name: string; type: FunderType; contact: string | null; status: FunderStatus; last_gift_amount: number | null; last_gift_date: string | null; notes: string | null; website_url: string | null; rss_url: string | null; updated_at: string };
+export type FunderInput = Partial<Record<'name' | 'type' | 'contact' | 'status' | 'last_gift_amount' | 'last_gift_date' | 'notes' | 'website_url' | 'rss_url', string>>;
 export type FunderRow = Omit<Funder, 'id' | 'updated_at'>;
 export type FieldError = { column: string; message: string };
-export const FUNDER_COLS = 'id,name,type,contact,status,last_gift_amount,last_gift_date,notes,updated_at';
+export const FUNDER_COLS = 'id,name,type,contact,status,last_gift_amount,last_gift_date,notes,website_url,rss_url,updated_at';
 export const STATUS_WORDS: Record<FunderStatus, string> = { prospect: 'Prospect', asked: 'Asked', pledged: 'Pledged', given: 'Given' };
 export const TYPE_WORDS: Record<FunderType, string> = { individual: 'Individual', family: 'Family', business: 'Business', foundation: 'Foundation' };
 
 const oneOf = <T extends string>(list: readonly T[], v: string): v is T => (list as readonly string[]).includes(v);
+/** Host names that are never a funder's public site: localhost, *.local/*.internal, and any literal IP address (v4, v6 or numeric forms). */
+const PRIVATE_HOST = /^(localhost|.*\.localhost|.*\.local|.*\.internal|\[.*\]|[\d.]+|0x[0-9a-f.x]+)$/i;
+/** A public http(s) URL normalised with `new URL(v).href` (lower-case scheme and host, as the DB check expects), at most 500 characters after
+ * normalising. Refuses other schemes, user:password@ credentials, localhost and literal-IP or private hosts. Returns null when refused. */
+export function normalizeWebUrl(v: string): string | null {
+  let u: URL;
+  try { u = new URL(v.trim()); } catch { return null; }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+  const host = u.hostname.toLowerCase().replace(/\.+$/, ''); // a trailing dot (FQDN form) must not dodge the host check
+  if (u.username || u.password || !host.includes('.') || PRIVATE_HOST.test(host)) return null;
+  return u.href.length <= 500 ? u.href : null;
+}
+export const isWebUrl = (v: string): boolean => normalizeWebUrl(v) !== null;
 const MONEY = /^\$?(\d{1,3}(,\d{3})+|\d+)(\.\d{1,2})?$/, DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Checks one form row; returns the DB row or field errors. Same limits as the table's check constraints. */
@@ -27,9 +40,11 @@ export function validateFunder(input: FunderInput): { ok?: FunderRow; errors: Fi
   if (v('notes').length > 2000) err('notes', 'Notes must be 2,000 characters or fewer');
   if (amount && !MONEY.test(amount)) err('last_gift_amount', 'Last gift must be an amount like 250 or 1,500.00');
   if (date && (!DATE.test(date) || Number.isNaN(Date.parse(date)))) err('last_gift_date', 'Last gift date must be YYYY-MM-DD');
+  for (const [k, label] of [['website_url', 'Website'], ['rss_url', 'RSS or Atom feed']] as const) if (v(k) && !isWebUrl(v(k))) err(k, `${label} must be a public http(s) address`);
   if (errors.length) return { errors };
   return { ok: { name, type: type as FunderType, status: status as FunderStatus, contact: v('contact') || null, notes: v('notes') || null,
-    last_gift_amount: amount ? Number(amount.replace(/[$,]/g, '')) : null, last_gift_date: date || null }, errors };
+    last_gift_amount: amount ? Number(amount.replace(/[$,]/g, '')) : null, last_gift_date: date || null, website_url: v('website_url') ? normalizeWebUrl(v('website_url')) : null,
+    rss_url: v('rss_url') ? normalizeWebUrl(v('rss_url')) : null }, errors };
 }
 
 export type FundersCard = { saved: Funder[]; inProgress: Funder[]; total: number };

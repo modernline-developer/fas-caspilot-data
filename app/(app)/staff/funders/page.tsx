@@ -20,6 +20,7 @@ export default async function FundersPage({ searchParams }: { searchParams: Prom
             : rows.length === 0 ? <EmptyState title="No funders yet">Add the first funder or donor with the form.</EmptyState> : (
               <ul className="divide-y text-sm">{rows.map((f) => (
                 <li key={f.id} className="py-2"><span className="font-medium">{f.name}</span> · {TYPE_WORDS[f.type]} · {STATUS_WORDS[f.status]}{f.last_gift_amount !== null ? ` · last gift $${f.last_gift_amount.toLocaleString("en-US")}${f.last_gift_date ? ` on ${f.last_gift_date}` : ""}` : ""}
+                  {f.website_url ? <>{" · "}<a href={f.website_url} target="_blank" rel="noopener noreferrer" className="underline">website</a></> : null}
                   {" "}<Link href={`/staff/funders?edit=${f.id}`} className="underline">Edit</Link></li>
               ))}</ul>
             )}
