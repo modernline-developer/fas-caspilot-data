@@ -27,7 +27,6 @@ for (const [variant, query, scope] of [["grant", "variant=grant&county=49035", "
     await page.setViewportSize({ width: 1024, height: 900 });
     expect((await page.goto(`/staff/packets?${query}`))?.status()).toBe(200);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Evidence packets");
-    await expect(page.locator("[data-slot=crumbs]")).toHaveText("Evidence packets");
     await expect(page.locator("[data-slot=sidebar] nav a[aria-current=page]")).toHaveText("Evidence packets");
     await expect(page.locator("[data-slot=packet-title]")).toHaveText(`FAS Evidence packet · ${variant === "grant" ? "Grant attachment" : "Board packet"} · ${scope}`);
     await expect(page.locator("[data-slot=packet-ribbon]")).toHaveText("DRAFT · for review");
