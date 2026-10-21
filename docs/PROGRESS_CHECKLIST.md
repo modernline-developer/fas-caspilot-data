@@ -1,6 +1,6 @@
 # FAS Evidence Progress Checklist
 
-Last updated: 2026-10-21 (PR states rechecked; 34/44 unchanged)
+Last updated: 2026-10-21 (AHRF #484–#488, #476 and #451 added from GitHub merge times; #147 closed out; 34/44 unchanged)
 
 ## Summary
 
@@ -10,6 +10,17 @@ Last updated: 2026-10-21 (PR states rechecked; 34/44 unchanged)
 - **Still with George:** F-604 code is merged (#453 at 31d5466, #445 at 3569647); go-live checklist issue #442 is still open.
 - **George only (2):** F-603, F-605.
 - **George-gated:** F-505 (turn on sending); F-603 (legal opinion, BAAs); F-604 (real data load); F-605 (board launch).
+- **Non-feature merges since gap audit #454 (7):** AHRF #484–#488, mental-health grants filter #476, and `/data-sources` #451 (listed below). No feature row changes.
+
+## Merged since gap audit #454 (UTC merge times from GitHub)
+
+- AHRF citation and methodology section (#475): PR #484, squash-merged at 96a8637, 2026-10-21 02:07:56 UTC.
+- Home KPI cards show not-started until applications begin (#480): PR #485, squash-merged at 2b71f66, 2026-10-21 02:08:17 UTC.
+- AHRF allowlist, CI guard and local ingest (#477): PR #486, squash-merged at 991b9c6, 2026-10-21 02:28:26 UTC.
+- Mental health filter on grant matches: PR #476, squash-merged at 96c259f, 2026-10-21 02:43:17 UTC.
+- AHRF exports, grant packets and v2 cross-check (#479): PR #487, squash-merged at 3ea7915, 2026-10-21 05:10:06 UTC.
+- Need-map county panel shows AHRF in five sections (#478): PR #488, squash-merged at 9e637dc, 2026-10-21 06:21:37 UTC.
+- Public data sources definitions page (`/data-sources`): PR #451, squash-merged at 1f1bd84, 2026-10-21 07:09:04 UTC.
 
 ## Design system
 
@@ -55,7 +66,7 @@ Last updated: 2026-10-21 (PR states rechecked; 34/44 unchanged)
 - Docs: checklist and progress for #81 and #82, #66 done (PR #88, squash-merged at b4ed683, 2026-10-12 22:02:49 UTC).
 - Fix: signed-in error page uses the role-shell content area (PR #90, QA PASS and DESIGN APPROVED at 2f0a13f, squash-merged at d1432ad, 2026-10-12 22:55:30 UTC, refs #65). #65 stays open; its leftovers are tracked in #91, which now includes a loading-skeleton note.
 - #77 Copilot pilot: should unblock once main is merged into it (PR #90 landed the error-page layout).
-- **DS-06a2** FAS county badge, `Show FAS counties only` (`?fas=1`) filter with empty state, synthetic `fas_service_county` seed, true minus sign: PR #147 (open; QA + design pending).
+- **DS-06a2** FAS county badge, `Show FAS counties only` (`?fas=1`) filter with empty state, synthetic `fas_service_county` seed, true minus sign: PR #147, squash-merged at 13972b1, 2026-10-14 18:08:48 UTC.
 
 ## Decisions
 
