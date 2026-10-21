@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Grid, PageHeader, Stack } from "@/components/layout";
 import { HighlightsCard } from "@/components/staff/HighlightsCard";
 import { FundingCard } from "@/components/staff/FundingCard";
-import { NewsCard } from "@/components/staff/NewsCard";
+import { NewsSlot } from "@/components/staff/NewsCard";
 import { HomeTiles } from "@/components/staff/HomeTiles";
 import { TodoList } from "@/components/staff/TodoList";
 import { FreshnessChip } from "@/components/trust";
@@ -16,7 +16,6 @@ import type { FreshnessPageView } from "@/lib/freshness/query";
 import { Funding, type FundingCard as FundingData } from "@/lib/home/funding";
 import { Highlights, type Highlight } from "@/lib/home/highlights";
 import { dateEyebrow, firstName, greeting, sourceName, StaffHome, summary, vintageWords, type StaffHomeData } from "@/lib/staff/home";
-import { loadNews } from "@/lib/news/feed";
 import { createClient } from "@/lib/supabase/server";
 import { GLOSSARY } from "@/lib/trust/glossary";
 import { cn } from "@/lib/utils";
@@ -55,7 +54,7 @@ function PublicSources({ view }: { view: FreshnessPageView | null }) {
 
 /** A role's home (DS-10a): dated eyebrow, greeting, one sentence about the quarter, three KPI cards, then public sources beside that role's quick links. */
 export async function HomePage({ heading, links, actions, tag }: Props) {
-  const now = new Date(), newsLoad = loadNews();
+  const now = new Date();
   let data: StaffHomeData | null = null, name: string | null = null, highlights: Highlight[] | null = null, funding: FundingData | null = null;
   try {
     const client = await createClient();
@@ -72,7 +71,6 @@ export async function HomePage({ heading, links, actions, tag }: Props) {
   } catch (e) {
     console.error(`[${tag}] load failed`, { message: e instanceof Error ? e.message : "unknown" });
   }
-  const news = await newsLoad;
   const period = data?.period ?? latestCompleteQuarter(now), id = `${tag}-links`;
   return (
     <Stack gap={8}>
@@ -87,7 +85,7 @@ export async function HomePage({ heading, links, actions, tag }: Props) {
       <HomeTiles cards={StaffHome.cards(data?.metrics ?? null, period)} period={period} href={`/${tag}`} />
       <Grid cols={2}>
         <HighlightsCard items={highlights} />
-        <NewsCard view={news} />
+        <NewsSlot />
       </Grid>
       <FundingCard card={funding} />
       <TodoList view={data?.todo ?? null} />
