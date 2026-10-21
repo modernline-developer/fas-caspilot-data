@@ -191,7 +191,7 @@ SELECT s.id, v.code, '49035', v.period, v.val, v.unit, v.vintage, 'a4780000-0000
   ('hrsa-ahrf','lo_birth_wgt_3yr_avg_23',10,'count','2021-2023','AHRF 2024-25'), ('hrsa-ahrf','disbld_civ_nonnstl_lt18_23',20,'count','2019-2023','AHRF 2024-25'), ('hrsa-ahrf','disbld_civ_nonnstl_lt18_pct_23',3,'percent','2019-2023','AHRF 2024-25'),
   ('hrsa-ahrf','disbld_civ_nonnstl_18_64_23',0,'count','2019-2023','AHRF 2024-25'), ('hrsa-ahrf','disbld_civ_nonnstl_18_64_pct_23',0,'percent','2019-2023','AHRF 2024-25'), ('hrsa-ahrf','hhld_publc_assistnc_incom_23',5,'count','2019-2023','AHRF 2024-25'),
   ('hrsa-ahrf','food_stamp_recpnt_snap_est_22',20,'count','2022','AHRF 2024-25'), ('hrsa-ahrf','unemply_rate_ge16_24',5,'percent','2024','AHRF 2024-25'), ('hrsa-ahrf','rural_urban_contnm_23',1,'code','2023','AHRF 2024-25'),
-  ('hrsa-ahrf','popn_est_24',20000,'count','2024','AHRF 2024-25'), ('hrsa-hpsa-mh','mh_hpsa_designated',1,'count','2026-10-01','2026-10-01'), ('census-saipe','child_poverty_rate',20,'percent','2023','2023'), ('census-sahie','uninsured_rate',4,'percent','2022','2022')
+  ('hrsa-ahrf','popn_est_24',20000,'count','2024','AHRF 2024-25'), ('hrsa-hpsa-mh','mh_hpsa_designated',1,'count','2026-10-01','2026-10-01'), ('census-saipe','child_poverty_rate',20,'percent','2023-seed','2023'), ('census-sahie','uninsured_rate',4,'percent','2022','2022')
 ) AS v(source, code, val, unit, period, vintage) JOIN source_registry s ON s.name = v.source
 ON CONFLICT (source_id, indicator_code, geo_fips, period, vintage) DO NOTHING;
 -- FAS service counties: all 29 Utah counties come from migration 20261018060000_f211_service_area_all_utah.sql (D-043), not the seed.
