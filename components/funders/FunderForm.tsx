@@ -26,7 +26,8 @@ export function FunderForm({ funder }: { funder?: Funder }) {
     if (body.errors) setErrors(body.errors); else if (!res.ok) setFailure(body.error ?? "Could not save"); else { setErrors([]); setSaved(v.ok.name); router.refresh(); }
   }
   if (saved) return <GrantCard title={title} slot="funder-form"><Done text={`Saved ${saved}`} /><Button type="button" variant="outline" onClick={() => setSaved(null)}>{funder ? "Edit again" : "Add another"}</Button></GrantCard>;
-  const err = (k: string) => errors.find((x) => x.column === k)?.message, Err = ({ k }: { k: string }) => (err(k) ? <p id={`fu-${k}-err`} className="mt-1 text-sm text-destructive">{err(k)}</p> : null);
+  const err = (k: string) => errors.find((x) => x.column === k)?.message;
+  const errLine = (k: string) => (err(k) ? <p id={`fu-${k}-err`} className="mt-1 text-sm text-destructive">{err(k)}</p> : null);
   const val = (k: keyof Funder) => (funder?.[k] == null ? undefined : String(funder[k]));
   return (
     <GrantCard title={title} slot="funder-form">
@@ -35,10 +36,10 @@ export function FunderForm({ funder }: { funder?: Funder }) {
         {failure ? <Problem text={failure} /> : null}
         {FIELDS.map(([k, label, type]) => (
           <div key={k}><Label htmlFor={`fu-${k}`}>{label}{k === "name" ? <span className="text-muted-foreground"> (Required)</span> : null}</Label>
-            <Input id={`fu-${k}`} name={k} type={type} defaultValue={val(k)} aria-invalid={err(k) ? true : undefined} aria-describedby={err(k) ? `fu-${k}-err` : undefined} /><Err k={k} /></div>
+            <Input id={`fu-${k}`} name={k} type={type} defaultValue={val(k)} aria-invalid={err(k) ? true : undefined} aria-describedby={err(k) ? `fu-${k}-err` : undefined} />{errLine(k)}</div>
         ))}
-        <div><Label htmlFor="fu-type">Type</Label><select id="fu-type" name="type" defaultValue={val("type") ?? "individual"} className={SELECT}>{FUNDER_TYPES.map((t) => <option key={t} value={t}>{TYPE_WORDS[t]}</option>)}</select><Err k="type" /></div>
-        <div><Label htmlFor="fu-status">Status</Label><select id="fu-status" name="status" defaultValue={val("status") ?? "prospect"} className={SELECT}>{FUNDER_STATUSES.map((s) => <option key={s} value={s}>{STATUS_WORDS[s]}</option>)}</select><Err k="status" /></div>
+        <div><Label htmlFor="fu-type">Type</Label><select id="fu-type" name="type" defaultValue={val("type") ?? "individual"} className={SELECT}>{FUNDER_TYPES.map((t) => <option key={t} value={t}>{TYPE_WORDS[t]}</option>)}</select>{errLine("type")}</div>
+        <div><Label htmlFor="fu-status">Status</Label><select id="fu-status" name="status" defaultValue={val("status") ?? "prospect"} className={SELECT}>{FUNDER_STATUSES.map((s) => <option key={s} value={s}>{STATUS_WORDS[s]}</option>)}</select>{errLine("status")}</div>
         <Button type="submit" loading={busy}>Save funder</Button>
       </form>
     </GrantCard>
