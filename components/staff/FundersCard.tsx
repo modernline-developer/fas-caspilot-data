@@ -1,0 +1,22 @@
+import Link from "next/link";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { STATUS_WORDS, type FundersCard as Data, type Funder } from "@/lib/funders/funder";
+
+const List = ({ title, rows }: { title: string; rows: Funder[] }) => (
+  <div><h3 className="font-medium">{title}</h3>{rows.length === 0 ? <p className="text-muted-foreground">None right now.</p>
+    : <ul>{rows.map((f) => <li key={f.id}>{f.name} · {STATUS_WORDS[f.status]}</li>)}</ul>}</div>
+);
+/** Funders & Donors card (issue #503), mirroring the grants card: liked/saved and in progress; null is a failed load. */
+export function FundersCard({ data }: { data: Data | null }) {
+  return (
+    <section aria-labelledby="home-funders" data-slot="home-funders"><Card className="h-full">
+      <CardHeader><CardTitle><h2 id="home-funders" className="text-xl font-semibold">Funders & Donors</h2></CardTitle></CardHeader>
+      <CardContent className="flex flex-col gap-3 text-sm">
+        {!data ? <p className="text-muted-foreground">Funders could not be loaded right now.</p>
+          : data.total === 0 ? <p className="text-muted-foreground">No funders or donors recorded yet.</p>
+          : <><List title="Liked / saved" rows={data.saved} /><List title="In progress (asked or pledged)" rows={data.inProgress} /></>}
+        <Link href="/staff/funders" className="self-start underline underline-offset-4">{data?.total ? "Open Funders & Donors" : "Add a funder"}</Link>
+      </CardContent>
+    </Card></section>
+  );
+}
