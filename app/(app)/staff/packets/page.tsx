@@ -15,7 +15,7 @@ import { type GrantAsk, loadGrantAsks } from "@/lib/packets/asks";
 import { VARIANT_LABEL, type Packet } from "@/lib/packets/model";
 import { CONTROL_HINTS, DOWNLOAD_HINTS } from "@/lib/packets/words";
 import { PacketQuery, parsePacketParams } from "@/lib/packets/query";
-import { createClient } from "@/lib/supabase/server";
+import { getVerifiedUser } from "@/lib/supabase/server";
 import { COUNTIES } from "@/lib/synthetic/generate";
 
 export const dynamic = "force-dynamic";
@@ -41,7 +41,7 @@ export default async function PacketsPage({ searchParams }: { searchParams: Prom
   const county = variant === "grant" ? scope.county : undefined, opportunity = scope.opportunity; // F-403b: kept across Update and the downloads
   let packet: Packet | null = null, asks: GrantAsk[] | null = null, errorId: string | undefined, violations: Violation[] = [];
   try {
-    const client = await createClient(), user = client ? (await client.auth.getUser()).data.user : null;
+    const { supabase: client, user } = await getVerifiedUser();
     const meta = user?.app_metadata ?? {}, staff = meta.role === "admin" || meta.role === "staff";
     const actor = user && staff && typeof meta.org_id === "string" ? { userId: user.id, orgId: meta.org_id } : null;
     packet = client ? await PacketQuery.load(client, variant, scope, now, actor) : null;

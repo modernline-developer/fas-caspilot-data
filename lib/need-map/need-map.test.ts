@@ -123,7 +123,11 @@ describe('NeedMapQuery.build', () => {
 });
 
 describe('NeedMapQuery.load', () => {
-  const result = (error: { message: string } | null) => Object.assign(Promise.resolve({ data: [], error }), { order: () => ({ range: async () => ({ data: [], error }) }) });
+  type Chain = { order: () => Chain; range: () => Promise<{ data: never[]; error: { message: string } | null }>; then: (ok: (v: unknown) => unknown) => Promise<unknown> };
+  const result = (error: { message: string } | null): Chain => {
+    const q: Chain = { order: () => q, range: async () => ({ data: [], error }), then: (ok) => Promise.resolve({ data: [], error }).then(ok) };
+    return q;
+  };
   const fake = (error: { message: string } | null) => ({ from: () => ({ select: () => result(error) }) }) as never;
 
   it('throws on any query error and builds otherwise', async () => {
