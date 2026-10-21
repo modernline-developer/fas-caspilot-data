@@ -11,6 +11,7 @@ const EYEBROW = "text-xs font-semibold uppercase tracking-wide text-muted-foregr
 const BLURB: Record<(typeof GROUPS)[number], string> = {
   "Need data": "County-level public statistics that describe the families FAS serves. They feed the county need map, the need score and evidence packets.",
   "Grants and funders": "Federal and nonprofit records about funding. They feed grant matching, past-winner research and FAS's own federal eligibility check.",
+  "News": "Public news headlines on the topics FAS works in. They feed the news card on the home page.",
 };
 
 export default async function DataSourcesPage() {
