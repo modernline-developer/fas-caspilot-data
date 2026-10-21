@@ -1,13 +1,16 @@
 /** SSRF-safe GET for the funder watch (issue #503). Every URL, the first and each redirect hop (at most MAX_REDIRECTS), must be http(s)
  * with no credentials, and every address its host resolves to must be public. Redirects are followed by hand so each hop is re-checked.
- * The body is read as a stream and cut at MAX_BYTES. Known limit: fetch re-resolves DNS after our check, so a host that rebinds between
- * the two lookups is not caught; pinning the address needs a custom dispatcher. */
+ * The body is read as a stream and cut at MAX_BYTES. DNS rebinding: each hop resolves once, and the request goes through an undici Agent whose
+ * connect lookup returns only that checked address, so the socket can't reach a different one. SNI and Host stay the URL's hostname. */
 import { lookup as dnsLookup } from 'node:dns/promises';
-import { isIP } from 'node:net';
+import { isIP, type LookupFunction } from 'node:net';
+import { Agent, fetch as undiciFetch } from 'undici';
 
 export const MAX_REDIRECTS = 3;
 export type Lookup = (host: string) => Promise<string[]>;
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
+/** undici's fetch, which accepts the pinned `dispatcher` below. Use it (or a mock) as the `fetcher` for safeGet. */
+export const pinnedFetch = undiciFetch as unknown as Fetch;
 export const systemLookup: Lookup = async (host) => (await dnsLookup(host, { all: true, verbatim: true })).map((a) => a.address);
 
 const v4Private = (ip: string): boolean => {
@@ -38,14 +41,25 @@ export function isPrivateAddress(ip: string): boolean {
   return (g[0] & 0xfe00) === 0xfc00 || (g[0] & 0xffc0) === 0xfe80 || (g[0] & 0xff00) === 0xff00;    // ULA, link-local, multicast
 }
 
-/** Throws unless the URL is http(s), carries no credentials, and every resolved address is public. */
-export async function assertPublicUrl(url: URL, lookup: Lookup): Promise<void> {
+/** Throws unless the URL is http(s), carries no credentials, and every resolved address is public. Returns the address to pin. */
+export async function assertPublicUrl(url: URL, lookup: Lookup): Promise<string> {
   if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error(`blocked scheme ${url.protocol}`);
   if (url.username || url.password) throw new Error('blocked credentials in URL');
   const host = url.hostname.replace(/^\[|\]$/g, '');
   const addrs = isIP(host) ? [host] : await lookup(host).catch(() => { throw new Error('DNS lookup failed'); });
   if (!addrs.length || addrs.some(isPrivateAddress)) throw new Error('blocked private address');
+  return addrs[0];
 }
+
+/** A socket lookup that ignores the hostname and answers only the checked address (no second DNS query). */
+export function pinnedLookup(address: string): LookupFunction {
+  const family = isIP(address);
+  return ((_host: string, opts: { all?: boolean } | undefined, cb: (...a: unknown[]) => void) => {
+    if (opts?.all) cb(null, [{ address, family }]); else cb(null, address, family);
+  }) as unknown as LookupFunction;
+}
+/** Dispatcher that connects to exactly `address`; undici still sends the URL's hostname as SNI and Host. */
+export const pinnedAgent = (address: string): Agent => new Agent({ connect: { lookup: pinnedLookup(address) } });
 
 /** Reads at most `max` bytes of the body; cancels the stream once the cap is reached. */
 export async function readCapped(res: Response, max: number): Promise<string> {
@@ -65,8 +79,8 @@ export async function readCapped(res: Response, max: number): Promise<string> {
 export async function safeGet(fetcher: Fetch, start: string, init: RequestInit, lookup: Lookup): Promise<{ res: Response; url: string }> {
   let url = new URL(start);
   for (let hop = 0; ; hop++) {
-    await assertPublicUrl(url, lookup);
-    const res = await fetcher(url.href, { ...init, redirect: 'manual' });
+    const address = await assertPublicUrl(url, lookup);
+    const res = await fetcher(url.href, { ...init, redirect: 'manual', dispatcher: pinnedAgent(address) } as RequestInit);
     const loc = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null;
     if (!loc) return { res, url: url.href };
     if (hop >= MAX_REDIRECTS) throw new Error('too many redirects');

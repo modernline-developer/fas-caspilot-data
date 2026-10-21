@@ -85,3 +85,20 @@ describe('latestUpdates', () => {
       { funder: 'Test Fund', title: 'A', link: 'https://a.test/1', date: '2026-10-21' }, { funder: 'Other', title: 'C', link: 'https://b.test/2', date: '2026-10-19' }]);
   });
 });
+
+describe('runWatch limits', () => {
+  const PUB = async () => ['93.184.216.34'];
+  const rows = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `f${i}`, org_id: 'o1', website_url: `https://h${i}.test/`, rss_url: null }));
+  const db = (data: unknown[]) => ({ from: (t: string) => (t === 'funder' ? { select: () => ({ or: async () => ({ data, error: null }) }) }
+    : { upsert: () => ({ select: async () => ({ data: [], error: null }) }) }) }) as unknown as SupabaseClient;
+  it('reports Retry-After on 429 and skips a funder whose URL is private', async () => {
+    const f = async (u: string) => (u.endsWith('robots.txt') ? new Response('') : new Response('', { status: 429, headers: { 'retry-after': '120' } }));
+    const r = await runWatch(db([...rows(1), { id: 'bad', org_id: 'o1', website_url: 'http://169.254.169.254/', rss_url: null }]), f, new Date(), PUB);
+    expect(r.skipped).toEqual([{ funder_id: 'f0', reason: 'HTTP 429, retry after 120s' }, { funder_id: 'bad', reason: 'blocked private address' }]);
+  });
+  it('caps hosts per run so the route stays under its 300 s limit', async () => {
+    const r = await runWatch(db(rows(45)), async () => new Response('<title>t</title>'), new Date(), PUB);
+    expect(r.checked).toBe(40);
+    expect(r.skipped.filter((s) => s.reason.startsWith('run limit')).length).toBe(5);
+  });
+});
