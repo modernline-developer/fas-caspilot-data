@@ -6,3 +6,4 @@
 - QA follow-up: the SSRF-safe fetch helper (manual redirects, public-DNS check, streaming 1 MB cap, DNS pinning) moved to its own PR, `cursor/funders-safe-fetch`, which this PR now stacks on (D-012 split). Here: the watch run loop uses it with undici's fetch, so every request is pinned to the checked address.
 - Run limits: a 429 records its Retry-After; each run fetches at most 40 hosts within a 240 s budget, and the start rotates daily. Tests moved to lib/funders/watch.test.ts.
 - Composite FK (funder_id, org_id) → funder(id, org_id) on funder_updates (migration 20261021192500), plus a DB test.
+- QA follow-up: idempotent funder_updates migrations (IF NOT EXISTS, guarded FK via DO block, DROP POLICY IF EXISTS); robots.txt 5xx/network error = disallow, 4xx = allow (RFC 9309). Optional fetch hardening (close per-hop Agent; SIIT, fec0::/10, TEST-NET) left out: it took the PR over 400 lines.

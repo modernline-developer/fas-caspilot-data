@@ -69,6 +69,20 @@ describe('runWatch', () => {
     const down = vi.fn(async (u: string) => (u.endsWith('robots.txt') ? new Response('', { status: 404 }) : new Response('x', { status: 503 })));
     expect((await runWatch(db([]), down, undefined, PUB)).skipped.map((s) => s.reason)).toContain('HTTP 503');
   });
+  it('robots.txt 5xx or a network error means disallow all; 4xx means allow (RFC 9309)', async () => {
+    const one = [{ id: 'f1', org_id: 'o1', website_url: 'https://a.test/', rss_url: null }];
+    const oneDb = { from: (t: string) => t === 'funder' ? { select: () => ({ or: async () => ({ data: one, error: null }) }) }
+      : { upsert: () => ({ select: async () => ({ data: [{ id: 'u1' }], error: null }) }) } } as unknown as SupabaseClient;
+    const with_ = (robots: () => Promise<Response>) => vi.fn(async (u: string) => (u.endsWith('robots.txt') ? robots() : new Response(RSS, { status: 200 })));
+    for (const status of [500, 503]) {
+      const f = with_(async () => new Response('', { status }));
+      expect((await runWatch(oneDb, f, undefined, PUB)).skipped).toEqual([{ funder_id: 'f1', reason: 'disallowed by robots.txt' }]);
+      expect(f).toHaveBeenCalledTimes(1);
+    }
+    const net = with_(async () => { throw new TypeError('fetch failed'); });
+    expect((await runWatch(oneDb, net, undefined, PUB)).skipped).toEqual([{ funder_id: 'f1', reason: 'disallowed by robots.txt' }]);
+    for (const status of [401, 403, 404]) expect((await runWatch(oneDb, with_(async () => new Response('', { status })), undefined, PUB)).checked).toBe(1);
+  });
   it('the ingest route needs the bearer token', async () => {
     const env = { INGEST_TOKEN: 'not-a-secret' };
     expect((await handleFunderWatch(new Request('http://x', { method: 'POST' }), { env })).status).toBe(401);
