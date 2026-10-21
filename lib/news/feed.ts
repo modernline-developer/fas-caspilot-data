@@ -4,6 +4,8 @@
 export type NewsItem = { title: string; url: string; source: string; date: string; topic: string };
 export type NewsView = { state: 'items' | 'stale' | 'empty'; items: NewsItem[] };
 export const REVALIDATE_SECONDS = 3 * 60 * 60, GAP_MS = 5_500;
+/** Empty or failed runs are cached briefly so visitors do not re-pay the paced queries; a render waits at most FIRST_WAIT_MS. */
+export const EMPTY_TTL_MS = 20 * 60 * 1000, FIRST_WAIT_MS = 2_500, QUERY_TIMEOUT_MS = 6_000;
 /** Grouped OR terms, then the qualifier: GDELT reads `(a OR b) c` as "a or b, and c". `title` is the light headline filter. */
 export type Topic = { topic: string; terms: string[]; and?: string; title: RegExp };
 export const TOPICS: Topic[] = [
@@ -51,7 +53,7 @@ async function fetchAllTopics(fetcher: Fetch = fetch, limit = 8, wait: (ms: numb
   for (const [i, t] of TOPICS.entries()) {
     if (i > 0) await wait(GAP_MS);
     try {
-      const res = await fetcher(feedUrl(t), { next: { revalidate: REVALIDATE_SECONDS }, signal: AbortSignal.timeout(10_000) });
+      const res = await fetcher(feedUrl(t), { next: { revalidate: REVALIDATE_SECONDS }, signal: AbortSignal.timeout(QUERY_TIMEOUT_MS) });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       lists.push(parseGdelt(await res.text(), t));
     } catch (e) {
@@ -59,15 +61,18 @@ async function fetchAllTopics(fetcher: Fetch = fetch, limit = 8, wait: (ms: numb
     }
   }
   const items = merge(lists, limit);
-  if (items.length) { lastGood = items; lastAt = Date.now(); }
+  if (items.length) lastGood = items;
+  lastAt = Date.now();
   return items;
 }
-/** Fresh cache (< revalidate) is served without any request. With older items, a refresh starts in the background and the page gets those items
- * now, so the paced queries (about 25 s) never hold up a render twice. With nothing cached, the first render waits for the run. */
-export async function loadNews(fetcher: Fetch = fetch, limit = 8, wait: (ms: number) => Promise<unknown> = pause): Promise<NewsView> {
-  if (lastGood.length && Date.now() - lastAt < REVALIDATE_SECONDS * 1000) return { state: 'items', items: lastGood };
+/** Fresh items (< revalidate) or a recent empty run (< EMPTY_TTL_MS) are served without any request. Otherwise a refresh runs in the
+ * background: older items are served at once; with nothing cached the render waits at most FIRST_WAIT_MS, then shows the empty card. */
+export async function loadNews(fetcher: Fetch = fetch, limit = 8, wait: (ms: number) => Promise<unknown> = pause, firstWait = FIRST_WAIT_MS): Promise<NewsView> {
+  const age = Date.now() - lastAt;
+  if (lastAt && age < (lastGood.length ? REVALIDATE_SECONDS * 1000 : EMPTY_TTL_MS)) return lastGood.length ? { state: 'items', items: lastGood } : { state: 'empty', items: [] };
   const run: Promise<NewsItem[]> = running ?? (running = fetchAllTopics(fetcher, limit, wait).finally(() => { running = null; }));
-  if (lastGood.length) { void run.catch(() => {}); return { state: 'stale', items: lastGood }; }
-  const items = await run;
+  void run.catch(() => {});
+  if (lastGood.length) return { state: 'stale', items: lastGood };
+  const items = await Promise.race([run, new Promise<NewsItem[]>((r) => setTimeout(() => r([]), firstWait))]);
   return items.length ? { state: 'items', items } : { state: 'empty', items: [] };
 }
