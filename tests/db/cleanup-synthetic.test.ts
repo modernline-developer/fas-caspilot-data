@@ -49,7 +49,9 @@ describe('cleanup-synthetic against local Supabase (issue 481)', () => {
     expect(out).toContain(`know_after=${beforeKnow}`);
 
     expect(Number(psql("SELECT count(*) FROM opportunity WHERE external_id LIKE 'syn-%'"))).toBe(beforeSyn);
+    expect(Number(psql("SELECT count(*) FROM source_registry WHERE name = 'example-monthly-source'"))).toBe(1);
     expect(Number(psql('SELECT count(*) FROM application_draft_edit'))).toBe(beforeEdits);
+    expect(Number(psql("SELECT count(*) FROM auth.users WHERE email = 'admin@example.test'"))).toBe(1);
     const editId = psql('SELECT application_draft_id FROM application_draft_edit LIMIT 1');
     expect(() => psql(`DELETE FROM application_draft_edit WHERE application_draft_id = '${editId}'`)).toThrow(/append-only/);
   });

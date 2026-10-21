@@ -58,6 +58,8 @@ describe('cleanup-synthetic script (issue 481)', () => {
     const all = Object.fromEntries(STEPS.map((s) => [s.name, 1]));
     expect(checkCounts(all, all)).toEqual([]);
     expect(checkCounts({ ...all, case: 2 }, all)).toEqual(['case: expected 1, found 2']);
+    expect(checkCounts(all, { case: 1 }).length).toBe(STEPS.length - 1);
+    expect(checkCounts(all, { ...all, provider: undefined })).toEqual(['provider: expected missing, found 1']);
     expect(parseExpect(['--apply', '--expect=case:200,provider:12'])).toEqual({ case: 200, provider: 12 });
     expect(EXPECTED_FAS_DEV).toMatchObject({ case: 200, provider: 12, upload_batch: 1, need_score_config: 1, match_result: 0, application_draft: 0 });
   });
