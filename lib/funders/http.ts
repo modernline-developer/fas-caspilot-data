@@ -5,7 +5,7 @@ import { FUNDER_COLS, validateFunder, type FunderInput } from './funder';
 const json = (body: unknown, status: number) => Response.json(body, { status });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** POST /api/funders `{ row }` adds; `{ id, row }` edits. Admin or staff, org-scoped by RLS; same auth as the foundation form. */
+/** POST /api/staff/funders `{ row }` adds; `{ id, row }` edits. Admin or staff, org-scoped by RLS; same auth as the foundation form. */
 export async function postFunder(request: Request, client: SupabaseClient | null, now = new Date()): Promise<Response> {
   const auth = await FoundationHttp.auth(client);
   if (auth instanceof Response) return auth;

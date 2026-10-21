@@ -25,7 +25,7 @@ describe('fundersCard', () => {
   });
 });
 
-describe('POST /api/funders', () => {
+describe('POST /api/staff/funders', () => {
   const user = { id: 'u1', app_metadata: { role: 'staff', org_id: 'o1' } };
   const client = (role = 'staff') => {
     const calls: unknown[] = [], chain: Record<string, unknown> = {};
@@ -33,7 +33,7 @@ describe('POST /api/funders', () => {
     chain.maybeSingle = vi.fn(async () => ({ data: { id: 'f1' }, error: null }));
     return { calls, c: { auth: { getUser: async () => ({ data: { user: { ...user, app_metadata: { ...user.app_metadata, role } } } }) }, from: () => chain } as unknown as SupabaseClient };
   };
-  const req = (body: unknown) => new Request('http://x/api/funders', { method: 'POST', body: JSON.stringify(body) });
+  const req = (body: unknown) => new Request('http://x/api/staff/funders', { method: 'POST', body: JSON.stringify(body) });
   it('inserts with the caller org and edits by id', async () => {
     const a = client();
     expect((await postFunder(req({ row: { name: 'Test Co', type: 'business' } }), a.c)).status).toBe(201);

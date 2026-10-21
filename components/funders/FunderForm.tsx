@@ -20,7 +20,7 @@ export function FunderForm({ funder }: { funder?: Funder }) {
     const row = Object.fromEntries(new FormData(e.currentTarget).entries()) as FunderInput, v = validateFunder(row);
     if (!v.ok) return setErrors(v.errors);
     setBusy(true);
-    const res = await fetch("/api/funders", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(funder ? { id: funder.id, row } : { row }) });
+    const res = await fetch("/api/staff/funders", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(funder ? { id: funder.id, row } : { row }) });
     const body = (await res.json().catch(() => ({}))) as { errors?: FieldError[]; error?: string };
     setBusy(false);
     if (body.errors) setErrors(body.errors); else if (!res.ok) setFailure(body.error ?? "Could not save"); else { setErrors([]); setSaved(v.ok.name); router.refresh(); }
