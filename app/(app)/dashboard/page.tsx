@@ -13,20 +13,28 @@ import { describeFilters, parseFilters, type SearchParams } from "@/lib/dashboar
 import { MetricsQuery } from "@/lib/dashboard/metrics-query";
 import { DashboardQuery, type DashboardData } from "@/lib/dashboard/query";
 import { createClient } from "@/lib/supabase/server";
+import { COUNTIES } from "@/lib/synthetic/generate";
 
 export const dynamic = "force-dynamic";
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const now = new Date();
   const params = await searchParams;
-  let data: DashboardData | null = null, client: Awaited<ReturnType<typeof createClient>> = null;
+  const filters = parseFilters(params, now, COUNTIES.map((c) => c.fips));
+  let data: DashboardData | null = null;
+  let metrics: Awaited<ReturnType<typeof MetricsQuery.load>> | null = null;
+  let aggregates: Awaited<ReturnType<typeof AggregatesQuery.load>> | null = null;
   try {
-    client = await createClient();
-    data = client ? await DashboardQuery.load(client, now) : null;
+    const client = await createClient();
+    if (client) {
+      [data, metrics, aggregates] = await Promise.all([
+        DashboardQuery.load(client, now),
+        MetricsQuery.load(client, filters),
+        AggregatesQuery.load(client, filters.period),
+      ]);
+    }
   } catch (e) {
     console.error("[dashboard] load failed", { message: e instanceof Error ? e.message : "unknown" });
   }
-  const filters = parseFilters(params, now, data?.counties.map((c) => c.fips));
-  const [metrics, aggregates] = client && data ? await Promise.all([MetricsQuery.load(client, filters), AggregatesQuery.load(client, filters.period)]) : [null, null];
   const county = data?.counties.find((c) => c.fips === filters.county)?.name ?? null;
   const [m1, ...rest] = METRIC_CARDS, o1 = METRIC_CARDS.find((c) => c.id === "o1");
   const card = (c: (typeof METRIC_CARDS)[number]) => <MetricCard key={c.id} card={c} {...metricProps(c.id, metrics, filters)} />;
