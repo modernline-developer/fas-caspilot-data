@@ -50,12 +50,10 @@ describe('ahrf county panel', () => {
     expect(at(pub, 'hpsa_prim_care_25')?.value).toBe('Whole');
     expect(at(pub, 'hpsa_crosscheck')?.value).toBe('Matches');
   });
-  it('shows staff the raw counts and the v2 mismatch flag', () => {
-    expect(at(ahrfPanel(rows({ child_poverty_rate: 20 }), '49035', 'staff', SCORES), 'mismatch')?.value).toBe('Yes');
+  it('shows staff the raw counts and no AHRF vs need score v2 mismatch row (sources differ in year; v2 is unused)', () => {
     expect(at(ahrfPanel(rows(), '49035', 'staff', SCORES), 'np_npi_24', 'count')?.value).toBe('22');
-    expect(at(ahrfPanel(rows(), '49035', 'staff', SCORES), 'mismatch')?.value).toBe('No');
-    const vintage = rows().map((r) => r.indicator_code === 'child_poverty_rate' ? { ...r, vintage: '2024', value: 20 } : r);
-    expect(at(ahrfPanel(vintage, '49035', 'staff', SCORES), 'mismatch')?.value).toBe('No');
+    for (const over of [{}, { child_poverty_rate: 20 }] as Record<string, number>[]) expect(at(ahrfPanel(rows(over), '49035', 'staff', SCORES), 'mismatch')).toBeUndefined();
+    expect(JSON.stringify(ahrfPanel(rows(), '49035', 'staff', SCORES))).not.toContain('v2 mismatch');
   });
   it('suppresses 1–10 and derived rates, keeps 0, and uses Not published for a missing value', () => {
     expect(per10k(22, 11000)).toBe(20);

@@ -32,7 +32,6 @@ const COUNTS: [string, string][] = [
   ['food_stamp_recpnt_snap_est_22', 'SNAP recipients'], ['hhld_publc_assistnc_incom_23', 'Households with public assistance'], ['hhld_ssi_23', 'Households with SSI'],
 ];
 /** v2 inputs we store. Families 5-17 has no SAIPE series here, so it is not compared. */
-const PAIRS = [['pers_povty_0_17_pct_23', 'child_poverty_rate'], ['pers_noins_lt19_pct_22', 'uninsured_rate']] as const;
 type Cell = { value: number | null; vintage: string };
 export function ahrfAudience(role: unknown): Audience { return role === 'admin' || role === 'staff' ? 'staff' : 'public'; }
 const num = (v: number | string | null | undefined): number | null => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
@@ -42,7 +41,6 @@ const fmt = (n: number): string => { const r = Math.round(n * 10) / 10; return N
 const hiddenCount = (n: number): boolean => n > 0 && n < 11;
 const val = (map: Map<string, Cell>, code: string): number | null => map.get(code)?.value ?? null;
 const median = (xs: number[]): number | null => { if (!xs.length) return null; const s = [...xs].sort((a, b) => a - b), i = Math.floor(s.length / 2); return s.length % 2 ? s[i]! : (s[i - 1]! + s[i]!) / 2; };
-const fieldYear = (code: string): string | null => yearOf(AHRF_GROUPS.find((g) => (g.fields as readonly string[]).includes(code))?.year ?? '');
 /** Count per 10,000 residents, using `popn_est_24`. */
 export function per10k(count: number, pop: number): number { return (count / pop) * 10000; }
 function shown(n: number | null, pop: number | null, rate: boolean): string {
@@ -84,15 +82,6 @@ const rucc = (n: number | null): string => (n != null && RUCC[n] ? `${n} · ${RU
 const popText = (pop: number | null): string => (pop == null || pop < 0 ? AHRF_MISSING : pop === 0 ? '0' : hiddenCount(pop) ? AHRF_HIDDEN : Math.round(pop).toLocaleString('en-US'));
 const cell = (code: string, label: string, value: string, kind: AhrfKind): AhrfRow => ({ code, label, value, suppressed: value === AHRF_HIDDEN, kind });
 const section = (id: string, title: string, rows: AhrfRow[], note?: string): AhrfSectionModel => ({ id, title, rows, sources: sourcesFor(rows.map((r) => r.code)), ...(note ? { note } : {}) });
-/** Same at one decimal. A different source year is a vintage gap, not a mismatch. */
-function mismatch(map: Map<string, Cell>): string {
-  const pairs = PAIRS.filter(([a, b]) => {
-    const ay = fieldYear(a), by = yearOf(map.get(b)?.vintage ?? '');
-    return val(map, a) != null && val(map, b) != null && ay != null && by != null && ay === by;
-  });
-  if (!pairs.length) return AHRF_MISSING;
-  return pairs.some(([a, b]) => Math.round(val(map, a)! * 10) !== Math.round(val(map, b)! * 10)) ? 'Yes' : 'No';
-}
 function validation(fips: string, maps: Map<string, Map<string, Cell>>, counties: ScoredCounty[]): string {
   const scores = counties.map((c) => c.score).filter((n): n is number => n != null);
   const score = counties.find((c) => c.fips === fips)?.score ?? null;
@@ -135,7 +124,6 @@ export function ahrfPanel(rows: AhrfIndicator[], fips: string, audience: Audienc
   if (audience === 'staff') {
     sections.push(section('staff', 'Staff detail', [
       ...COUNTS.map(([code, label]) => cell(code, label, shown(g(code), null, false), 'count')),
-      cell('mismatch', 'AHRF and need score v2 mismatch', mismatch(v), 'flag'),
       cell('validation', 'High need with no shortage area, or the reverse', validation(fips, maps, counties), 'flag'),
     ], CMHC_NOTE));
   }

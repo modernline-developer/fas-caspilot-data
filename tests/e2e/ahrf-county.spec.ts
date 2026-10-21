@@ -20,7 +20,7 @@ test("signed out need map has no AHRF counts or mismatch flag", async ({ page })
   await expect(page.locator("[data-kind=count]")).toHaveCount(0);
 });
 
-test("board sees rates and the citation; staff also sees counts, the CMHC note, and the mismatch flag", async ({ page }) => {
+test("board sees rates and the citation; staff also sees counts and the CMHC note, with no mismatch row", async ({ page }) => {
   await signIn(page, "board@example.test");
   await page.goto(COUNTY);
   const panel = page.locator("[data-slot=ahrf-panel]");
@@ -44,7 +44,8 @@ test("board sees rates and the citation; staff also sees counts, the CMHC note, 
   await signIn(page, "staff@example.test");
   await page.goto(COUNTY);
   const staff = page.locator("[data-section=staff]");
-  await expect(staff.locator("[data-code=mismatch]")).toContainText("Yes");
+  await expect(staff.locator("[data-code=mismatch]")).toHaveCount(0);
+  await expect(staff).not.toContainText(FLAG);
   await expect(staff.locator("[data-code=comn_mentl_hlth_ctr_24]")).toContainText("0");
   await expect(staff.locator("[data-code=np_npi_24]")).toContainText("20");
   await expect(staff.locator("[data-code=aprn_npi_24]")).toContainText("<11");

@@ -108,7 +108,7 @@ test("example card explains itself: chip and badge hints read the same on hover 
     await expect(tip).toHaveText("This preview runs on made-up records. No real family data is here.");
   }
   const footer = page.locator("[data-slot=login-sample-footer] [data-slot=explain-trigger]");
-  await expect(footer).toHaveText("FAS records · Q3 2026 · n 64 · synthetic");
+  await expect(footer).toHaveText("FAS records · Q3 2026 · n 64 · example");
   await footer.focus();
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Example figure" });

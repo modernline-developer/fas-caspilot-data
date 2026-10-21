@@ -151,7 +151,7 @@ export default function LoginPage() {
             </div>
             <p className="text-sm text-muted-foreground"><strong className="text-4xl font-semibold tabular-nums text-foreground">23</strong> days, median</p>
             <p data-slot="login-sample-footer" className="text-xs font-medium tracking-wide text-muted-foreground">
-              <ExplainCard term={EXAMPLE} value="23 days" source="FAS records (example)" asOf="Sep 2026" rows={EXAMPLE_ROWS}>FAS records · Q3 2026 · n 64 · synthetic</ExplainCard>
+              <ExplainCard term={EXAMPLE} value="23 days" source="FAS records (example)" asOf="Sep 2026" rows={EXAMPLE_ROWS}>FAS records · Q3 2026 · n 64 · example</ExplainCard>
             </p>
           </div>
           <p data-slot="login-note">Protected data. County-level only; counts under 11 are hidden. Every sign-in is logged.</p>
