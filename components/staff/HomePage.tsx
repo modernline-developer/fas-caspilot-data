@@ -14,7 +14,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { NOT_AVAILABLE } from "@/lib/dashboard/cards";
 import { latestCompleteQuarter } from "@/lib/dashboard/filters";
 import type { FreshnessPageView } from "@/lib/freshness/query";
-import { fundersCard, listFunders, type FundersCard as FundersData } from "@/lib/funders/funder";
+import { loadFundersCard, type FundersCard as FundersData } from "@/lib/funders/funder";
 import { Funding, type FundingCard as FundingData } from "@/lib/home/funding";
 import { Highlights, type Highlight } from "@/lib/home/highlights";
 import { dateEyebrow, firstName, greeting, sourceName, StaffHome, summary, vintageWords, type StaffHomeData } from "@/lib/staff/home";
@@ -69,7 +69,7 @@ export async function HomePage({ heading, links, actions, tag }: Props) {
         StaffHome.load(client, now, typeof meta.role === "string" ? meta.role : null, typeof meta.org_id === "string" ? meta.org_id : null),
         Highlights.load(client).catch((e: unknown) => { console.error(`[${tag}] highlights failed`, { message: e instanceof Error ? e.message : "unknown" }); return null; }),
         Funding.load(client, now).catch((e: unknown) => { console.error(`[${tag}] funding failed`, { message: e instanceof Error ? e.message : "unknown" }); return null; }),
-        listFunders(client).then(fundersCard).catch((e: unknown) => { console.error(`[${tag}] funders failed`, { message: e instanceof Error ? e.message : "unknown" }); return null; }),
+        loadFundersCard(client).catch((e: unknown) => { console.error(`[${tag}] funders failed`, { message: e instanceof Error ? e.message : "unknown" }); return null; }),
       ]);
     }
   } catch (e) {

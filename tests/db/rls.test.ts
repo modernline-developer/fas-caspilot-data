@@ -46,7 +46,7 @@ const ARCH = ['aggregate_submission','application','audit_log','authorization','
 /** F-602 "RLS tests for every table x role": tables outside the matrix above, with the file that runs their per-role RLS tests. A new table must join one or the other. */
 const ROLE_TESTS: Record<string, string> = {
   application_draft: 'application-draft.test.ts', application_draft_edit: 'application-draft.test.ts', award_abstract: 'award-abstract.test.ts',
-  org_knowledge: 'org-knowledge.test.ts', org_knowledge_version: 'org-knowledge.test.ts', funder: 'funder.test.ts',
+  org_knowledge: 'org-knowledge.test.ts', org_knowledge_version: 'org-knowledge.test.ts', funder: 'funder.test.ts', funder_updates: 'funder.test.ts',
 };
 const SIGNED = new Set(['admin', 'staff', 'board_viewer', 'other-org', 'other-admin']);
 type Actor = (typeof ACTORS)[number];

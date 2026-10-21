@@ -45,3 +45,15 @@ describe('funder RLS', () => {
     expect(((await svc.from('funder').select('id').eq('id', id)).data?.length ?? 0) === 0).toBe(a === 'admin');
   });
 });
+
+describe('funder_updates RLS', () => {
+  it.each(ACTORS)('%s select own org only; insert as admin/staff only', async (a) => {
+    const up = (org: string, funder_id: string, h: string) => ({ org_id: org, funder_id, source_url: 'https://a.test/', kind: 'page', content_hash: h, items: [] });
+    const own = (await svc.from('funder_updates').insert(up(ORG1, OWN, `h-own-${a}`)).select('id').single()).data!.id as string;
+    const other = (await svc.from('funder_updates').insert(up(ORG2, OTHER, `h-oth-${a}`)).select('id').single()).data!.id as string;
+    const seen = async (id: string) => ((await clients[a].from('funder_updates').select('id').eq('id', id)).data?.length ?? 0) > 0;
+    expect([await seen(own), await seen(other)]).toEqual([rw(a), a === 'other-admin']);
+    await clients[a].from('funder_updates').insert(up(ORG1, OWN, `h-ins-${a}`));
+    expect(((await svc.from('funder_updates').select('id').eq('content_hash', `h-ins-${a}`)).data?.length ?? 0) > 0).toBe(rw(a));
+  });
+});

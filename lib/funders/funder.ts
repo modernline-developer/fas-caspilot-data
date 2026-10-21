@@ -35,7 +35,8 @@ export function validateFunder(input: FunderInput): { ok?: FunderRow; errors: Fi
     last_gift_amount: amount ? Number(amount.replace(/[$,]/g, '')) : null, last_gift_date: date || null, website_url: v('website_url') || null, rss_url: v('rss_url') || null }, errors };
 }
 
-export type FundersCard = { saved: Funder[]; inProgress: Funder[]; total: number };
+export type FunderUpdate = { funder: string; title: string; link: string; date: string };
+export type FundersCard = { saved: Funder[]; inProgress: Funder[]; total: number; updates?: FunderUpdate[] };
 /** Mirrors the grants card: liked/saved = prospects; in progress = asked or pledged. Newest change first, three each. */
 export function fundersCard(rows: Funder[]): FundersCard {
   const by = (s: FunderStatus[]) => rows.filter((r) => s.includes(r.status)).sort((a, b) => b.updated_at.localeCompare(a.updated_at)).slice(0, 3);
@@ -45,4 +46,19 @@ export async function listFunders(client: SupabaseClient): Promise<Funder[]> {
   const r = await client.from('funder').select(FUNDER_COLS).order('updated_at', { ascending: false }).limit(500);
   if (r.error) throw new Error(r.error.message);
   return ((r.data ?? []) as Funder[]).map((f) => ({ ...f, last_gift_amount: f.last_gift_amount === null ? null : Number(f.last_gift_amount) }));
+}
+
+type UpdateRow = { funder_id: string; checked_at: string; items: { title: string; link: string; date: string | null }[] };
+/** Latest watched website/feed items (`funder_updates`, newest change first), each with its funder, source link and date (item date, else when seen). */
+export function latestUpdates(rows: UpdateRow[], funders: Pick<Funder, 'id' | 'name'>[], limit = 5): FunderUpdate[] {
+  const name = new Map(funders.map((f) => [f.id, f.name]));
+  return [...rows].sort((a, b) => b.checked_at.localeCompare(a.checked_at))
+    .flatMap((r) => (Array.isArray(r.items) ? r.items : []).map((i) => ({ funder: name.get(r.funder_id) ?? 'Funder', title: i.title, link: i.link, date: (i.date ?? r.checked_at).slice(0, 10) })))
+    .filter((u) => /^https?:\/\//.test(u.link)).slice(0, limit);
+}
+export async function loadFundersCard(client: SupabaseClient): Promise<FundersCard> {
+  const funders = await listFunders(client);
+  const u = await client.from('funder_updates').select('funder_id,checked_at,items').order('checked_at', { ascending: false }).limit(20);
+  if (u.error) throw new Error(u.error.message);
+  return { ...fundersCard(funders), updates: latestUpdates((u.data ?? []) as UpdateRow[], funders) };
 }
