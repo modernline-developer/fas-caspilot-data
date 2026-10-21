@@ -1,5 +1,6 @@
 /** F-403 part 1: evidence packet content model (pure). Every number is a `Figure` with a source label and an as-of month; dates are month/quarter
  * strings only; values hidden by F-306 read `fewer than 11` (n under 11) or `hidden` (complementary suppression). Rendering and assertions sit on top. */
+import { ahrfPacketBits, type AhrfPoint } from '../ahrf/share';
 import { boardPictures, type Picture } from '../board/pictures';
 import { sentences } from '../board/summary';
 import type { AggregateTotals } from '../dashboard/aggregates';
@@ -32,6 +33,7 @@ export type PacketInput = {
   metrics: DashboardMetrics | null; need: NeedTableData | null; method: MethodologyView | null; serviceCounties: string[];
   /** F-303c: the quarter's totals FAS entered as totals (`lib/dashboard/aggregates.ts`), already suppressed; absent or empty adds nothing. */ aggregates?: AggregateTotals | null;
   /** F-403b: the grant this packet is prepared for, as stored in `opportunity`; null or absent names none. */ grant?: PacketGrant | null;
+  /** Allowlisted AHRF county values. Shared packets keep derived metrics and the HRSA footer. */ ahrf?: AhrfPoint[] | null;
 };
 export type PacketGrant = { title: string; funder: string | null; close_date: string | null };
 /** The grant line in month words only (no day-level date in a packet); a missing funder or close date is said, never guessed. */
@@ -112,10 +114,14 @@ export function relatedParty(x: PacketInput): PacketSection {
 export function buildPacket(x: PacketInput): Packet {
   const prepared = NeedMapQuery.monthYear(x.now.toISOString()), scope = scopeLabel(x.variant, x.scope);
   const suppression: PacketSection = { id: 'suppression-note', title: SECTION_TITLES['suppression-note'], paragraphs: SUPPRESSION_COPY, figures: [], source: 'FAS Evidence privacy rules' };
+  const sections = [needProfile(x), fasResults(x), outcomes(x), methodologySources(x), suppression, relatedParty(x)];
+  const ahrf = ahrfPacketBits(x.ahrf, x.variant === 'grant' ? x.scope.county : undefined);
+  const method = sections.find((s) => s.id === 'methodology-sources');
+  if (ahrf && method) { method.paragraphs.push(ahrf.note); method.figures.push(...ahrf.figures); }
   return {
     variant: x.variant, scope: x.scope, title: `FAS Evidence packet · ${VARIANT_LABEL[x.variant]} · ${scope}`, scopeLabel: scope, prepared: `Prepared ${prepared}`, asOf: asOfLabel(x.asOf),
-    period: x.period, ribbon: RIBBON, footer: `FAS Evidence · Counts under 11 are hidden · ${prepared}`,
-    sections: [needProfile(x), fasResults(x), outcomes(x), methodologySources(x), suppression, relatedParty(x)], pictures: boardPictures(x.metrics),
+    period: x.period, ribbon: RIBBON, footer: `FAS Evidence · Counts under 11 are hidden · ${prepared}${ahrf ? ` ${ahrf.footer}` : ''}`,
+    sections, pictures: boardPictures(x.metrics),
     ...(x.variant === 'grant' && x.grant ? { preparedFor: preparedFor(x.grant) } : {}),
   };
 }

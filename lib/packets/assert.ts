@@ -10,7 +10,8 @@ const MONTHS = '(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*';
 /** ISO `2026-07-01`, slashed `7/1/2026`, `Jul 1, 2026`, `1 Jul 2026`: any day-level date. Month/quarter strings (`Jul 2026`, `Q3`) pass. */
 export const EXACT_DATE = new RegExp(`\\b\\d{4}-\\d{2}-\\d{2}\\b|\\b\\d{1,2}/\\d{1,2}/\\d{2,4}\\b|\\b${MONTHS} \\d{1,2}, \\d{4}\\b|\\b\\d{1,2} ${MONTHS} \\d{4}\\b`, 'g');
 /** Case-level column names that must never leave the staff screens. */
-export const CASE_FIELDS = /\b(case_id|client_name|first_name|last_name|zip(_code)?|street|address|dob|date_of_birth|clinical_notes|ssn|npi)\b/gi;
+/** `npi` is a case column. `CMS NPI File` is the AHRF workforce source name and is not a column. */
+export const CASE_FIELDS = /\b(case_id|client_name|first_name|last_name|zip(_code)?|street|address|dob|date_of_birth|clinical_notes|ssn)\b|\bnpi\b(?!\s+File)/gi;
 /** Count patterns as the dashboards write them: `n = 7`, `(3 of 14)`. A pair is also flagged when its complement (14 − 3) is 1–10 (F-306). */
 const COUNTS = /\bn = (\d+)\b|\((\d+) of (\d+)\)/g;
 const AS_OF = /^(\w{3} \d{4}|Not available yet)$/;
