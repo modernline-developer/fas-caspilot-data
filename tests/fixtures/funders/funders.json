@@ -1,0 +1,4 @@
+[
+  { "slug": "synthetic-family-fund", "name": "Synthetic Family Fund", "type": "family", "website_url": "https://example.org", "rss_url": "", "contact": "someone@example.test", "notes": "Fictional row for tests", "source": "synthetic fixture" },
+  { "slug": "example-widgets-co", "name": "Example Widgets Co", "type": "business", "website_url": "", "rss_url": "", "contact": "", "notes": "", "source": "" }
+]
