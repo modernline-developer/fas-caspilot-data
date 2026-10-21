@@ -1,6 +1,6 @@
 # Data Source Registry
 
-**Data use (D-015):** Public and FAS data in FAS Evidence is used only (1) for FAS to measure and validate the problem it solves, and (2) to provide or attach that data in FAS's grant applications for government grants and through GrantAdvance. No resale, no paid product, no other use. License checks below are for that use only.
+**Data use (D-015):** Public and FAS data in FAS Evidence is used only (1) for FAS to measure and validate the problem it solves, (2) to provide or attach that data in FAS's grant applications for government grants and through GrantAdvance, and (3) tracking court-referred Care Scholarship cases through to the provider's outcome report to the court. No resale, no paid product, no other use. Loading individual-level (per-person/per-case) rows stays blocked until counsel answers. Until then only aggregate and synthetic data are used. License checks below are for that use only.
 
 Status key: **Use** = cleared for build · **Verify first** = Deep Research must confirm endpoint + license before code · **Manual reference** = cite in documents, don't ingest · **Avoid** = don't use in the product.
 Facts below were checked in October 2026 research unless marked *verify*. Deep Research re-confirms every Phase 2 and Phase 5 row in Phase 0 and records a source card in `docs/research/`.

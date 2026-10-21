@@ -16,7 +16,7 @@ Every funder asks FAS two questions: *Is the need real?* and *Does your help wor
 
 Every FAS table carries `org_id` so RLS isolates data by organization. FAS Evidence is for FAS only.
 
-**Data use (D-015):** Public and FAS data in FAS Evidence is used only (1) for FAS to measure and validate the problem it solves, and (2) to provide or attach that data in FAS's grant applications for government grants and through GrantAdvance. No resale, no paid product, no other use.
+**Data use (D-015):** Public and FAS data in FAS Evidence is used only (1) for FAS to measure and validate the problem it solves, (2) to provide or attach that data in FAS's grant applications for government grants and through GrantAdvance, and (3) tracking court-referred Care Scholarship cases through to the provider's outcome report to the court. No resale, no paid product, no other use. Loading individual-level (per-person/per-case) rows stays blocked until counsel answers. Until then only aggregate and synthetic data are used.
 
 ## 3. Capabilities and acceptance criteria
 Feature IDs refer to `harness/feature_list.json`.
