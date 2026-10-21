@@ -46,7 +46,7 @@ let lastGood: NewsItem[] = [], lastAt = 0, running: Promise<NewsItem[]> | null =
 type Fetch = (url: string, init?: RequestInit & { next?: { revalidate: number } }) => Promise<Response>;
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function fetchAllTopics(fetcher: Fetch = fetch, limit = 8, wait: (ms: number) => Promise<unknown> = pause): Promise<NewsView> {
+async function fetchAllTopics(fetcher: Fetch = fetch, limit = 8, wait: (ms: number) => Promise<unknown> = pause): Promise<NewsItem[]> {
   const lists: NewsItem[][] = [];
   for (const [i, t] of TOPICS.entries()) {
     if (i > 0) await wait(GAP_MS);
@@ -66,8 +66,8 @@ async function fetchAllTopics(fetcher: Fetch = fetch, limit = 8, wait: (ms: numb
  * now, so the paced queries (about 25 s) never hold up a render twice. With nothing cached, the first render waits for the run. */
 export async function loadNews(fetcher: Fetch = fetch, limit = 8, wait: (ms: number) => Promise<unknown> = pause): Promise<NewsView> {
   if (lastGood.length && Date.now() - lastAt < REVALIDATE_SECONDS * 1000) return { state: 'items', items: lastGood };
-  running ??= fetchAllTopics(fetcher, limit, wait).finally(() => { running = null; });
-  if (lastGood.length) { void running.catch(() => {}); return { state: 'stale', items: lastGood }; }
-  const items = await running;
+  const run: Promise<NewsItem[]> = running ?? (running = fetchAllTopics(fetcher, limit, wait).finally(() => { running = null; }));
+  if (lastGood.length) { void run.catch(() => {}); return { state: 'stale', items: lastGood }; }
+  const items = await run;
   return items.length ? { state: 'items', items } : { state: 'empty', items: [] };
 }
