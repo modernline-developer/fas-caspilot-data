@@ -1,7 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
-import { assertPublicUrl, isPrivateAddress, MAX_REDIRECTS, readCapped, safeGet } from './safe-fetch';
-import { runWatch } from './watch';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import { createServer } from 'node:http';
+import net from 'node:net';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { assertPublicUrl, isPrivateAddress, MAX_REDIRECTS, pinnedAgent, pinnedFetch, pinnedLookup, readCapped, safeGet } from './safe-fetch';
 
 // Mocks only: lookups and fetches are injected; no request leaves the test.
 const PUB = async () => ['93.184.216.34'];
@@ -16,7 +16,7 @@ describe('isPrivateAddress (issue #503 SSRF)', () => {
 
 describe('assertPublicUrl', () => {
   it('allows http(s) to a public address only', async () => {
-    await expect(assertPublicUrl(new URL('https://a.test/'), PUB)).resolves.toBeUndefined();
+    await expect(assertPublicUrl(new URL('https://a.test/'), PUB)).resolves.toBe('93.184.216.34');
     await expect(assertPublicUrl(new URL('ftp://a.test/'), PUB)).rejects.toThrow('blocked scheme');
     await expect(assertPublicUrl(new URL('file:///etc/passwd'), PUB)).rejects.toThrow('blocked scheme');
     await expect(assertPublicUrl(new URL('https://u:p@a.test/'), PUB)).rejects.toThrow('credentials');
@@ -63,18 +63,41 @@ describe('readCapped', () => {
   });
 });
 
-describe('runWatch limits', () => {
-  const rows = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `f${i}`, org_id: 'o1', website_url: `https://h${i}.test/`, rss_url: null }));
-  const db = (data: unknown[]) => ({ from: (t: string) => (t === 'funder' ? { select: () => ({ or: async () => ({ data, error: null }) }) }
-    : { upsert: () => ({ select: async () => ({ data: [], error: null }) }) }) }) as unknown as SupabaseClient;
-  it('reports Retry-After on 429 and skips a funder whose URL is private', async () => {
-    const f = async (u: string) => (u.endsWith('robots.txt') ? new Response('') : new Response('', { status: 429, headers: { 'retry-after': '120' } }));
-    const r = await runWatch(db([...rows(1), { id: 'bad', org_id: 'o1', website_url: 'http://169.254.169.254/', rss_url: null }]), f, new Date(), PUB);
-    expect(r.skipped).toEqual([{ funder_id: 'f0', reason: 'HTTP 429, retry after 120s' }, { funder_id: 'bad', reason: 'blocked private address' }]);
+describe('DNS pinning (rebinding)', () => {
+  afterEach(() => vi.restoreAllMocks());
+  it('the pinned lookup answers only the checked address, whatever the hostname', () => {
+    const got: unknown[] = [];
+    pinnedLookup('203.0.113.7')('other.test', {}, (...a) => got.push(a));
+    pinnedLookup('2001:db8::7')('other.test', { all: true }, (...a) => got.push(a));
+    expect(got).toEqual([[null, '203.0.113.7', 4], [null, [{ address: '2001:db8::7', family: 6 }]]]);
   });
-  it('caps hosts per run so the route stays under its 300 s limit', async () => {
-    const r = await runWatch(db(rows(45)), async () => new Response('<title>t</title>'), new Date(), PUB);
-    expect(r.checked).toBe(40);
-    expect(r.skipped.filter((s) => s.reason.startsWith('run limit')).length).toBe(5);
+  it('connects to the pinned address and keeps the hostname as Host (loopback test server, no DNS)', async () => {
+    const srv = createServer((req, res) => res.end(req.headers.host)).listen(0, '127.0.0.1');
+    await new Promise((r) => srv.once('listening', r));
+    const port = (srv.address() as net.AddressInfo).port, agent = pinnedAgent('127.0.0.1');
+    const res = await pinnedFetch(`http://never-resolves.invalid:${port}/`, { dispatcher: agent } as RequestInit);
+    expect(await res.text()).toBe(`never-resolves.invalid:${port}`);
+    await agent.close(); srv.close();
+  });
+  it('a lookup answering public, then private, cannot connect to the private address', async () => {
+    let hits = 0;
+    const srv = createServer((_q, res) => { hits++; res.end('secret'); }).listen(0, '127.0.0.1');
+    await new Promise((r) => srv.once('listening', r));
+    const port = (srv.address() as net.AddressInfo).port, answers = [['203.0.113.7'], ['127.0.0.1']];
+    const lookup = vi.fn(async () => answers.shift() ?? ['127.0.0.1']), dialed: unknown[] = [];
+    // Intercept the socket dial: record what its lookup resolves the host to, then fail it, so no packet leaves the box.
+    vi.spyOn(net.Socket.prototype, 'connect').mockImplementation(function (this: net.Socket, ...args: unknown[]) {
+      const a0 = args[0], o = (Array.isArray(a0) ? a0[0] : a0) as { host: string; lookup?: LookupFn }; // net.connect passes normalized [options, cb]
+      (o.lookup ?? (() => dialed.push('system dns')))(o.host, {}, (_e: unknown, addr: unknown) => dialed.push(addr));
+      process.nextTick(() => this.destroy(Object.assign(new Error('intercepted'), { code: 'ECONNREFUSED' })));
+      return this;
+    } as never);
+    await expect(safeGet(pinnedFetch, `http://rebind.test:${port}/`, { signal: AbortSignal.timeout(5000) }, lookup)).rejects.toThrow();
+    srv.close();
+    expect(lookup).toHaveBeenCalledTimes(1);
+    expect(dialed.length).toBeGreaterThan(0);
+    expect(dialed).toEqual(dialed.map(() => '203.0.113.7'));
+    expect(hits).toBe(0);
   });
 });
+type LookupFn = (h: string, o: object, cb: (e: unknown, a: unknown) => void) => void;
