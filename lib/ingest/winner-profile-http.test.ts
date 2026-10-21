@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { RecipientProfileRow } from '../grants/winner-profile';
 import type { RateLimiter } from './rate-limit';
+import { FoundationHistoryIngest } from './propublica-http';
 import { WinnerProfileHttp, type WinnerRunOpts } from './winner-profile-http';
 const [search, org] = ['winner-search', 'winner-organization'].map((f) => readFileSync(`tests/fixtures/propublica/${f}.json`, 'utf8'));
 const OPP = '10101010-1010-1010-1010-101010101010', now = new Date('2026-10-15T12:00:00Z');
@@ -37,5 +38,20 @@ afterEach(() => vi.restoreAllMocks()); describe('WinnerProfileHttp (F-506b)', ()
     const res = await Promise.all([req(), req('s', '{"opportunity_id":"x"}'), req('s', 'nope'), req('s', JSON.stringify({ opportunity_id: OPP }))].map((x) => WinnerProfileHttp.handle(x, { env, run: ok })));
     const bad = await WinnerProfileHttp.handle(req('s', JSON.stringify({ opportunity_id: OPP })), { env, run: async () => { throw new Error('boom'); }, alertFetch: async () => new Response(null) });
     expect([res.map((x) => x.status), await res[3].json(), ok.mock.calls[0][0].opportunityId, bad.status]).toEqual([[401, 400, 400, 200], { ok: true, ingestRunId: 'r', fetched: 1, cached: 2, profiles: 3 }, OPP, 500]);
+  });
+  it('refresh (weekly run, before a draft) never throws: an upstream failure or a run past timeoutMs returns null, the log is redacted', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {}), env = { INGEST_TOKEN: 'dummy_secret_here' };
+    const failing = await WinnerProfileHttp.refresh(OPP, { env, now, client: stubClient('2026-01-01T00:00:00Z'), limiter, recordFailure: async () => 'run-err',
+      httpFetch: async () => { throw new Error('ProPublica down dummy_secret_here'); } });
+    expect(failing).toBeNull();
+    expect(JSON.stringify(log.mock.calls)).not.toContain('dummy_secret_here');
+    const hung = await WinnerProfileHttp.refresh(OPP, { env, now, client: stubClient('2026-01-01T00:00:00Z'), limiter, timeoutMs: 5, httpFetch: () => new Promise<Response>(() => {}) });
+    expect(hung).toBeNull();
+  });
+  it('the default load keeps propublica_990.last_success_at, which belongs to the quarterly foundation ingest', async () => {
+    const load = vi.spyOn(FoundationHistoryIngest, 'load').mockResolvedValue({ ingestRunId: 'run-1', rowsLoaded: 1, sourceId: 's' });
+    const httpFetch: typeof fetch = async (u) => new Response(String(u).includes('organizations/') ? org : search, { status: 200 });
+    expect(await WinnerProfileHttp.refresh(OPP, { env: {}, now, client: stubClient('2026-01-01T00:00:00Z'), httpFetch, limiter })).toEqual({ fetched: 2 });
+    expect(load.mock.calls[0][5]).toBe(false);
   });
 });

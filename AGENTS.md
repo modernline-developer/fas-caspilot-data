@@ -61,9 +61,10 @@ Not in the repo yet: `supabase/functions/`.
 Tests for every acceptance criterion · smoke check green · app starts · no secrets or real data in the diff · hand-written diff ≤ 400 lines (`max_diff_lines`; lockfiles and generated files don't count but are listed by name in the PR body, D-012) · one new progress entry file `harness/progress/<YYYY-MM-DDTHHMMZ>-<branch>.md` (UTC time from `date -u +%Y-%m-%dT%H%MZ`, `/` in the branch → `-`; never edit another entry or `harness/progress.md`; `pnpm gate` checks, D-041) · PR opened with the template · QA packet requested.
 
 ## Merge and release
-- George does not review or merge PRs. The Engineer Supervisor squash-merges and deletes the branch once QA posts PASS on every acceptance criterion, with evidence, at the PR's current head sha; if the head moves, QA re-checks first (D-013).
+- George does not review or merge PRs. The Engineer Supervisor squash-merges and deletes the branch once QA posts PASS on every acceptance criterion, with evidence, at the PR's current head sha. If the head moves, QA re-checks first, except a merge-only head (only `main` or the parent branch merged in, own diff byte-identical, ci and secret-scan green) carries the PASS forward with one QA comment naming both shas (D-013, D-059).
 - After QA PASS at head and a working preview, the team may deploy to production, apply production DB migrations, and create, edit and activate n8n workflows on n8n.casepilot.io without asking George. Engineer sessions still work in local/preview only (golden rule 2) (D-014).
-- Still gated on George (`human_gate: george`): real FAS data, outbound email, acceptance-criteria changes. Money or plan decisions go to George through Chief of staff (D-014).
+- Merge approval is delegated: a `george-before-merge` gate is satisfied by the Engineer Supervisor (Grok) merging after QA PASS, and QA may run its checks through Cursor agents or Copilot (D-058). George no longer approves individual PRs.
+- Still gated on George: real FAS data, outbound email going live, acceptance-criteria changes, legal and money or plan decisions (through Chief of staff, D-014).
 
 ## Ending a session cleanly
 Commit working code only. If you must stop mid-feature, leave the code compiling, write exactly what's left in your progress entry file, and say so in your return report.
@@ -82,6 +83,7 @@ Commit working code only. If you must stop mid-feature, leave the code compiling
 - `fas-dev` (ref `zlizvzpatfyhdydfmxef`) is the FAS dev project. It holds synthetic data only and is used by Vercel previews.
 - `fas-prod` (ref `jhgkqedyflfranngnodr`) is the FAS production project (D-045). Agents never link, query, push to or change it.
 - The other project in the account, `dhlvtisumrvhnqbeidlt`, is NOT FAS and NOT production. Do not use it.
+- The Supabase org (Casepilot) is on the **Pro** plan as of 2026-10-20 (D-054): projects no longer pause for inactivity, and Pro-only settings such as leaked-password protection are available. The D-009 cap of $60/mo still applies; plan or spend changes go to George through Chief of staff. Pro carries no BAA (that needs Team + HIPAA add-on, D-006).
 
 ### Supabase CLI against fas-dev
 - `SUPABASE_ACCESS_TOKEN` is set in the Claude Code cloud environment, in Cursor's Secrets tab (Cursor Cloud agents) and as a GitHub Actions secret. With it, agents may use the Supabase CLI and Management API against **fas-dev only**.
@@ -99,4 +101,4 @@ Commit working code only. If you must stop mid-feature, leave the code compiling
 - Copilot never touches workflows, rulesets, auth/middleware, migrations/RLS, n8n or real data.
 - Copilot never makes money, plan or billing changes, sends email in George's name, or edits acceptance criteria.
 - Needs-George items stop and go to George through the Engineer Supervisor and Chief of staff.
-- Same gates as Cursor: D-012 cap, QA PASS and DESIGN APPROVED at the same head, CI and secret scan green.
+- Same gates as Cursor: D-012 cap, QA PASS at the head (DESIGN APPROVED not required while the D-057 design hold lasts), CI and secret scan green.

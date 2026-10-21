@@ -23,4 +23,12 @@ describe('board counties (DS-13b)', () => {
     expect(boardCounties(NeedMapQuery.build(input({ configs: [] })))).toMatchObject({ state: 'not-available', support: 'This number appears once the data behind it is set up.' });
     expect(boardCounties(NeedMapQuery.build(input({ fas: [] })))).toMatchObject({ state: 'no-counties', finding: 'No service counties are recorded yet.', rows: [] });
   });
+  it('D-042 amendment: a county scored without juvenile filings is marked partial; full scores and unscored counties are not', () => {
+    const comp = { value: 1, z: 0, weight: 1, vintage: '2024', source_id: 's1', ingest_run_id: null };
+    const c = boardCounties(NeedMapQuery.build(input({
+      configs: [{ version: 'v2', created_at: '2026-10-02', approved_by: 'u1', weights: { uninsured_rate: 0.8, court_filings_juvenile_per_1000: 0.2 } }],
+      scores: [{ version: 'v2', geo_fips: '49035', score: '1.5', components: { uninsured_rate: comp } }, { version: 'v2', geo_fips: '49049', score: -0.25, components: { uninsured_rate: comp, court_filings_juvenile_per_1000: comp } }],
+    })));
+    expect(c.rows.map((r) => [r.fips, r.partial])).toEqual([['49035', true], ['49049', false], ['49011', false], ['49057', false]]);
+  });
 });

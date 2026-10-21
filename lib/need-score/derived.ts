@@ -16,6 +16,12 @@ export const DERIVED: Record<string, Derived> = {
  */
 export const ZERO_WHEN_NONE: Record<string, string> = { mh_hpsa_score_max: 'mh_hpsa_designated' };
 
+/**
+ * D-042 amendment (George, 2026-10-19): a county missing only these inputs is still scored on the rest, with the remaining weights
+ * renormalized to sum to 1, and is flagged partial. Utah Courts does not publish juvenile filings for every county.
+ */
+export const PARTIAL_OK: ReadonlySet<string> = new Set(['court_filings_juvenile_per_1000']);
+
 /** Stored indicator codes a (resolved) weight code reads: the code itself (plus its zero flag), or a derived code's numerator and denominator. */
 export function storedCodes(code: string): string[] {
   const d = DERIVED[code];

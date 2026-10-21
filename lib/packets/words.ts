@@ -65,7 +65,8 @@ export const CONTROL_HINTS: Record<string, string> = {
   county: 'Limits the grant attachment to one Utah county. Counts under 11 families stay hidden.',
 };
 /** One sentence beside each download: what the file holds and that dates are month or quarter only. */
-export const DOWNLOAD_HINTS: Record<'docx' | 'csv', string> = {
+export const DOWNLOAD_HINTS: Record<'docx' | 'csv' | 'pdf', string> = {
+  pdf: "Opens your browser's print window: choose Save as PDF. One section per page, with the same privacy checks as the downloads.",
   docx: 'A Word file of this packet: cover, six sections, figures and pictures. Dates are by month or quarter only and counts under 11 stay hidden.',
   csv: 'A spreadsheet of the figures only: one row each with label, value, source, as-of month and status, no paragraphs. Dates are by month or quarter only.',
 };

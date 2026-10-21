@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { COUNTIES } from '../synthetic/generate';
 import { buildBatchPayload, parentKeyFor, rowsForInsert, savedText } from './commit';
-import { CommitHttp, RollbackHttp, dbStatus, type IntakeDb } from './commit-http';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { CommitHttp, RollbackHttp, dbStatus, intakeRoute, type IntakeDb } from './commit-http';
 import { TEMPLATE_HEADERS } from './schema';
 import { validateRows } from './validate';
 
@@ -51,5 +52,14 @@ describe('commit: helpers, CommitHttp, RollbackHttp', () => {
     expect(await status([rollback({ batchId: BATCH }, 'staff', fakeDb({}, calls)), rollback({ batchId: 'nope' }), rollback({ batchId: BATCH }, 'board_viewer'), rollback({ batchId: BATCH }, 'admin', fail('P0002')), rollback({ batchId: BATCH }, 'admin', fail('55000'))]))
       .toEqual([200, 400, 403, 404, 409]);
     expect(calls).toEqual([BATCH]);
+  });
+  it('F-602: the rollback route calls intake_rollback with the service role and the signed-in user id, never the browser session', async () => {
+    const rpcs: unknown[][] = [], user = { id: '22222222-2222-2222-2222-222222222222', app_metadata: { role: 'staff' } };
+    const fake = (who: string) => ({ auth: { getUser: async () => ({ data: { user } }) }, rpc: async (...a: unknown[]) => { rpcs.push([who, ...a]); return { data: 1, error: null }; } }) as unknown as SupabaseClient;
+    const post = (service: SupabaseClient | null) => intakeRoute(RollbackHttp, async () => fake('session'), () => service)(req({ batchId: BATCH }));
+    expect((await post(fake('service'))).status).toBe(200);
+    expect(rpcs).toEqual([['service', 'intake_rollback', { actor: user.id, batch_id: BATCH }]]);
+    const res = await post(null);
+    expect([res.status, rpcs.length]).toEqual([500, 1]);
   });
 });

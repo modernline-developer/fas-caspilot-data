@@ -38,7 +38,7 @@ export function hoverWords(county: CountyRow, counties: CountyRow[], columns: Co
   const plain = ranked ? `A higher need score than ${scored - rank} of the ${scored - 1} other counties scored. ${RELATIVE}` : 'No need score, so no rank or band. Its public measures are in the county panel.';
   const top = [...NeedCompare.rows(county, counties, columns)].sort((a, b) => b.higherThan / b.of - a.higherThan / a.of)[0];
   const rows: HoverRow[] = [
-    ['Rank', ranked ? county.rank : undefined], ['Need score', ranked ? county.score : undefined], ['Band', ranked ? `${bandName(county.binNo as number, k)} (${county.bin})` : undefined],
+    ['Rank', ranked ? county.rank : undefined], ['Need score', ranked ? `${county.score}${county.partial?.length ? ' (partial: no juvenile court filings)' : ''}` : undefined], ['Band', ranked ? `${bandName(county.binNo as number, k)} (${county.bin})` : undefined],
     ['FAS county', county.fas ? 'Yes, FAS funds therapy here' : undefined], ['Stands out on', top ? `${top.label}, ${NeedCompare.words(top)}` : undefined], ['Source', version ? `Need score version ${version}` : undefined],
   ];
   return { term: { id: `county:${county.fips}`, title: county.name, plain }, rows, hidden: ranked ? undefined : whyHidden(county.status === 'Not published' ? 'not_published' : 'not_available') };

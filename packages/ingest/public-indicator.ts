@@ -9,6 +9,8 @@ export type IndicatorRow = {
   moe: number | null;
   unit: string;
   vintage: string;
+  original_source?: string;
+  source_year?: string;
 };
 
 /** fetched_at is ingest_run.started_at; vintage is on each public_indicator row. */

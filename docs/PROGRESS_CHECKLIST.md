@@ -1,13 +1,14 @@
 # FAS Evidence Progress Checklist
 
-Last updated: 2026-10-13
+Last updated: 2026-10-20 (per gap audit #454)
 
 ## Summary
 
-- **Done:** 11 of 44 features (25%): F-000, F-001, F-003, F-101, F-102, F-103, F-104, F-105, F-202, F-203 and F-204.
-- **In progress:** F-601 nightly audit (partly working).
-- **Next up:** F-201 source registry and ingest logging.
-- **Blocked:** None right now. #77 Copilot pilot should unblock once main is merged into it (error-page layout fix landed in PR #90).
+- **Done:** 34 of 44 features (77%), per gap audit #454.
+- **In an open PR (5):** F-201 (#403), F-403 (#410), F-508 (#353), F-602 (#409, #420), F-604 (#453, #445).
+- **Merged, awaiting QA PASS (3):** F-404 (#455), F-501 (#456), F-505 (#457).
+- **George only (2):** F-603, F-605.
+- **George-gated:** F-403, F-508, F-602 (approve before merge); F-505 (turn on sending); F-603 (legal opinion, BAAs); F-604 (real data load); F-605 (board launch).
 
 ## Design system
 
@@ -64,7 +65,7 @@ Last updated: 2026-10-13
 
 - [x] **Done** F-000 Plugin and tool inventory completed: a list of every tool we could use, marked use / maybe / avoid, with any that would send FAS data outside flagged. QA PASS and George approved 2026-10-12 11:20 PM MT; squash-merged PR #98 as feaa7d2.
 - [x] **Done** F-001 Open decisions D-001 to D-010 decided: each open question has options and a recommendation, and George's choice is written down. QA PASS and George approved 2026-10-12 11:20 PM MT; squash-merged PR #99 as 9aad6c0.
-- [ ] **Not started** F-002 Phase 2 and 5 data sources verified: each public data source is checked to work, be current and be allowed for our use.
+- [x] **Done** F-002 Phase 2 and 5 data sources verified: each public data source is checked to work, be current and be allowed for our use.
 - [x] **Done** F-003 Cursor Cloud environment ready: the building robots can set up and run the app on a fresh computer, with passwords stored safely.
 
 ## Phase 1: Foundation
@@ -77,53 +78,53 @@ Last updated: 2026-10-13
 
 ## Phase 2: Public data and county need
 
-- [ ] **Not started** F-201 Source registry, ingest run logging and failure alerts: we keep a record of every data import and get an alert if one fails, with no duplicate data on re-runs.
+- [ ] **In progress** F-201 Source registry, ingest run logging and failure alerts: we keep a record of every data import and get an alert if one fails, with no duplicate data on re-runs. (open PR #403 (hardening; issues #424, #425, #426))
 - [x] **Done** F-202 Ingest: Census SAHIE uninsured by county: brings in how many people lack health insurance in each Utah county. QA PASS on #86 (2d44deb) and #92 (5f547d3), plus a live run on fas-dev that loaded all 29 counties.
 - [x] **Done** F-203 Ingest: Census SAIPE poverty by county: brings in poverty levels for each Utah county. QA PASS on #105 (af26c70), squash-merged at 6f65d72, plus a live run on fas-dev that loaded all 29 counties (re-run added no duplicates).
 - [x] **Done** F-204 Ingest: ACS 5-year denominators: brings in population counts so rates can be calculated fairly. Part 1 PR #109 (squash-merged at abc93bb); QA PASS on part 2 PR #110 (98ff670), squash-merged at a54e1de.
-- [ ] **Not started** F-205 Ingest: HRSA mental health HPSA: brings in which counties have a shortage of mental health providers.
-- [ ] **Not started** F-206 Ingest: CDC PLACES county mental health measures: brings in county-level mental health estimates from the CDC.
-- [ ] **Not started** F-207 Ingest: Utah Courts filings by county (workbook): brings in court case filing counts for each county.
-- [ ] **Not started** F-208 Ingest: VA VetPop2023 county: brings in the number of veterans living in each county.
-- [ ] **Not started** F-209 Data freshness panel: a screen showing how up to date each data source is, with stale ones clearly labeled.
-- [ ] **In progress** F-210 County need score v1 with methodology page: one score per county showing where need is greatest, with a page explaining how it's calculated. Engine + route + v1 config: PR #141 (open). v2 inputs: PR #148 (open). Methodology page: PR #149 (open). All await QA.
-- [ ] **Not started** F-211 Utah county map explorer: a map of Utah colored by need; click a county to see its numbers and where they came from.
+- [x] **Done** F-205 Ingest: HRSA mental health HPSA: brings in which counties have a shortage of mental health providers.
+- [x] **Done** F-206 Ingest: CDC PLACES county mental health measures: brings in county-level mental health estimates from the CDC.
+- [x] **Done** F-207 Ingest: Utah Courts filings by county (workbook): brings in court case filing counts for each county.
+- [x] **Done** F-208 Ingest: VA VetPop2023 county: brings in the number of veterans living in each county.
+- [x] **Done** F-209 Data freshness panel: a screen showing how up to date each data source is, with stale ones clearly labeled.
+- [x] **Done** F-210 County need score v1 with methodology page: one score per county showing where need is greatest, with a page explaining how it's calculated.
+- [x] **Done** F-211 Utah county map explorer: a map of Utah colored by need; click a county to see its numbers and where they came from.
 
 ## Phase 3: FAS's own data and results
 
-- [ ] **Not started** F-301 Spreadsheet upload with mapping and validation: staff can upload a spreadsheet, see any errors row by row, preview it, and undo an upload.
-- [ ] **Not started** F-302 Manual entry forms: staff can type in cases, applications, approvals, services and outcomes one at a time, with every change logged.
-- [ ] **Not started** F-303 Aggregate-only submissions: partners can send just totals for a period instead of individual cases, clearly labeled as totals.
-- [ ] **Not started** F-304 Metrics M1–M6: the six core numbers that show how FAS is doing, filterable by date, county and referral source.
-- [ ] **Not started** F-305 Outcome change metric O1: shows whether people's mental health scores improved after help, on common questionnaires.
-- [ ] **Not started** F-306 Suppression and complementary suppression: small counts (under 11) are hidden in shared views so no one can be identified.
+- [x] **Done** F-301 Spreadsheet upload with mapping and validation: staff can upload a spreadsheet, see any errors row by row, preview it, and undo an upload.
+- [x] **Done** F-302 Manual entry forms: staff can type in cases, applications, approvals, services and outcomes one at a time, with every change logged.
+- [x] **Done** F-303 Aggregate-only submissions: partners can send just totals for a period instead of individual cases, clearly labeled as totals.
+- [x] **Done** F-304 Metrics M1–M6: the six core numbers that show how FAS is doing, filterable by date, county and referral source.
+- [x] **Done** F-305 Outcome change metric O1: shows whether people's mental health scores improved after help, on common questionnaires.
+- [x] **Done** F-306 Suppression and complementary suppression: small counts (under 11) are hidden in shared views so no one can be identified.
 
 ## Phase 4: Dashboards and reports
 
-- [ ] **Not started** F-401 Team dashboard: one screen for staff with the key numbers, trends, data freshness and grant pipeline, each with its as-of date.
-- [ ] **Not started** F-402 Board dashboard (print-friendly): a plain-language one-page view for the board that prints cleanly.
-- [ ] **Not started** F-403 Evidence packet PDF: a ready-made PDF for grant applications and board packets, with no identifying details.
-- [ ] **Not started** F-404 Evidence packet DOCX and CSV appendix: the same packet as an editable Word file plus a spreadsheet of the numbers.
+- [x] **Done** F-401 Team dashboard: one screen for staff with the key numbers, trends, data freshness and grant pipeline, each with its as-of date.
+- [x] **Done** F-402 Board dashboard (print-friendly): a plain-language one-page view for the board that prints cleanly.
+- [ ] **In progress** F-403 Evidence packet PDF: a ready-made PDF for grant applications and board packets, with no identifying details. (open PR #410; George approval before merge)
+- [ ] **Awaiting QA** F-404 Evidence packet DOCX and CSV appendix: the same packet as an editable Word file plus a spreadsheet of the numbers. (#175, #429 merged, no QA PASS yet; #455)
 
 ## Phase 5: Grant finding and writing help
 
-- [ ] **Not started** F-501 Grants.gov opportunity ingest: automatically finds federal grants that match FAS's work.
-- [ ] **Not started** F-502 Foundation opportunities: manual entry and CSV import: staff can add private foundation grants by hand or by spreadsheet.
-- [ ] **Not started** F-503 Eligibility filters and flags: checks whether FAS qualifies for each grant and clearly flags any requirement not met.
-- [ ] **Not started** F-504 Fit score and 'How we matched' panel: rates how well each grant fits and explains why in plain terms.
-- [ ] **Not started** F-505 Weekly grant digest: a weekly email of the best new grant matches, turned on only when George says so.
-- [ ] **Not started** F-506 Award history from USAspending: shows past federal awards for similar grants, like typical size and how much went to Utah.
-- [ ] **Not started** F-507 Foundation grant history (ProPublica / 990-PF): looks up what a foundation has given in the past, noting the year and any gaps.
-- [ ] **Not started** F-508 Response strategy builder (cited drafts): drafts a grant response where every number links to its source; staff must approve before export.
-- [ ] **Not started** F-509 Grant match eval set and regression gate: a test set of grants that makes sure match quality stays good over time.
+- [ ] **Awaiting QA** F-501 Grants.gov opportunity ingest: automatically finds federal grants that match FAS's work. (#176, #204, #382 merged, no QA PASS yet; #456)
+- [x] **Done** F-502 Foundation opportunities: manual entry and CSV import: staff can add private foundation grants by hand or by spreadsheet.
+- [x] **Done** F-503 Eligibility filters and flags: checks whether FAS qualifies for each grant and clearly flags any requirement not met.
+- [x] **Done** F-504 Fit score and 'How we matched' panel: rates how well each grant fits and explains why in plain terms.
+- [ ] **Awaiting QA** F-505 Weekly grant digest: a weekly email of the best new grant matches, turned on only when George says so. (#200, #329 merged, no QA PASS yet; #457 (George turns on sending))
+- [x] **Done** F-506 Award history from USAspending: shows past federal awards for similar grants, like typical size and how much went to Utah.
+- [x] **Done** F-507 Foundation grant history (ProPublica / 990-PF): looks up what a foundation has given in the past, noting the year and any gaps.
+- [ ] **In progress** F-508 Response strategy builder (cited drafts): drafts a grant response where every number links to its source; staff must approve before export. (open PR #353; George approval before merge)
+- [x] **Done** F-509 Grant match eval set and regression gate: a test set of grants that makes sure match quality stays good over time.
 
 ## Phase 6: Safety checks and launch
 
-- [ ] **In progress** F-601 Nightly audit script: Nightly audit runs and fails on serious problems, but it's partial (feature_list status: failing, no evidence). Data freshness, data sanity, grants and cost checks are stubbed as SKIPPED; there's no `pnpm audit:nightly` script; it doesn't file its report as a PR or issue; it hasn't been run against a preview. The schedule has fired once (Oct 11, 15:47 UTC, about 6 hours after its 09:23 cron) and missed Oct 12, which was covered by a manual run. Backup trigger for a missed schedule: done (PR #47, merged at 04684db), and it hasn't fired on schedule yet.
-- [ ] **Not started** F-602 Security review: a full check that data access rules, passwords and software are all safe.
-- [ ] **Not started** F-603 Legal review gate: a written legal opinion on health privacy rules and court records, with required agreements signed.
-- [ ] **Not started** F-604 Real-data onboarding runbook and migration: a step-by-step plan for loading FAS's real data, practiced first on fake data.
-- [ ] **Not started** F-605 Board launch: board accounts created, board packet delivered and their feedback recorded.
+- [x] **Done** F-601 Nightly audit script: runs nightly and fails on serious problems. QA PASS #377.
+- [ ] **In progress** F-602 Security review: a full check that data access rules, passwords and software are all safe. (open PRs #409, #420; George approval before merge)
+- [ ] **Not started** F-603 Legal review gate: a written legal opinion on health privacy rules and court records, with required agreements signed. (George only: legal opinion and BAAs)
+- [ ] **In progress** F-604 Real-data onboarding runbook and migration: a step-by-step plan for loading FAS's real data, practiced first on fake data. (open PRs #453, #445; George runs or approves the real load)
+- [ ] **Not started** F-605 Board launch: board accounts created, board packet delivered and their feedback recorded. (George only: after F-403, F-603, F-604)
 
 ---
 

@@ -91,24 +91,26 @@ describe('POST /api/grants/recompute results', () => {
     const seen: Array<{ orgId: string; now: Date }> = [];
     const top = topClient([]);
     const res = await RecomputeHttp.handle(req(TOKEN, '{"org_id":"org-1"}'), {
-      env: ENV, client: top.client, now: NOW, refresh: async () => ({ fetched: 0 }),
+      env: ENV, client: top.client, now: NOW, refresh: async () => ({ fetched: 0 }), refreshProfiles: async () => ({ fetched: 0 }),
       recompute: async (_c, orgId, now) => { seen.push({ orgId, now }); return { scored: 2, configId: 'v0-synthetic-test' }; },
     });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ results: [{ org_id: 'org-1', scored: 2, config_id: 'v0-synthetic-test', abstracts: { opportunities: 0, fetched: 0, failed: 0 } }] });
+    expect(await res.json()).toEqual({ results: [{ org_id: 'org-1', scored: 2, config_id: 'v0-synthetic-test', abstracts: { opportunities: 0, fetched: 0, failed: 0 }, profiles: { opportunities: 0, fetched: 0, failed: 0 } }] });
     expect(seen).toEqual([{ orgId: 'org-1', now: NOW }]);
   });
 
-  it('refreshes past winners\' abstracts for the top matches this run wrote; a failed refresh is counted, not fatal', async () => {
-    const top = topClient(['opp-a', 'opp-b', 'opp-c']), asked: string[] = [];
+  it('refreshes past winners\' abstracts and Form 990 profiles for the top matches this run wrote; a failed refresh is counted, not fatal', async () => {
+    const top = topClient(['opp-a', 'opp-b', 'opp-c']), asked: string[] = [], profiled: string[] = [];
     const res = await RecomputeHttp.handle(req(TOKEN, '{"org_id":"org-1"}'), {
       env: ENV, client: top.client, now: NOW,
       recompute: async () => ({ scored: 9, configId: 'v0-synthetic-test' }),
       refresh: async (id) => (asked.push(id), id === 'opp-b' ? null : { fetched: 2 }),
+      refreshProfiles: async (id) => (profiled.push(id), id === 'opp-c' ? null : { fetched: 1 }),
     });
     expect(res.status).toBe(200);
-    expect((await res.json()).results[0].abstracts).toEqual({ opportunities: 2, fetched: 4, failed: 1 });
-    expect(asked).toEqual(['opp-a', 'opp-b', 'opp-c']);
+    const [result] = (await res.json()).results;
+    expect([result.abstracts, result.profiles]).toEqual([{ opportunities: 2, fetched: 4, failed: 1 }, { opportunities: 2, fetched: 2, failed: 1 }]);
+    expect([asked, profiled]).toEqual([['opp-a', 'opp-b', 'opp-c'], ['opp-a', 'opp-b', 'opp-c']]);
     expect(top.calls).toEqual(['from:match_result', 'select:opportunity_id', 'eq:org_id=org-1', 'eq:config_id=v0-synthetic-test',
       `gte:computed_at=${NOW.toISOString()}`, 'gt:score=0', 'order:score desc', `limit:${ABSTRACTS_TOP}`]);
   });
@@ -116,11 +118,12 @@ describe('POST /api/grants/recompute results', () => {
   it('a failed top-matches query still returns 200 with the scores, and never refreshes on "no approved config"', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const asked: string[] = [];
-    const refresh = async (id: string) => (asked.push(id), { fetched: 1 });
-    const res = await RecomputeHttp.handle(req(TOKEN, '{"org_id":"org-1"}'), { env: ENV, client: neverClient, now: NOW, refresh, recompute: async () => ({ scored: 3, configId: 'v0-synthetic-test' }) });
+    const refresh = async (id: string) => (asked.push(id), { fetched: 1 }), refreshProfiles = refresh;
+    const res = await RecomputeHttp.handle(req(TOKEN, '{"org_id":"org-1"}'), { env: ENV, client: neverClient, now: NOW, refresh, refreshProfiles, recompute: async () => ({ scored: 3, configId: 'v0-synthetic-test' }) });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ results: [{ org_id: 'org-1', scored: 3, config_id: 'v0-synthetic-test', abstracts: { opportunities: 0, fetched: 0, failed: 1 } }] });
-    await RecomputeHttp.handle(req(TOKEN), { env: ENV, client: stubClient(['org-1'], false).client, now: NOW, refresh });
+    const failed = { opportunities: 0, fetched: 0, failed: 1 };
+    expect(await res.json()).toEqual({ results: [{ org_id: 'org-1', scored: 3, config_id: 'v0-synthetic-test', abstracts: failed, profiles: failed }] });
+    await RecomputeHttp.handle(req(TOKEN), { env: ENV, client: stubClient(['org-1'], false).client, now: NOW, refresh, refreshProfiles });
     expect(asked).toEqual([]);
   });
 

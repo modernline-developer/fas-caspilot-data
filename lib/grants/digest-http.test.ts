@@ -22,7 +22,7 @@ function stubClient(orgs: string[], approved: boolean, results: unknown[] = []) 
   const client = {
     from: (t: string) => {
       calls.push(t);
-      const chain = { select: () => chain, eq: () => chain, then: (res: (v: unknown) => unknown) => Promise.resolve(answer(t)).then(res) };
+      const chain = { select: () => chain, eq: () => chain, order: () => chain, range: () => chain, then: (res: (v: unknown) => unknown) => Promise.resolve(answer(t)).then(res) };
       return chain;
     },
   } as unknown as SupabaseClient;

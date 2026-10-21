@@ -1,5 +1,7 @@
 # Design polish plan (DS-09 onward)
 
+> **Paused (D-057, George 2026-10-20):** no new DS-xx design or polish packets until every feature is built, working and merged. New UI follows the current design (`docs/DESIGN.md`, existing components); nothing waits for a design review.
+
 Owner decisions (George, 2026-10-15): polish the five mockup pages first in this order (Home → County need map → Grant matches → Board summary + print → Login + 403), then the rest; light theme first and dark mode last; hover on everything with a number (meaning, source, as-of, why hidden; tap and focus show the same card); before/after shots at 375/1024/1440 in every PR plus one living review page; PRs merge on green CI (D-037) and George reviews afterwards. The bar and the process are rule D-040; the operating checklist is `.claude/skills/design-polish/`; the agent is `.claude/agents/designer.md`.
 
 Every packet: spec first (`docs/design/specs/DS-<id>.md`), one branch off `origin/main`, ≤ 400 hand-written lines, shots before/after at 375/1024/1440 plus the variants named, axe 0 serious/critical, no horizontal scroll at 375, progress entry last.

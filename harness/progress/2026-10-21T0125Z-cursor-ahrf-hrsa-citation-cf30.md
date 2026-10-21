@@ -1,0 +1,5 @@
+# cursor/ahrf-hrsa-citation-cf30: HRSA citation and AHRF methodology section (#475)
+
+- Dropped the AMA psychiatrist fields from `docs/research/hrsa_ahrf.md`, `docs/DATA_SOURCES.md`, and `docs/research/README.md`. The allowlist is the fields in `lib/trust/hrsa-citation.ts`. AMA, AHA, ADA, and dental fields are excluded. The Technical Documentation source column has to be checked before a variable is added. `hrsa_ahrf` is a cross-check on need score v2, not a behavioral-health workforce measure, and the old "no usage limitations" note in `docs/DATA_SOURCES.md` is corrected.
+- `HrsaCitation` in `components/trust/` renders the exact HRSA citation, a link to the dataset, each original source and year, and "Not endorsed by HRSA/HHS." HHS logo policy bars private-sector use of the logo (https://www.hhs.gov/web/policies-and-standards/web-policies/logo-seal-and-symbol-policies/index.html), so the footer is text only.
+- The methodology page has an Area Health Resources Files section (groups, exclusions, per-10k rates, suppression of counts 1–10, the CMHC caveat, v2 cross-check only) and the citation. Unit test plus `tests/e2e/methodology.spec.ts`.

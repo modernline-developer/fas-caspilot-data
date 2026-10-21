@@ -2,6 +2,7 @@
 // digest per org (subject, text, html, rows). Sending is n8n's job and stays inactive until George activates it (george-before-send).
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { IngestAlert } from '../../packages/ingest/ingest-alert';
+import { fetchAll } from '../db/fetch-all';
 import { SahieHttp } from '../ingest/sahie-http';
 import { buildDigest, DEFAULT_DIGEST_DAYS, type Digest, type DigestRow } from './digest';
 import { fromMatchFlags } from './eligibility';
@@ -26,9 +27,8 @@ export class DigestHttp {
   }
 
   static async rows(client: SupabaseClient, orgId: string, configId: string): Promise<DigestRow[]> {
-    const { data, error } = await client.from('match_result').select('id,opportunity_id,score,flags,computed_at,opportunity(title,funder,close_date,posted_date)').eq('org_id', orgId).eq('config_id', configId);
-    if (error) throw new Error(error.message);
-    return ((data ?? []) as unknown as Row[]).filter((r) => r.opportunity).map((r) => {
+    const data = await fetchAll<Row>((a, b) => client.from('match_result').select('id,opportunity_id,score,flags,computed_at,opportunity(title,funder,close_date,posted_date)').eq('org_id', orgId).eq('config_id', configId).order('id').range(a, b) as never);
+    return data.filter((r) => r.opportunity).map((r) => {
       let eligibility = 'Unknown';
       try { eligibility = MatchQuery.eligibilityLabel(fromMatchFlags(r.flags)); } catch { /* malformed stored flags read as unknown */ }
       const o = r.opportunity as NonNullable<Row['opportunity']>;

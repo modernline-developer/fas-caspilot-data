@@ -1,7 +1,11 @@
 #!/usr/bin/env node
 import { pathToFileURL } from 'url';
 
-export const STALE_AFTER_MS = 24 * 60 * 60 * 1000;
+// GitHub starts the 09:23 UTC nightly cron hours late. Two successful schedule
+// runs were 27h20m apart (2026-10-11 15:47Z → 2026-10-12 19:07Z), and staleness
+// run 38274598973 exited on "stale" before the later run began. 30h absorbs
+// that delay. A missed day (about 48h) still fails.
+export const STALE_AFTER_MS = 30 * 60 * 60 * 1000;
 export const FUTURE_SKEW_MS = 5 * 60 * 1000;
 export const FETCH_TIMEOUT_MS = 15000;
 export const WORKFLOW_FILE = 'nightly-audit.yml';
@@ -13,9 +17,11 @@ function runCreatedAt(run) {
   return Number.isFinite(n) ? n : null;
 }
 
-function isScheduleSuccessOnMain(run) {
+function isCountedSuccessOnMain(run) {
   if (!run || typeof run !== 'object' || Array.isArray(run)) return false;
-  if (run.event !== 'schedule') return false;
+  // A green workflow_dispatch on main is a real audit run. Ignoring it left the
+  // alert red after a manual recovery until the next delayed cron (issue #404).
+  if (run.event !== 'schedule' && run.event !== 'workflow_dispatch') return false;
   if (run.head_branch !== 'main' && run.branch !== 'main') return false;
   return run.conclusion === 'success' || run.status === 'success';
 }
@@ -40,13 +46,13 @@ export function evaluateStaleness(apiJson, now) {
   if (!data) return { ok: false, reason: 'malformed JSON' };
   let newest = null;
   for (const run of data.workflow_runs) {
-    if (!isScheduleSuccessOnMain(run)) continue;
+    if (!isCountedSuccessOnMain(run)) continue;
     const at = runCreatedAt(run);
     if (at == null) return { ok: false, reason: 'malformed JSON' };
     if (at - now > FUTURE_SKEW_MS) return { ok: false, reason: 'future-dated run' };
     if (newest == null || at > newest) newest = at;
   }
-  if (newest == null) return { ok: false, reason: 'no successful schedule run' };
+  if (newest == null) return { ok: false, reason: 'no successful schedule or dispatch run' };
   if (now - newest >= STALE_AFTER_MS) {
     const hours = Math.round((now - newest) / 3600000);
     return { ok: false, reason: `stale (last successful schedule run ${hours}h ago)` };
@@ -92,7 +98,8 @@ export async function main(opts = {}) {
     if (!token || !repo || !/^[\w.-]+\/[\w.-]+$/.test(repo)) {
       return fail('missing or invalid GITHUB_TOKEN/GITHUB_REPOSITORY');
     }
-    const url = `https://api.github.com/repos/${repo}/actions/workflows/${WORKFLOW_FILE}/runs?event=schedule&branch=main&status=success&per_page=20`;
+    // No event= filter: one query cannot ask for both schedule and workflow_dispatch.
+    const url = `https://api.github.com/repos/${repo}/actions/workflows/${WORKFLOW_FILE}/runs?branch=main&status=success&per_page=20`;
     const timeoutMs = opts.timeoutMs ?? FETCH_TIMEOUT_MS;
     const signal = AbortSignal.timeout(timeoutMs);
     let res;

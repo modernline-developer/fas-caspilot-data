@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ZodError } from 'zod';
 import { generateJson, LlmError, type LlmMeta } from '../llm';
-import { validateDraft, type CitationReport } from './citations';
+import { displayValue, validateDraft, type CitationReport } from './citations';
 import { StrategyDraftSchema, type StrategyDraft } from './schema';
 import { loadSnapshot, type Snapshot } from './snapshot';
 
@@ -9,16 +9,18 @@ export const SYSTEM = [
   'You draft a grant response strategy for Family Advocacy Services (FAS), a Utah nonprofit that pays for therapy for families. Answer with JSON matching the schema.',
   'Use only the facts in SNAPSHOT. Every evidence claim cites exactly one citation_id from SNAPSHOT.',
   'Every number in fas_position, evidence claims and suggested_ask must be a value of a cited fact (fas_position may use only its own evidence). Never invent statistics.',
+  'Write each number the way its fact\'s display shows it (for example 67.5% or $1,520), never as a raw decimal such as 0.675 or "1520 dollars".',
   'suggested_ask.low and .high must be amounts from the facts in basis_citation_ids (for example the award history median, range or the award ceiling); use null when no basis exists.',
   'Put anything you guess or infer that SNAPSHOT does not state in inferences, each starting with "Inference:".',
   "Position FAS against the opportunity's published criteria. You do not know what past winners wrote; never copy text from other organizations' award descriptions or abstracts.",
   'status is always "DRAFT" and opportunity_id is the SNAPSHOT opportunity_id.',
 ].join('\n');
 
-/** The model sees the facts only; abstracts stay out of the prompt and feed the copy guard. */
+/** The model sees the facts only, each value with its display string; abstracts stay out of the prompt and feed the copy guard. */
 export function buildPrompt(s: Snapshot, failures: string[] = []): string {
+  const facts = s.facts.map((f) => ({ ...f, display: Object.fromEntries(Object.entries(f.values).flatMap(([k, v]) => (v === null ? [] : [[k, displayValue(f, k, v)]]))) }));
   const retry = failures.length ? `\n\nYour previous draft was rejected. Fix these and cite only SNAPSHOT values:\n- ${failures.join('\n- ')}` : '';
-  return `SNAPSHOT\n${JSON.stringify({ opportunity_id: s.opportunity_id, facts: s.facts })}${retry}`;
+  return `SNAPSHOT\n${JSON.stringify({ opportunity_id: s.opportunity_id, facts })}${retry}`;
 }
 
 export function failureLines(r: CitationReport): string[] {

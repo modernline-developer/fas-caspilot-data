@@ -38,8 +38,18 @@ export class WinnerProfileHttp {
       throw e instanceof Error && id ? Object.assign(e, { ingestRunId: id }) : e;
     }
     const sum = createHash('sha256').update(JSON.stringify(rows.map((r) => ({ ...r, fetched_at: undefined })))).digest('hex');
-    const run = rows.length ? await (o.load ?? FoundationHistoryIngest.load)(client, ProPublica.SOURCE_NAME, sum, rows, TARGET) : null;
+    const load = o.load ?? ((c, s, k, r, t) => FoundationHistoryIngest.load(c, s, k, r, t, false));
+    const run = rows.length ? await load(client, ProPublica.SOURCE_NAME, sum, rows, TARGET) : null;
     return { ingestRunId: run?.ingestRunId ?? null, fetched: rows.length, cached: fresh.size, profiles: keys.length ? await WinnerProfileHttp.read(client, keys) : [] };
+  }
+  /** Background refresh for the weekly match run and before a strategy draft (service role). Never throws; returns null on any error or past `timeoutMs`
+   * (a timed-out fetch finishes on its own). A failed ProPublica request still records its failed ingest_run, so the nightly audit sees it. */
+  static async refresh(opportunityId: string, o: Omit<WinnerRunOpts, 'opportunityId'> & { timeoutMs?: number } = {}): Promise<{ fetched: number } | null> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), o.timeoutMs ?? 20_000); });
+    const run = Promise.resolve().then(() => WinnerProfileHttp.run({ ...o, opportunityId })).then((r) => ({ fetched: r.fetched }), (e: unknown) =>
+      (console.error('[grants] winner profiles refresh failed', { message: SahieHttp.payload(ProPublica.SOURCE_NAME, e, o.env ?? process.env).error }), null));
+    try { return await Promise.race([run, late]); } finally { clearTimeout(timer); }
   }
   /** `{ opportunity_id: uuid }`, bearer INGEST_TOKEN; same responses and alert as the other ingest routes. */
   static async handle(request: Request, deps: Omit<IngestHttpDeps, 'run'> & { run?: (o: WinnerRunOpts) => Promise<WinnerRunResult> } = {}): Promise<Response> {
