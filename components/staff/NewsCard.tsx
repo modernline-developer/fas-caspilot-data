@@ -1,5 +1,6 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import type { NewsView } from "@/lib/news/feed";
+import { Suspense } from "react";
+import { loadNews, type NewsView } from "@/lib/news/feed";
 
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/Denver" });
 /** News card (issue #503): each story with its source and date, linking out; an empty or failed feed shows an empty state. */
@@ -22,4 +23,21 @@ export function NewsCard({ view }: { view: NewsView }) {
       </CardContent>
     </Card></section>
   );
+}
+
+/** Placeholder shown while the paced GDELT queries warm a cold cache (about 25 s); the rest of the home page never waits for it. */
+export function NewsLoading() {
+  return (
+    <section aria-labelledby="home-news" data-slot="home-news" data-state="loading" aria-busy="true"><Card className="h-full">
+      <CardHeader><CardTitle><h2 id="home-news" className="text-xl font-semibold">In the news</h2></CardTitle></CardHeader>
+      <CardContent><p className="text-sm text-muted-foreground">Loading news…</p></CardContent>
+    </Card></section>
+  );
+}
+async function NewsLoaded({ load }: { load: () => Promise<NewsView> }) {
+  return <NewsCard view={await load()} />;
+}
+/** The news card streamed behind Suspense: the page renders at once with the loading card; the stories stream in when ready. */
+export function NewsSlot({ load = () => loadNews() }: { load?: () => Promise<NewsView> }) {
+  return <Suspense fallback={<NewsLoading />}><NewsLoaded load={load} /></Suspense>;
 }
