@@ -152,3 +152,46 @@ describe('F-210c params: z cap and reliability flag', () => {
     expect(() => NeedScore.compute(w, [], [], { cv_flag_pct: '30' as unknown as number })).toThrow('cv_flag_pct is not a number > 0');
   });
 });
+
+describe('NeedScore.compute partial scores (D-042 amendment)', () => {
+  const w = { poverty_rate: 0.5, uninsured_rate: 0.3, court_filings_juvenile_per_1000: 0.2 };
+  const base = ['a', 'b', 'c'].flatMap((f, i) => [ind('poverty_rate', f, 10 * (i + 1)), ind('uninsured_rate', f, i + 1), ind('total_population', f, 1000)]);
+  const rows = [...base, ind('court_filings_juvenile', 'a', 10, 'FY2026'), ind('court_filings_juvenile', 'b', 20, 'FY2026')];
+
+  it('scores a county missing only juvenile court filings on the other inputs with renormalized weights, and flags it partial', () => {
+    const c = NeedScore.compute(w, rows, ['a', 'b', 'c']).find((s) => s.geo_fips === 'c');
+    expect(c?.partial).toEqual(['court_filings_juvenile_per_1000']);
+    expect(c?.components).not.toHaveProperty('court_filings_juvenile_per_1000');
+    expect(c?.components.poverty_rate).toMatchObject({ z: 1.224745, weight: 0.625, base_weight: 0.5 });
+    expect(c?.components.uninsured_rate).toMatchObject({ weight: 0.375, base_weight: 0.3 });
+    expect(c?.score).toBe(1.224745);
+  });
+
+  it('keeps full scores unchanged: no partial flag, config weights, filings z over counties that have them', () => {
+    const a = NeedScore.compute(w, rows, ['a', 'b', 'c']).find((s) => s.geo_fips === 'a');
+    expect(a).not.toHaveProperty('partial');
+    expect(a?.components.poverty_rate).not.toHaveProperty('base_weight');
+    expect(a?.components.court_filings_juvenile_per_1000).toMatchObject({ value: 10, z: -1, weight: 0.2 });
+    expect(a?.score).toBe(-1.179796);
+  });
+
+  it('a not-published filings row is partial too', () => {
+    const c = NeedScore.compute(w, [...rows, ind('court_filings_juvenile', 'c', null, 'FY2026')], ['a', 'b', 'c']).find((s) => s.geo_fips === 'c');
+    expect(c?.partial).toEqual(['court_filings_juvenile_per_1000']);
+  });
+
+  it('a county also missing any other input still gets no score', () => {
+    const noPoverty = rows.filter((r) => !(r.geo_fips === 'c' && r.indicator_code === 'poverty_rate'));
+    expect(NeedScore.compute(w, noPoverty, ['a', 'b', 'c']).map((s) => s.geo_fips)).toEqual(['a', 'b']);
+    const noUninsured = rows.filter((r) => !(r.geo_fips === 'b' && r.indicator_code === 'uninsured_rate'));
+    expect(NeedScore.compute(w, noUninsured, ['a', 'b', 'c']).map((s) => s.geo_fips)).toEqual(['a', 'c']);
+  });
+
+  it('golden v3: 49001 without juvenile filings is scored partial; the other counties keep a full score', () => {
+    const v3 = golden.versions['v3-mental-health-draft'];
+    const noCourts = golden.indicators.filter((r) => !(r.geo_fips === '49001' && r.indicator_code === 'court_filings_juvenile'));
+    const scored = NeedScore.compute(v3.weights, noCourts, golden.fips);
+    expect(scored.map((s) => [s.geo_fips, s.partial ?? null])).toEqual([['49001', ['court_filings_juvenile_per_1000']], ['49003', null], ['49005', null], ['49007', null]]);
+    expect(Object.values(scored[0]!.components).reduce((t, c) => t + c.weight, 0)).toBeCloseTo(1, 5);
+  });
+});

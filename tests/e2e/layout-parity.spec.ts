@@ -50,13 +50,13 @@ function readBox(page: Page) {
 }
 
 test("signed-out screens use the Page layout at 375, 800, 1024 and 1440", async ({ page }) => {
-  for (const path of ["/login", "/dev-error?kind=notfound", "/dev-error"] as const) {
+  for (const path of ["/login", "/set-password?error=link", "/dev-error?kind=notfound", "/dev-error"] as const) {
     for (const width of [375, 800, 1024, 1440] as const) {
       await page.setViewportSize({ width, height: 812 });
       await page.goto(path);
       const got = await pageBox(page);
       const exp = SIGNED_OUT[width];
-      expect(got, `${path} @ ${width}`).toMatchObject({ left: exp.left, width: exp.width, scroll: width });
+      expect(got, `${path} @ ${width}`).toMatchObject({ ...(path.startsWith("/set-password") && width > 375 ? {} : { left: exp.left }), width: exp.width, scroll: width }); // set-password: same Page box, form in a centred card
       if (exp.container) expect(got?.container, `${path} container @ ${width}`).toBe(exp.container);
     }
   }

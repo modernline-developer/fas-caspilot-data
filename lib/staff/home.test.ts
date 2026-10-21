@@ -31,6 +31,8 @@ describe('StaffHome (DS-10a)', () => {
     expect(summary(metrics(w({ median: 23 }, 12)))).toBe('Families waited 23 days for a first session this quarter.');
     expect(summary(metrics(w({ median: null }, 4)))).toBe('Too few families this quarter to show how long they waited.');
     expect(summary(metrics(w({ median: null }, 0)))).toBe('No first sessions were recorded this quarter.');
+    expect(summary(metrics(w({ median: null }, 0), w({ median: null }, 0), w({ total: null }, 0)))).toBe("No applications yet. FAS applications haven't started.");
+    expect(summary(metrics(w({ median: null }, 0), w({ median: null }, 0), w({ total: null }, 4)))).toBe('No first sessions were recorded this quarter.');
     expect([summary(metrics({ error: true })), summary(null)]).toEqual(Array(2).fill("This quarter's numbers are not available yet."));
   });
   it('builds three cards: value, chip, points, n and as-of; n = 0 and a failed view never show the hatch', () => {
@@ -38,6 +40,12 @@ describe('StaffHome (DS-10a)', () => {
     expect(c.map((k) => [k.id, k.state, k.value, k.chip?.text ?? null, k.n])).toEqual([
       ['m1', 'value', '23 days', 'Better · 4 days faster', 12], ['m2', 'suppressed', null, null, 4], ['m4', 'value', '71%', 'Better · 3 points higher', 29]]);
     expect([c[0]?.valueText, c[0]?.points.map((p) => p.value), c[2]?.points]).toEqual(['23 days · Days to first session, Jul–Sep 2026 (Q3)', [34, null, 27, 23], []]);
+    const empty = StaffHome.cards(metrics(w({ median: null }, 0), w({ median: null }, 0), w({ total: null }, 0)), '2026-Q3');
+    expect(empty.map((k) => [k.id, k.state, k.value, k.noData, k.chip, k.points])).toEqual([
+      ['m1', 'not-started', '—', "No applications yet. FAS applications haven't started.", null, []],
+      ['m2', 'not-started', '—', "No applications yet. FAS applications haven't started.", null, []],
+      ['m4', 'not-started', '—', "No applications yet. FAS applications haven't started.", null, []],
+    ]);
     const states = StaffHome.cards(metrics(w({ median: null }, 0), { error: true }, w({ total: null }, 0)), '2026-Q3');
     expect(states.map((k) => [k.state, k.value, k.noData])).toEqual([['no-data', null, 'No closed cases this quarter'], ['error', null, 'No closed cases this quarter'], ['no-data', null, 'Not enough closed episodes']]);
     expect(StaffHome.cards(null, '2026-Q3').map((k) => [k.state, k.points, k.asOf, k.chip])).toEqual(Array(3).fill(['not-available', [], 'Not available yet', null]));

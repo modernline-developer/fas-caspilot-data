@@ -54,15 +54,27 @@ describe('evaluateStaleness', () => {
   ])('malformed or error %j fails', (payload) => {
     expect(evaluateStaleness(payload, NOW).ok).toBe(false);
   });
-  it('only non-schedule or failed runs fails', () => {
+  it('only pull_request, failed, cancelled, or off-main runs fails', () => {
     const json = body([
-      run({ event: 'workflow_dispatch' }),
       run({ event: 'pull_request' }),
       run({ conclusion: 'failure' }),
       run({ conclusion: 'cancelled', status: 'completed' }),
       run({ head_branch: 'feat' }),
+      run({ event: 'workflow_dispatch', conclusion: 'failure' }),
     ]);
     expect(evaluateStaleness(json, NOW).ok).toBe(false);
+  });
+  it('a successful workflow_dispatch on main counts as a fresh audit', () => {
+    const json = body([
+      run({ event: 'workflow_dispatch' }),
+      run({ conclusion: 'failure', created_at: '2026-10-08T12:00:00.000Z' }),
+    ]);
+    expect(evaluateStaleness(json, NOW)).toMatchObject({ ok: true });
+  });
+  it('schedule success 27h20m old passes (cron delay, run 38274598973)', () => {
+    const now = Date.parse('2026-10-12T16:02:30.000Z');
+    const json = body([run({ created_at: '2026-10-11T15:47:30.000Z' })]);
+    expect(evaluateStaleness(json, now).ok).toBe(true);
   });
   it('future-dated created_at more than 5 minutes after now fails', () => {
     expect(evaluateStaleness(body([run({ created_at: '2026-10-10T12:06:00.000Z' })]), Date.parse('2026-10-10T12:00:00.000Z')).ok).toBe(false);
@@ -76,10 +88,13 @@ describe('evaluateStaleness', () => {
   it('23h59m59s old created_at passes', () => {
     expect(evaluateStaleness(body([run({ created_at: '2026-10-09T12:00:01.000Z' })]), Date.parse('2026-10-10T12:00:00.000Z')).ok).toBe(true);
   });
-  it('exactly 24h old created_at fails and names how old the last success is', () => {
-    const r = evaluateStaleness(body([run({ created_at: '2026-10-09T12:00:00.000Z' })]), Date.parse('2026-10-10T12:00:00.000Z'));
+  it('exactly 24h old created_at passes inside the cron-delay window', () => {
+    expect(evaluateStaleness(body([run({ created_at: '2026-10-09T12:00:00.000Z' })]), Date.parse('2026-10-10T12:00:00.000Z')).ok).toBe(true);
+  });
+  it('exactly 30h old created_at fails and names how old the last success is', () => {
+    const r = evaluateStaleness(body([run({ created_at: '2026-10-09T06:00:00.000Z' })]), Date.parse('2026-10-10T12:00:00.000Z'));
     expect(r.ok).toBe(false);
-    expect(r.reason).toBe('stale (last successful schedule run 24h ago)');
+    expect(r.reason).toBe('stale (last successful schedule run 30h ago)');
   });
 });
 
@@ -152,7 +167,7 @@ describe('main fail-closed', () => {
   it('default fetch timeout is under the job timeout-minutes', () => {
     expect(FETCH_TIMEOUT_MS).toBeLessThan(5 * 60 * 1000);
   });
-  it('query URL has event=schedule, branch=main and status=success', async () => {
+  it('query URL keeps branch=main and status=success and does not lock event to schedule', async () => {
     let url = '';
     const code = await main({
       token: 'x',
@@ -160,11 +175,11 @@ describe('main fail-closed', () => {
       now: NOW,
       fetch: async (u) => {
         url = String(u);
-        return { status: 200, text: async () => JSON.stringify(body([run({ created_at: FRESH })])) };
+        return { status: 200, text: async () => JSON.stringify(body([run({ event: 'workflow_dispatch', created_at: FRESH })])) };
       },
     });
     expect(code).toBe(0);
-    expect(url).toMatch(/[?&]event=schedule\b/);
+    expect(url).not.toMatch(/[?&]event=schedule\b/);
     expect(url).toMatch(/[?&]branch=main\b/);
     expect(url).toMatch(/[?&]status=success\b/);
   });

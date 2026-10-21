@@ -42,3 +42,9 @@ harness/audits/*
 
 # F-508b2: private org-knowledge import files (real FAS text) must never be committed
 *.knowledge.json
+
+# Private AHRF download only. The synthetic fixture and allowlist.json stay tracked.
+/data/ahrf/
+AHRF2025.csv
+AHRF_2024-2025_CSV.zip
+AHRF_USER_TECH_2024-2025.zip

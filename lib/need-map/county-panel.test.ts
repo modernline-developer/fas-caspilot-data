@@ -138,5 +138,13 @@ describe('CountyPanel', () => {
     expect(text(out)).toContain('Need score +1.74');
     expect(html(row())).not.toContain('low-reliability');
   });
+
+  it('D-042 amendment: a partial score keeps rank and score and carries a "Partial score" marker naming the missing input', () => {
+    const out = html(row({ partial: ['Juvenile court filings per 1,000 residents'] }));
+    expect(text(out)).toMatch(/Need score \+1\.74.*Partial score/);
+    expect(out).toContain('aria-label="Partial score, no juvenile court filings"');
+    expect(out).toMatch(/data-slot="rank-line" class="grid min-w-0/);
+    expect(html(row())).not.toContain('partial-score');
+  });
 });
 

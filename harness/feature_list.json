@@ -625,7 +625,7 @@
         "unit: export assertions",
         "visual: PDF page snapshots"
       ],
-      "human_gate": "george-before-merge",
+      "human_gate": "none",
       "status": "failing",
       "evidence": []
     },
@@ -801,7 +801,7 @@
         "unit: citation validator",
         "eval: 5 sample opportunities reviewed by QA"
       ],
-      "human_gate": "george-before-merge",
+      "human_gate": "none",
       "status": "failing",
       "evidence": []
     },
@@ -861,7 +861,7 @@
       "tests": [
         "reports linked"
       ],
-      "human_gate": "george-before-merge",
+      "human_gate": "none",
       "status": "failing",
       "evidence": []
     },

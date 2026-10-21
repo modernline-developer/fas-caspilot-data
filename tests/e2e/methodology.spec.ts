@@ -30,6 +30,11 @@ for (const [email, eyebrow, seesDraft] of CASES) {
     await expect(page.locator("[data-slot=weights-total]")).toHaveText(/^Total\s*1\s*of 100 points as stored, across one input\.$/);
     await expect(page.locator("[data-slot=not-published-count]")).toHaveText("3 of 29 counties are Not published for this version.");
     await expect(page.locator("[data-testid^=limit-]")).toHaveCount(6);
+    const ahrf = page.locator("[data-slot=methodology-section]:has(#ahrf)");
+    await expect(ahrf.locator("h2")).toHaveText("Area Health Resources Files cross-check need score v2 without changing its weights.");
+    await expect(ahrf.locator("[data-slot=hrsa-citation]")).toContainText("Health Resources and Services Administration. (2026). Area Health Resources Files [Data set].");
+    await expect(ahrf.locator("[data-slot=hrsa-citation] a")).toHaveAttribute("href", "https://data.hrsa.gov/data/download?data=AHRF");
+    await expect(ahrf).toContainText("Not endorsed by HRSA/HHS.");
     // DS-16b: each weight card has its own source-footer; the page footer is the last one.
     await expect(page.locator("[data-slot=source-footer]").last()).toContainText(/^Public sources: Census SAHIE · Need score version v2-synthetic · as of .* · Synthetic data$/);
     const notice = page.locator("[data-slot=draft-notice]");
@@ -127,12 +132,13 @@ test("AC3: the statistics paragraph hints every term in plain words, the same on
 test("AC4: every section has an eyebrow and a serif headline in words; the summary shows at every width; axe clean; no sideways scroll; 44 px triggers at 375", async ({ page }) => {
   await signIn(page, "board@example.test");
   const H2S = ["How we turn one public input into one county rank", "What goes into the score", "Uninsured rate carries all 100 points in this version.",
-    "How we stop one county pulling the rest, and flag noisy estimates", "When each input was published and last loaded", "What this score cannot tell you"];
+    "How we stop one county pulling the rest, and flag noisy estimates", "When each input was published and last loaded", "What this score cannot tell you",
+    "Area Health Resources Files cross-check need score v2 without changing its weights."];
   for (const width of [375, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     expect((await page.goto("/methodology"))?.status()).toBe(200);
     const sections = page.locator("[data-slot=methodology-section]");
-    await expect(sections).toHaveCount(6);
+    await expect(sections).toHaveCount(7);
     await expect(sections.locator("h2")).toHaveText(H2S);
     for (const h2 of await sections.locator("h2").all()) expect(await h2.evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/Source Serif|Georgia/);
     await expect(sections.locator("p").first()).toHaveText("How we calculate it");

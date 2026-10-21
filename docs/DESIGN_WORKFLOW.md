@@ -16,7 +16,7 @@
    - Playwright screenshots at **375, 1024 and 1440** wide (plus print, where relevant); UI PRs with a nav add a 375 shot with the mobile nav sheet open;
    - an axe-core result;
    - for UI PRs, a comparison with the referenced mockup.
-4. **Design review (UI PRs only).** Docs-only, data, and backend PRs skip this step. For UI PRs, design posts exactly one of these on the PR, naming the head sha:
+4. **Design review (UI PRs only). Paused by D-057 (2026-10-20):** no PR waits for a design verdict; UI follows the current design until the planned redesign. When design review returns: Docs-only, data, and backend PRs skip this step. For UI PRs, design posts exactly one of these on the PR, naming the head sha:
    - `DESIGN APPROVED @ <sha>`
    - `DESIGN CHANGES @ <sha>` followed by a numbered list
 
@@ -31,7 +31,7 @@
 
    A UI PR cannot get QA PASS without this check; design's mobile review does not replace it.
 6. **Merge gate.** Anyone George allows to merge (the Engineer Supervisor, QA, or an engineer, per D-013) squash-merges after QA PASS, and only when all of these hold at the *same head sha*:
-   - DESIGN APPROVED (UI PRs only);
+   - DESIGN APPROVED (UI PRs only; paused by D-057);
    - QA PASS (including the 375px mobile check for UI PRs);
    - CI green (lint, typecheck, unit, db, e2e);
    - secret scan green.

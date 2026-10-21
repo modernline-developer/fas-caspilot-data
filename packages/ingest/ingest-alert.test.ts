@@ -155,9 +155,10 @@ it('n8n alert workflow is inactive and opens an ingest-alert issue', () => {
   const text = readFileSync('n8n/ingest-failure-alert.json', 'utf8');
   const wf = JSON.parse(text) as { active: boolean; nodes: { type: string }[] };
   expect(wf.active).toBe(false);
-  expect(wf.nodes.map((n) => n.type)).toEqual(['n8n-nodes-base.webhook', 'n8n-nodes-base.github', 'n8n-nodes-base.set', 'n8n-nodes-base.emailSend', 'n8n-nodes-base.github']);
+  expect(wf.nodes.map((n) => n.type)).toEqual(['n8n-nodes-base.webhook', 'n8n-nodes-base.httpRequest', 'n8n-nodes-base.set', 'n8n-nodes-base.if', 'n8n-nodes-base.if',
+    'n8n-nodes-base.github', 'n8n-nodes-base.github', 'n8n-nodes-base.set', 'n8n-nodes-base.emailSend', 'n8n-nodes-base.github']);
   expect(text).toContain('"label": "ingest-alert"');
-  expect(text).toContain('$json.body.ingestRunId');
+  expect(text).toContain("$('Ingest failure webhook').item.json.body.ingestRunId");
   expect(text).toContain('Delivered-by: n8n');
   expect(text).not.toMatch(/gh[pousr]_|github_pat_/);
 });
@@ -165,15 +166,17 @@ it('n8n alert workflow is inactive and opens an ingest-alert issue', () => {
 describe('IngestAlert GitHub fallback', () => {
   const p = IngestAlert.payload('synthetic-source', new Error('boom'), {}, 'run-synth-1');
   const env = { INGEST_ALERT_WEBHOOK_URL: 'http://127.0.0.1/hook', INGEST_ALERT_GITHUB_TOKEN: 'synth-gh' };
-  const recorder = (n8n: Response | Error, gh: Response = Response.json({ number: 7 }, { status: 201 })) => {
-    const calls: Array<{ url: string; body: Record<string, unknown> }> = [];
+  // TP-0013: the fallback first lists open ingest-alert issues (GET, kept in `lists`); `open` is what that listing returns.
+  const recorder = (n8n: Response | Error, gh: Response = Response.json({ number: 7 }, { status: 201 }), open: Response | Error = Response.json([])) => {
+    const calls: Array<{ url: string; body: Record<string, unknown> }> = [], lists: string[] = [];
     const f = async (url: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'GET') { lists.push(String(url)); if (open instanceof Error) throw open; return open; }
       calls.push({ url: String(url), body: JSON.parse(String(init?.body)) as Record<string, unknown> });
       if (calls.length > 1) return gh;
       if (n8n instanceof Error) throw n8n;
       return n8n;
     };
-    return { calls, f: f as typeof fetch };
+    return { calls, lists, f: f as typeof fetch };
   };
 
   it('opens a labeled issue when n8n returns a Cloudflare challenge', async () => {
@@ -217,6 +220,35 @@ describe('IngestAlert GitHub fallback', () => {
     const { calls, f } = recorder(new Response(null, { status: 200 }));
     expect(await IngestAlert.notify(p, env, f)).toBe(true);
     expect(calls).toHaveLength(1);
+  });
+
+  it('on recovery the fallback closes the open issue instead of opening one (never a new issue)', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const { calls, f } = recorder(new Response(null, { status: 502 }), Response.json({ number: 12 }));
+    expect(await IngestAlert.notify(IngestAlert.recovered('saipe', 12), env, f)).toBe(true);
+    expect(calls[1]).toMatchObject({ url: 'https://api.github.com/repos/aimogga/fas-caspilot-data/issues/12', body: { state: 'closed' } });
+    expect(info).toHaveBeenCalledWith('ingest-alert: closed issue #12 for run null');
+    info.mockRestore();
+    expect(await IngestAlert.githubIssue({ ...IngestAlert.recovered('saipe', 0) }, env, f)).toBe(false);
+  });
+
+  it('TP-0013: a repeat failure with an issue already open for the source opens no second issue', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const open = Response.json([{ number: 41, title: 'Ingest failed: other-source' }, { number: 42, title: 'Ingest failed: synthetic-source' }]);
+    const { calls, lists, f } = recorder(new Response(null, { status: 502 }), undefined, open);
+    expect(await IngestAlert.notify(p, env, f)).toBe(true);
+    expect(lists).toEqual(['https://api.github.com/repos/aimogga/fas-caspilot-data/issues?labels=ingest-alert&state=open&per_page=100']);
+    expect(calls).toHaveLength(1);
+    expect(info).toHaveBeenCalledWith('ingest-alert: issue #42 already open for synthetic-source; not opening another');
+    info.mockRestore();
+  });
+
+  it('TP-0013: an open issue for another source, or a failed listing, still opens the issue (fail open, never silent)', async () => {
+    for (const open of [Response.json([{ number: 41, title: 'Ingest failed: other-source' }]), new Response(null, { status: 500 }), new Error('network down')]) {
+      const { calls, lists, f } = recorder(new Response(null, { status: 502 }), undefined, open);
+      expect(await IngestAlert.notify(p, env, f)).toBe(true);
+      expect([lists.length, calls[1]?.body.title]).toEqual([1, 'Ingest failed: synthetic-source']);
+    }
   });
 
   it('skips without throwing when no token is set', async () => {

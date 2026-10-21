@@ -5,7 +5,7 @@ import { NOT_PUBLISHED, NOT_YET, type Column, type ColumnSource, type CountyRow 
 const ind = (code: string, title: string, plain: string): [string, Term] => [`ind:${code}`, { id: `ind:${code}`, title, plain }];
 /** Need-map terms. Indicator ids are `ind:<indicator_code>`; the core score, rank, band and FAS county terms live in the shared glossary. */
 export const NEED_TERMS: Record<string, Term> = Object.fromEntries([
-  ['status', { id: 'status', title: 'Status', plain: 'Ranked means this county has a need score in the current version. Not published means the score could not be built because an input is missing for this county.' }],
+  ['status', { id: 'status', title: 'Status', plain: 'Ranked means the county has a need score; partial means it is scored without juvenile court filings. Not published means an input is missing, so there is no score.' }],
   
   ind('uninsured_rate', 'Uninsured rate', 'The share of people under 65 in this county with no health insurance, from the latest Census estimate. A higher share means more families who may struggle to pay for care.'),
   ind('uninsured_count', 'Uninsured', 'How many people under 65 in this county have no health insurance, from the latest Census estimate.'),

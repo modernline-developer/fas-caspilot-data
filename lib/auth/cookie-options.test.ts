@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AUTH_COOKIE_MAX_AGE,
   authCookieOptions,
   isSecureCookieContext,
   requestCookieContext,
@@ -58,6 +59,13 @@ describe('authCookieOptions', () => {
     expect(merged.sameSite).toBe('lax');
     expect(merged.path).toBe('/');
     expect(merged.maxAge).toBe(60);
+  });
+
+  it('#84: caps the 400-day @supabase/ssr Max-Age at 7 days, keeps shorter ones, and never stretches a removal', () => {
+    const at = (maxAge?: number) => withAuthCookieOptions(maxAge === undefined ? {} : { maxAge }, { url: 'https://example.test' }) as { maxAge?: number };
+    expect(AUTH_COOKIE_MAX_AGE).toBe(604800);
+    expect(at(400 * 24 * 60 * 60).maxAge).toBe(604800);
+    expect([at(60).maxAge, at(0).maxAge, at().maxAge]).toEqual([60, 0, undefined]);
   });
 
   it('reads proto from a request-like object', () => {

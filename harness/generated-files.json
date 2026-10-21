@@ -26,6 +26,7 @@
     "harness/audits/llm-bakeoff-2026-10-18/openrouter-HRSA-27-021.json",
     "harness/audits/llm-bakeoff-2026-10-18/openrouter-HRSA-27-043.json",
     "harness/audits/llm-bakeoff-2026-10-18/openrouter-UOVC-VOCA.json",
-    "harness/audits/llm-bakeoff-2026-10-18/openrouter-SORENSON-LEGACY.json"
+    "harness/audits/llm-bakeoff-2026-10-18/openrouter-SORENSON-LEGACY.json",
+    "packages/ingest/hrsa_ahrf/allowlist.json"
   ]
 }

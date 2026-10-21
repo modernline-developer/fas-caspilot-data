@@ -34,7 +34,7 @@ function CountyTable({ c }: { c: BoardCounties }) {
               <th scope="row" className="py-2 text-left font-normal">{r.name}</th>
               <td className="py-2 text-right tabular-nums"><span tabIndex={0} data-term="rank" data-value={r.rank == null ? r.status : `${r.rank} of ${r.of}`} data-source={c.source} data-asof={c.asOf} data-hidden={r.hidden ?? undefined}
                 className="inline-flex min-h-11 items-center rounded-sm underline decoration-dotted underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 lg:min-h-0">{r.rank == null ? r.status : `${r.rank} of ${r.of}`}</span></td>
-              <td className="py-2 text-right tabular-nums">{r.rank == null ? <span className="text-muted-foreground">—</span> : r.score}</td>
+              <td className="py-2 text-right tabular-nums">{r.rank == null ? <span className="text-muted-foreground">—</span> : r.score}{r.partial ? <span data-slot="partial-score" className="block text-xs text-muted-foreground">Partial score</span> : null}</td>
             </tr>
           ))}
         </tbody>

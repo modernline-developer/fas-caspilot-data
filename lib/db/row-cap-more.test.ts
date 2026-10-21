@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { fakePostgrest, MAX_ROWS, rowCapTables } from '@/tests/fixtures/postgrest-fake';
 import { DashboardQuery } from '../dashboard/query';
 import { MetricsQuery } from '../dashboard/metrics-query';
+import { DigestHttp } from '../grants/digest-http';
 import { MatchQuery } from '../grants/match-query';
 import { CrossScope } from '../packets/cross-scope';
 import { PacketQuery } from '../packets/query';
+import { Todo } from '../staff/todo';
 import { loadServiceIndicators } from '../strategy/snapshot';
 import { COUNTIES } from '../synthetic/generate';
 
@@ -53,5 +55,25 @@ describe('reads past the 1000-row cap (F-210 follow-up to #349)', () => {
       computed_at: '2026-10-01T00:00:00Z', opportunity: { title: `T${i}`, funder: null, close_date: null, award_floor: null, award_ceiling: null, assistance_listing: null } }));
     const list = await MatchQuery.list(fakePostgrest({ match_config: [config], match_result: results, pipeline_status: [] }), 'o', new Date('2026-10-18T12:00:00Z'));
     expect(list.rows).toHaveLength(N);
+  });
+
+  it('grant award lines: awardLines counts every award_history row on a listing, not the first 1000', async () => {
+    const awards = Array.from({ length: N }, (_, i) => ({ id: `a-${pad(N - i)}`, source: 'usaspending', funder: 'HHS', recipient: `R${i}`, recipient_state: 'UT', recipient_type: null,
+      amount: i < MAX_ROWS ? 100 : 900, fiscal_year: 2025, assistance_listing: '93.590', description: null }));
+    const lines = await MatchQuery.awardLines(fakePostgrest({ award_history: awards }), ['93.590', null]);
+    expect(lines.get('93.590')).toEqual({ count: N, median: 900 });
+  });
+
+  it('grant digest: DigestHttp.rows returns every stored match_result row for the org and config', async () => {
+    const results = Array.from({ length: N }, (_, i) => ({ id: `m-${pad(N - i)}`, org_id: 'o', config_id: 'cfg', opportunity_id: `op-${i}`, score: 70, flags: null,
+      computed_at: '2026-10-01T00:00:00Z', opportunity: { title: `T${i}`, funder: null, close_date: null, posted_date: null } }));
+    const rows = await DigestHttp.rows(fakePostgrest({ match_result: results }), 'o', 'cfg');
+    expect([rows.length, new Set(rows.map((r) => r.id)).size]).toEqual([N, N]);
+  });
+
+  it('staff home: the never-started count includes applications past row 1000', async () => {
+    const apps = Array.from({ length: N }, (_, i) => ({ application_id: `ap-${pad(N - i)}`, decision_date: '2026-01-15', started_within_window: false, non_start_reason: null }));
+    const view = await Todo.load(fakePostgrest({ upload_batch: [], m3_never_started: apps }), new Date('2026-10-18T12:00:00Z'), null);
+    expect(view.items.find((x) => x.kind === 'reason')?.title).toBe(`${N} families never started therapy and have no reason recorded`);
   });
 });

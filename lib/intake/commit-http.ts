@@ -4,7 +4,8 @@ import { applyMapping, type Mapping } from './mapping';
 import { isIntakeEntity, type IntakeEntity } from './schema';
 import { validateRows } from './validate';
 
-/** What the handlers need from the database; `supabaseIntakeDb` adapts a signed-in client so RLS decides what each call sees. */
+/** What the handlers need from the database; `supabaseIntakeDb` adapts a signed-in client so RLS decides what each call sees.
+ * Rollback goes through the service role with the caller's auth user id (F-602): `intake_rollback` reads role and org from auth.users. */
 export type DbError = { code?: string; message: string } | null;
 export type IntakeDb = {
   countyFips(): Promise<string[]>;
@@ -56,16 +57,17 @@ export class RollbackHttp {
 }
 const rows = async <T>(q: PromiseLike<{ data: unknown; error: { message: string } | null }>) => { const r = await q; if (r.error) throw new Error(r.error.message); return r.data as T[]; };
 const chunks = (xs: string[]) => Array.from({ length: Math.ceil(xs.length / 500) }, (_, i) => xs.slice(i * 500, i * 500 + 500));
-export const supabaseIntakeDb = (client: SupabaseClient): IntakeDb => ({
+const NO_SERVICE = { error: { message: 'Rollback is unavailable: the server has no service role key' } };
+export const supabaseIntakeDb = (client: SupabaseClient, service: SupabaseClient | null, actor: string): IntakeDb => ({
   countyFips: async () => (await rows<{ fips: string }>(client.from('geo_county').select('fips').eq('state', 'UT'))).map((r) => r.fips),
   knownIds: async (table, c) => (await Promise.all(chunks(c).map((ids) => rows<{ id: string }>(client.from(table).select('id').in('id', ids))))).flat().map((r) => r.id),
   commit: async (p) => client.rpc('intake_commit', { entity: p.entity, mapping: p.mapping, rows: p.rows }),
-  rollback: async (batchId) => client.rpc('intake_rollback', { batch_id: batchId }),
+  rollback: async (batchId) => (service ? service.rpc('intake_rollback', { actor, batch_id: batchId }) : NO_SERVICE),
 });
-/** Route body for both POST handlers; `createClient` is injected so this module stays free of next/headers and unit-testable. */
-export const intakeRoute = (H: typeof CommitHttp | typeof RollbackHttp, createClient: () => Promise<SupabaseClient | null>) => async (request: Request) => {
+/** Route body for both POST handlers; the clients are injected so this module stays free of next/headers and unit-testable. */
+export const intakeRoute = (H: typeof CommitHttp | typeof RollbackHttp, createClient: () => Promise<SupabaseClient | null>, createService: () => SupabaseClient | null) => async (request: Request) => {
   const client = await createClient();
   const user = client ? (await client.auth.getUser()).data.user : null;
   if (!client || !user) return json(401, { error: 'Sign in required' });
-  return H.handle(request, (user.app_metadata?.role as string | undefined) ?? '', supabaseIntakeDb(client));
+  return H.handle(request, (user.app_metadata?.role as string | undefined) ?? '', supabaseIntakeDb(client, H === RollbackHttp ? createService() : null, user.id));
 };

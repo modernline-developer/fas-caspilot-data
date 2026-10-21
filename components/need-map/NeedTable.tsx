@@ -55,7 +55,7 @@ export function NeedTable({ data, fas = false }: { data: NeedTableData; fas?: bo
               <Cell label="Need score" data={scoreCell("need_score", row, data.version)}>{row.score}</Cell>
               <Cell label="Band (placeholder)" data={scoreCell("placeholder_bins", row, data.version)}>{row.bin}</Cell>
               {data.columns.map((c) => <Cell key={c.code} label={`${c.label} (${c.note})`} data={indicatorCell(row, c, data.sources.find((s) => s.code === c.code))}>{row.cells[c.code]}</Cell>)}
-              <Cell label="Status" data={scoreCell("status", row, data.version)} className="">{row.status}</Cell>
+              <Cell label="Status" data={scoreCell("status", row, data.version)} className="">{row.status === "Ranked" && row.partial?.length ? "Ranked (partial score)" : row.status}</Cell>
             </tr>
           ))}
         </tbody>

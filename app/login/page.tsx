@@ -1,16 +1,18 @@
 'use client';
 import { Suspense, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { CircleAlert } from 'lucide-react';
 import { Page, FormField, Skeleton } from '@/components/layout';
 import { ExplainCard, Hint } from '@/components/trust/explain';
-import { Wordmark } from '@/components/shell/ShellFrame';
+import { Wordmark } from '@/components/shell/Wordmark';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ORGANIZATION_NAME, PRODUCT_NAME } from '@/lib/branding';
-import { createClient } from '@/lib/supabase/client';
+import { supabaseConfigured } from '@/lib/supabase/configured';
 import { safeRedirect } from '@/lib/auth/role-guards';
-import { mapLoginError, UNAVAILABLE_ERROR, type LoginError } from '@/lib/auth/login-errors';
+import { LOGIN_UNAVAILABLE, mapLoginError, UNAVAILABLE_ERROR, UNAVAILABLE_HINT, type LoginError } from '@/lib/auth/login-errors';
 import { syntheticBadgeVisible } from '@/lib/shell/nav';
 
 /** The one number on the page is an example; its card says so and still carries source, period, n and as of (D-040). */
@@ -40,7 +42,7 @@ function LoginForm() {
   const params = useSearchParams();
   const rawRedirect = params.get('redirect');
   const expired = params.get('reason') === 'expired';
-  const client = createClient();
+  const client = supabaseConfigured();
   useEffect(() => {
     if (error) alertRef.current?.focus();
   }, [error]);
@@ -57,13 +59,14 @@ function LoginForm() {
       });
       const data = (await res.json().catch(() => null)) as { ok?: true; error?: LoginError } | null;
       if (!res.ok || !data?.ok) {
-        setError(data?.error ?? mapLoginError(null));
+        // A 5xx (route or Auth down, or not configured) is never "incorrect" (#85).
+        setError(res.status >= 500 ? LOGIN_UNAVAILABLE : (data?.error ?? mapLoginError(null)));
       } else {
         router.push(safeRedirect(rawRedirect, window.location.origin));
         router.refresh();
       }
     } catch {
-      setError(mapLoginError(null));
+      setError(LOGIN_UNAVAILABLE);
     } finally {
       setLoading(false);
     }
@@ -75,8 +78,9 @@ function LoginForm() {
       <p data-slot="login-subtitle">Use the email your administrator invited.</p>
       {!client ? (
         <Alert variant="destructive">
-          <AlertTitle>{UNAVAILABLE_ERROR}</AlertTitle>
-          <AlertDescription>Try again in a few minutes.</AlertDescription>
+          <CircleAlert aria-hidden data-slot="alert-marker" />
+          <AlertTitle className="font-semibold">{UNAVAILABLE_ERROR}</AlertTitle>
+          <AlertDescription>{UNAVAILABLE_HINT}</AlertDescription>
         </Alert>
       ) : (
         <form onSubmit={handleLogin} data-slot="login-form">
@@ -88,7 +92,8 @@ function LoginForm() {
           ) : null}
           {error ? (
             <Alert variant="destructive" ref={alertRef} tabIndex={-1}>
-              <AlertTitle>{error.title}</AlertTitle>
+              <CircleAlert aria-hidden data-slot="alert-marker" />
+              <AlertTitle className="font-semibold">{error.title}</AlertTitle>
               <AlertDescription>{error.hint}</AlertDescription>
             </Alert>
           ) : null}
@@ -105,6 +110,7 @@ function LoginForm() {
             </div>
           </FormField>
           <Button type="submit" size="lg" data-slot="login-submit" disabled={loading}>{loading ? 'Signing in…' : 'Sign in'}</Button>
+          <Link href="/forgot-password" data-slot="login-forgot" className="text-sm text-primary underline">Forgot password?</Link>
           <p data-slot="login-help">New board member? Use the link in your invitation email to set a password.</p>
         </form>
       )}

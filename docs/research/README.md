@@ -13,7 +13,7 @@ Every card's `SAMPLE CALL` was run as written from a cloud session (F-002). "Blo
 | `cdc_places` | Use | 200, 58 rows (2023 data) | Sample rewritten as `curl -G --data-urlencode` (the bare URL had spaces) |
 | `ut_courts` | Use (file-based) | 200, xlsx 1.59 MB | Needs a browser User-Agent |
 | `va_vetpop` | Use | 200, 29 counties FY2026 | Sample rewritten as `curl -G`; ingest loads FY2023 to the latest ended FY |
-| `hrsa_ahrf` | Use (Phase 2b) | 200 zip | `AHRF_2025-2026` not posted yet (404) |
+| `hrsa_ahrf` | Use (Phase 2b) | 200 zip | Allowlist only (no AMA, AHA, ADA, or dental). `AHRF_2025-2026` not posted yet (404) |
 | `grants_gov` | Use | 200, "Webservice Succeeds" | |
 | `usaspending` | Use | 200 search and 200 award detail | Award-detail row now covered in the card |
 | `ojp_awards` | Use (UNVERIFIED) | 307 to sign-in | **New card.** Abstracts aren't public; rows stay `not_published` |

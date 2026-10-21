@@ -40,7 +40,7 @@ Current state (D-009, decided 2026-10-12): Cursor is on the $60 plan with $0 on-
 - UI PRs with a nav attach a 375 screenshot with the nav sheet open.
 - UI PRs attach the axe-core result (WCAG 2.2 AA, 0 serious/critical).
 - UI PRs attach a comparison with the mockup in `docs/design/mockups/`.
-- UI PRs also need `DESIGN APPROVED @ <sha>` at the same head.
+- UI PRs no longer need `DESIGN APPROVED @ <sha>` while design review is paused (D-057).
 - Any push voids both verdicts.
 - `ci` and `secret-scan` green; the main ruleset is unchanged.
 - Copilot is never a ruleset bypass actor.
