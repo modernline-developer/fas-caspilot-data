@@ -1,3 +1,7 @@
+-- LOCAL AND CI ONLY. supabase/config.toml loads this file on `supabase db reset` for local Docker.
+-- Do not apply it to a hosted database. Hosted cleanup is scripts/cleanup-synthetic.mjs,
+-- which waits on George (issue 481) and is not run by loading this seed.
+-- QA logins (*@example.test) below stay. The cleanup script does not delete them.
 -- Local synthetic users for F-101 e2e. Password: testpass123
 INSERT INTO auth.users (
   id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,

@@ -2,7 +2,6 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { fetchAll } from '../db/fetch-all';
 import { COUNTIES } from '../synthetic/generate';
 import { NeedMapQuery, NOT_PUBLISHED, NOT_YET, type IndicatorRow, type ScoreRow, type SourceRow } from '../need-map/query';
-import { syntheticBadgeVisible } from '../shell/nav';
 import type { NeedParams } from '../need-score/compute';
 import { DERIVED, PARTIAL_OK, ZERO_WHEN_NONE } from '../need-score/derived';
 import type { ShownFlag } from '../need-score/reliability';
@@ -68,7 +67,9 @@ export class MethodologyQuery {
     return { key, label, known, source: sourceLabel(src.name), vintage: row.vintage, asOf: NeedMapQuery.monthYear(src.last_success_at), status: 'current' };
   }
 
+  /** The synthetic label follows the stored version name. `env` stays in the signature so callers do not change. */
   static build(input: MethodInput, env?: string): MethodologyView | null {
+    void env;
     const approved = NeedMapQuery.approved(input.configs) as ConfigRow | null;
     if (!approved) return null;
     const indicators = NeedMapQuery.latest(input.indicators);
@@ -82,7 +83,7 @@ export class MethodologyQuery {
     const scored = new Set(input.scores.filter((s) => s.version === approved.version).map((s) => s.geo_fips)).size, missing = COUNTIES.length - scored;
     const names = [...new Set(inputs.flatMap((r) => [r.source, ...(r.also ?? []).map((a) => a.source)]).filter((s) => s !== '—'))];
     const loads = input.sources.map((s) => s.last_success_at ?? '').filter(Boolean).sort();
-    const synthetic = approved.version.includes('synthetic') || syntheticBadgeVisible(env);
+    const synthetic = approved.version.toLowerCase().includes('synthetic');
     const asOf = loads.length ? `as of ${NeedMapQuery.monthYear(loads[loads.length - 1] as string)}` : 'date not available yet';
     const footer = `Public sources: ${names.join(', ') || NOT_YET} · Need score version ${approved.version} · ${asOf}${synthetic ? ' · Synthetic data' : ''}`;
     const mismatch = Math.abs(sum - 1) < 0.001 || Math.abs(sum - 100) < 0.001 ? null : `Weights in this version do not sum to 1 (sum = ${sum}).`;

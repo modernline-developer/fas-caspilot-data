@@ -15,6 +15,21 @@ const seed = (): MethodInput => ({
 });
 
 describe('F-210 methodology query', () => {
+  it('labels synthetic only from the stored version, and returns null when nothing is approved', () => {
+    const live = seed();
+    expect(MethodologyQuery.build(live, 'preview')?.synthetic).toBe(true);
+    expect(MethodologyQuery.build(live, 'preview')?.footer).toContain(' · Synthetic data');
+    const none = seed();
+    none.configs = [];
+    none.scores = [];
+    expect(MethodologyQuery.build(none, 'preview')).toBeNull();
+    const realEmpty = seed();
+    realEmpty.configs = [{ version: 'v9-approved', weights: { uninsured: 1 }, created_at: '2026-10-01', approved_by: ADMIN }];
+    realEmpty.scores = [];
+    realEmpty.indicators = [];
+    const view = MethodologyQuery.build(realEmpty, undefined);
+    expect([view?.synthetic, view?.scored, view?.footer.includes('Synthetic')]).toEqual([false, 0, false]);
+  });
   it('builds the newest approved view from the seed shapes and names the newest later draft', () => {
     const view = MethodologyQuery.build(seed(), 'production');
     expect(view?.version).toBe('v2-synthetic');
@@ -40,7 +55,9 @@ describe('F-210 methodology query', () => {
     input.configs[1] = { ...input.configs[1]!, version: 'v2-real', weights: { uninsured: 0.6, mystery: 0.2 } };
     input.scores = [];
     const view = MethodologyQuery.build(input, 'production');
-    expect([view?.synthetic, MethodologyQuery.build(input, 'preview')?.synthetic]).toEqual([false, true]);
+    const preview = MethodologyQuery.build(input, 'preview');
+    expect([view?.synthetic, preview?.synthetic, preview?.scored]).toEqual([false, false, 0]);
+    expect(preview?.footer).toBe('Public sources: Census SAHIE · Need score version v2-real · as of Oct 2026');
     expect([view?.sum, view?.mismatch]).toEqual(['0.8', 'Weights in this version do not sum to 1 (sum = 0.8).']);
     expect(view?.weights.map((w) => [w.share, w.points])).toEqual([['75%', 75], ['25%', 25]]);
     expect(view?.inputs[1]).toMatchObject({ key: 'mystery', label: 'mystery', known: false, source: '—', vintage: '—', status: 'not_published' });
