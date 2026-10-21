@@ -2,13 +2,14 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { FormulaBlock, InputsTable, LimitsSection, ReliabilitySection, Sec, VersionLine, WeightCards } from '@/components/methodology';
-import { flagRows } from '@/lib/need-score/reliability';
+import { flagRows, partialRows } from '@/lib/need-score/reliability';
 import type { MethodologyView } from './query';
 import { headlines, summary } from './words';
 
 const input = { key: 'uninsured', label: 'Uninsured rate', known: true, source: 'Census SAHIE', vintage: '2023', asOf: 'Oct 2026', status: 'current' as const };
 const view: MethodologyView = { version: 'v2-synthetic', approvedLabel: 'Oct 2026', synthetic: true, singleInput: true, draft: null, inputs: [input, { ...input, key: 'mystery', label: 'mystery', known: false, source: '—', vintage: '—', asOf: '—', status: 'not_published' }],
-  weights: [{ key: 'uninsured', label: 'Uninsured rate', known: true, weight: '1', share: '100%', points: 100 }], sum: '1', mismatch: null, notPublished: '3 of 29 counties are Not published for this version.', footer: '', scored: 26, counties: 29, params: {}, checked: [], flagged: [], limits: [] };
+  weights: [{ key: 'uninsured', label: 'Uninsured rate', known: true, weight: '1', share: '100%', points: 100 }], sum: '1', mismatch: null, notPublished: '3 of 29 counties are Not published for this version.', footer: '', scored: 26, counties: 29, params: {}, checked: [], flagged: [],
+  partial: [], limits: [] };
 const text = (markup: string) => markup.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 
 describe('DS-16b methodology components render on the server', () => {
@@ -55,5 +56,12 @@ describe('DS-16b methodology components render on the server', () => {
     expect(limits).toContain('data-testid="limit-7"');
     expect(text(limits)).toMatch(/Placeholder weights may be in use\..* Court filings are juvenile court only\. Justice court is left out\./);
     expect(renderToStaticMarkup(createElement(LimitsSection))).not.toContain('limit-7');
+  });
+
+  it('D-042 amendment: the method section lists partial counties with a "Partial score" marker; none, no list', () => {
+    const out = text(renderToStaticMarkup(createElement(FormulaBlock, { view: { ...view, partial: [{ fips: '49009', name: 'Daggett County', missing: ['Juvenile court filings per 1,000 residents'] }] } })));
+    expect(out).toMatch(/missing only juvenile court filings is scored on the other inputs.*labeled partial\. 1 county has a partial score in this version: Daggett County Partial score/);
+    expect(renderToStaticMarkup(createElement(FormulaBlock, { view }))).not.toContain('partial-counties');
+    expect(partialRows(['Juvenile court filings per 1,000 residents'])[0]).toEqual(['Missing input', 'Juvenile court filings per 1,000 residents']);
   });
 });

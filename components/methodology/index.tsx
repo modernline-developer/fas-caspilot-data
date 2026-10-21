@@ -1,5 +1,6 @@
 import { ResponsiveTable } from "@/components/layout";
 import { LowReliability } from "@/components/need-map/LowReliability";
+import { PartialScore } from "@/components/need-map/PartialScore";
 import { FreshnessChip, NotPublished } from "@/components/trust";
 import { ExplainCard, Hint, Provenance } from "@/components/trust/explain";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -116,6 +117,17 @@ export function FormulaBlock({ view }: { view: MethodologyView }) {
         The spread for each input is measured only over counties whose source published a value.
         {" "}A county missing a required input for this version is <Hint text={whyHidden("not_published")} className={DOTTED}>Not published</Hint> and gets no rank, the same rule as the need map.
       </p>
+      {view.partial.length ? (
+        <div data-slot="partial-counties" className="flex flex-col gap-2">
+          <p className={`max-w-prose ${MUTED}`}>
+            One exception (D-042 amendment): a county missing only juvenile court filings is scored on the other inputs, with their weights scaled up to sum to 1, and is labeled partial.
+            {" "}{view.partial.length} {view.partial.length === 1 ? "county has" : "counties have"} a partial score in this version:
+          </p>
+          <ul className="flex flex-col gap-2">
+            {view.partial.map((c) => <li key={c.fips} data-fips={c.fips} className="flex flex-wrap items-center gap-2"><span className="font-medium">{c.name}</span><PartialScore missing={c.missing} /></li>)}
+          </ul>
+        </div>
+      ) : null}
       {view.singleInput ? <p className={MUTED}>This approved version ({view.version}) uses a placeholder single input for previews. Real multi-input weights are set by FAS policy.</p> : null}
     </div>
   );
