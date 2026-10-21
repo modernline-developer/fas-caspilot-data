@@ -5,6 +5,8 @@ import { validateFunder, type FieldError, type FunderInput, type FunderRow } fro
 
 export const FUNDER_CSV_COLUMNS = ['name', 'type', 'website', 'contact', 'notes'] as const, MAX_FUNDER_ROWS = 1000;
 export const FUNDER_TEMPLATE_CSV = 'name,type,website,contact,notes\r\nExample Family (delete me),family,https://example.org,someone@example.org,Synthetic example row\r\n';
+/** Same normalisation as the `funder.name_key` column: trimmed, inner whitespace collapsed, lower case. */
+export const nameKey = (name: string): string => name.trim().replace(/\s+/g, ' ').toLowerCase();
 export type RowError = FieldError & { row: number };
 export type CsvReport = { ok: FunderRow[]; errors: RowError[]; error?: string };
 
@@ -18,9 +20,15 @@ export function parseFundersCsv(text: string): CsvReport {
   if (body.length > MAX_FUNDER_ROWS) return { ok: [], errors: [], error: `At most ${MAX_FUNDER_ROWS} rows per import` };
   return importFunders(body.map((cells) => Object.fromEntries(cols.map((c, i) => [c === 'website' ? 'website_url' : c, cells[i] ?? ''])) as FunderInput));
 }
-/** Validates already-split rows (the server path); rows are numbered as in the file, header = row 1. */
+/** Validates already-split rows; a name repeated in the file is an error (the import upserts on org + name). Rows are numbered (the server path); rows are numbered as in the file, header = row 1. */
 export function importFunders(rows: FunderInput[]): CsvReport {
   const ok: FunderRow[] = [], errors: RowError[] = [];
-  rows.forEach((input, i) => { const v = validateFunder(input ?? {}); if (v.ok) ok.push(v.ok); else errors.push(...v.errors.map((e) => ({ ...e, row: i + 2 }))); });
+  const seen = new Map<string, number>();
+  rows.forEach((input, i) => {
+    const v = validateFunder(input ?? {}), row = i + 2;
+    if (!v.ok) return void errors.push(...v.errors.map((e) => ({ ...e, row })));
+    const key = nameKey(v.ok.name), first = seen.get(key);
+    if (first) errors.push({ row, column: 'name', message: `Same name as row ${first}` }); else { seen.set(key, row); ok.push(v.ok); }
+  });
   return { ok, errors };
 }
