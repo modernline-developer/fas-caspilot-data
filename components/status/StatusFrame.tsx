@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { AppShell } from "@/components/shell/AppShell";
+import { LazyShellFrame } from "@/components/shell/LazyShellFrame";
+import { ShellLoader } from "@/components/shell/ShellLoader";
 import { roleHome, type UserRole } from "@/lib/auth/role-guards";
 import { createClient } from "@/lib/supabase/server";
 import { SignedOutFrame } from "./SignedOutFrame";
@@ -14,6 +15,6 @@ export async function getViewer(): Promise<Viewer> {
 }
 
 export function StatusFrame({ viewer, forbidden = false, children }: { viewer: Viewer; forbidden?: boolean; children: ReactNode }) {
-  if (viewer.signedIn) return <AppShell forbidden={forbidden}>{children}</AppShell>;
+  if (viewer.signedIn) return <ShellLoader Frame={LazyShellFrame} forbidden={forbidden}>{children}</ShellLoader>;
   return <SignedOutFrame>{children}</SignedOutFrame>;
 }

@@ -33,6 +33,7 @@ describe("product branding", () => {
       "app/(app)/board/page.tsx",
       "app/(app)/layout.tsx",
       "components/shell/AppShell.tsx",
+      "components/shell/ShellLoader.tsx",
       "components/shell/ShellFrame.tsx",
     ];
     for (const rel of files) {

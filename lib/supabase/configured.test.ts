@@ -28,4 +28,13 @@ describe('signed-out bundle guard (#405)', () => {
     expect(imports('components/status/ErrorFrame.tsx')).not.toContain('@/components/shell/ShellFrame');
     expect(src('components/status/ErrorFrame.tsx')).toMatch(/dynamic\(\(\) => import\("@\/components\/shell\/ShellFrame"\)/);
   });
+  it('the root not-found boundary (StatusFrame) reaches ShellFrame only through the lazy wrapper', () => {
+    expect(imports('components/status/StatusFrame.tsx').filter((d) => /shell\/(ShellFrame|AppShell)$/.test(d))).toEqual([]);
+    expect(src('components/shell/ShellLoader.tsx')).toMatch(/^import type \{ ShellFrame \} from "\.\/ShellFrame";$/m);
+    expect(src('components/shell/LazyShellFrame.tsx')).toMatch(/dynamic\(\(\) => import\("\.\/ShellFrame"\)/);
+    // #87: the 403 crumb still reaches the frame after the loader split.
+    expect(src('components/status/StatusFrame.tsx')).toContain("forbidden={forbidden}");
+    expect(src('components/shell/ShellLoader.tsx')).toContain("forbidden={forbidden}");
+    expect(src('components/shell/AppShell.tsx')).toContain("forbidden={forbidden}");
+  });
 });
