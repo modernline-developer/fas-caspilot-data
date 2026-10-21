@@ -60,3 +60,28 @@ describe('funders seed script', () => {
     log.mockRestore();
   });
 });
+
+describe('funders seed upsert (#515)', () => {
+  it('upserts on org + name_key, leaves blank fields out so stored values are kept, and replaces strategies', async () => {
+    const calls: unknown[][] = [];
+    const chain = (name: string) => {
+      const q: Record<string, unknown> = {};
+      for (const m of ['delete', 'eq', 'is', 'select']) q[m] = (...a: unknown[]) => { calls.push([name, m, ...a]); return q; };
+      q.upsert = (...a: unknown[]) => { calls.push([name, 'upsert', ...a]); return q; };
+      q.insert = async (...a: unknown[]) => { calls.push([name, 'insert', ...a]); return { error: null }; };
+      q.single = async () => ({ data: { id: `id-${calls.length}` }, error: null });
+      q.then = (res: (v: unknown) => void) => res({ error: null });
+      return q;
+    };
+    const db = { from: chain };
+    const { upsertFunders, saveStrategies } = await import('../../scripts/funders-seed.mjs');
+    const plan = parseSeed(funders, strategies);
+    const ids = await upsertFunders(db, ORG, plan.funders);
+    const ups = calls.filter((c) => c[1] === 'upsert');
+    expect(ups.map((c) => c[3])).toEqual([{ onConflict: 'org_id,name_key' }, { onConflict: 'org_id,name_key' }]);
+    expect(ups[1][2]).toEqual({ slug: 'example-widgets-co', name: 'Example Widgets Co', type: 'business', org_id: ORG });
+    expect(ids.size).toBe(2);
+    await saveStrategies(db, ORG, plan.strategies, ids);
+    expect(calls.filter((c) => c[0] === 'funder_strategies' && c[1] === 'insert').map((c) => (c[2] as { funder_id: unknown }).funder_id)).toEqual([null, ids.get('synthetic-family-fund')]);
+  });
+});

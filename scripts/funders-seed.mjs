@@ -2,7 +2,7 @@
 // Issue #503: load funders and strategies from JSON files kept OUTSIDE the repo (never commit FAS's real strategy text or EINs).
 // Usage: pnpm funders:seed [funders.json] [strategies.json] --org <org uuid> [--dry-run]   (paths default to FUNDERS_JSON and STRATEGIES_JSON)
 // Local Supabase only: SUPABASE_URL must be 127.0.0.1/localhost. There is no override for hosted databases.
-// All-or-nothing parse; errors name the entry and field, never the text. Re-running adds funders again; strategies are replaced per funder.
+// All-or-nothing parse; errors name the entry and field, never the text. Idempotent: funders upsert on org + normalised name (blank fields keep the stored value), strategies are replaced.
 import { createClient } from '@supabase/supabase-js';
 import { readFileSync, realpathSync } from 'node:fs';
 import { dirname, relative, resolve, sep } from 'node:path';
@@ -38,10 +38,20 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
   assertLocal(env.SUPABASE_URL);
   if (!env.SUPABASE_SERVICE_ROLE_KEY) throw new Error('SUPABASE_SERVICE_ROLE_KEY is required (local: supabase status -o env)');
   const db = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
-  const ins = await db.from('funder').insert(plan.funders.map((f) => ({ ...f, org_id: a.org }))).select('id,slug');
-  if (ins.error) throw new Error(`funder insert failed (${ins.error.code})`);
-  await saveStrategies(db, a.org, plan.strategies, new Map(ins.data.map((r) => [r.slug, r.id])));
+  await saveStrategies(db, a.org, plan.strategies, await upsertFunders(db, a.org, plan.funders));
   console.log('Loaded.');
+}
+/** Upserts each funder on (org_id, name_key). Blank fields are left out of the row, so an update keeps the stored value (COALESCE semantics)
+ * instead of clearing it. One request per funder, because PostgREST sends one column list per request. Returns file slug -> funder id. */
+export async function upsertFunders(db, org, funders) {
+  const ids = new Map();
+  for (const f of funders) {
+    const row = Object.fromEntries(Object.entries({ ...f, org_id: org }).filter(([, v]) => v !== null && v !== ''));
+    const r = await db.from('funder').upsert(row, { onConflict: 'org_id,name_key' }).select('id').single();
+    if (r.error) throw new Error(`funder upsert failed (${r.error.code})`);
+    ids.set(f.slug, r.data.id);
+  }
+  return ids;
 }
 /** Replaces each strategy (per funder, or the general one): delete then insert, so re-running gives the same rows. */
 export async function saveStrategies(db, org, strategies, idBySlug) {
