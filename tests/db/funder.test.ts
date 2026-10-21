@@ -57,3 +57,10 @@ describe('funder_updates RLS', () => {
     expect(((await svc.from('funder_updates').select('id').eq('content_hash', `h-ins-${a}`)).data?.length ?? 0) > 0).toBe(rw(a));
   });
 });
+
+describe('funder_updates composite FK', () => {
+  it('refuses an update row whose org differs from its funder org', async () => {
+    const r = await svc.from('funder_updates').insert({ org_id: ORG2, funder_id: OWN, source_url: 'https://a.test/', kind: 'page', content_hash: 'h-cross-org', items: [] });
+    expect(r.error?.code).toBe('23503');
+  });
+});
