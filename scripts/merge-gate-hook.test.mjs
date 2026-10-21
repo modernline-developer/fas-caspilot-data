@@ -16,6 +16,16 @@ describe('mergeTarget', () => {
     expect(mergeTarget({ tool_name: 'Bash', tool_input: { command: 'gh api repos/aimogga/fas-caspilot-data/pulls/12' } })).toBeNull();
     expect(mergeTarget({ tool_name: 'Bash', tool_input: { command: 'git push' } })).toBeNull();
   });
+
+  it('gates the renamed repo and its old name, and nothing else', () => {
+    for (const repo of ['fas-evidence', 'fas-caspilot-data']) {
+      expect(mergeTarget({ tool_name: 'mcp__github__merge_pull_request', tool_input: { owner: 'aimogga', repo, pullNumber: 7 } }), repo).toBe(7);
+      expect(mergeTarget({ tool_name: 'Bash', tool_input: { command: `gh api -X PUT repos/aimogga/${repo}/pulls/7/merge` } }), repo).toBe(7);
+    }
+    expect(mergeTarget({ tool_name: 'mcp__github__merge_pull_request', tool_input: { owner: 'aimogga', repo: 'other-repo', pullNumber: 7 } })).toBeNull();
+    expect(mergeTarget({ tool_name: 'Bash', tool_input: { command: 'gh api -X PUT repos/aimogga/other-repo/pulls/7/merge' } })).toBeNull();
+    expect(mergeTarget({ tool_name: 'Bash', tool_input: { command: 'gh api -X PUT repos/someone/fas-evidence/pulls/7/merge' } })).toBeNull();
+  });
 });
 
 describe('evaluate (D-013)', () => {

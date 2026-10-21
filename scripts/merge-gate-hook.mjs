@@ -5,7 +5,9 @@
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
-export const REPO = 'aimogga/fas-caspilot-data';
+export const REPO = 'aimogga/fas-evidence';
+// The repo's pre-rename name; GitHub still redirects it, so merges named that way are gated too.
+export const LEGACY_REPO = 'aimogga/fas-caspilot-data';
 export const REQUIRED_CHECKS = ['ci', 'secret-scan'];
 const OK = new Set(['success', 'neutral', 'skipped']);
 // Accepts `## QA PASS|FAIL @ <sha>` and QA's `QA VERDICT <WORD> @ <sha>` (D-053); any VERDICT word but PASS blocks
@@ -16,10 +18,11 @@ const VERDICT = /^(?:##\s*QA (PASS|FAIL)|QA VERDICT ([A-Z]+))\s*@\s*([0-9a-f]{7,
 export function mergeTarget(input) {
   const { tool_name: tool, tool_input: args = {} } = input;
   if (tool === 'mcp__github__merge_pull_request') {
-    return `${args.owner}/${args.repo}` === REPO ? Number(args.pullNumber) : null;
+    const name = `${args.owner}/${args.repo}`;
+    return name === REPO || name === LEGACY_REPO ? Number(args.pullNumber) : null;
   }
   if (tool === 'Bash') {
-    const m = /\bgh\s+api\b.*\brepos\/aimogga\/fas-caspilot-data\/pulls\/(\d+)\/merge\b/.exec(args.command ?? '');
+    const m = /\bgh\s+api\b.*\brepos\/aimogga\/(?:fas-evidence|fas-caspilot-data)\/pulls\/(\d+)\/merge\b/.exec(args.command ?? '');
     return m ? Number(m[1]) : null;
   }
   return null;
