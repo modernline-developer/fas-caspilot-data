@@ -4,7 +4,7 @@ import { STATUS_WORDS, type FundersCard as Data, type Funder } from "@/lib/funde
 
 const List = ({ title, rows }: { title: string; rows: Funder[] }) => (
   <div><h3 className="font-medium">{title}</h3>{rows.length === 0 ? <p className="text-muted-foreground">None right now.</p>
-    : <ul>{rows.map((f) => <li key={f.id}>{f.name} · {STATUS_WORDS[f.status]}</li>)}</ul>}</div>
+    : <ul>{rows.map((f) => <li key={f.id}><Link href={`/staff/funders/${f.slug}`} className="underline">{f.name}</Link> · {STATUS_WORDS[f.status]}</li>)}</ul>}</div>
 );
 /** Funders & Donors card (issue #503), mirroring the grants card: liked/saved and in progress; null is a failed load. */
 export function FundersCard({ data }: { data: Data | null }) {
