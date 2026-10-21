@@ -44,7 +44,7 @@ describe('funders seed script', () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
     await main([join(FIX, 'funders.csv'), join(FIX, 'strategies.json'), '--org', ORG, '--dry-run'], {} as NodeJS.ProcessEnv);
     expect(log).toHaveBeenCalledWith('2 funders, 2 strategies ok (dry run, nothing written)');
-    await expect(main([join(FIX, 'funders.csv'), join(FIX, 'strategies.json'), '--org', ORG], { SUPABASE_URL: 'https://x.supabase.co' } as NodeJS.ProcessEnv)).rejects.toThrow(/must be local/);
+    await expect(main([join(FIX, 'funders.csv'), join(FIX, 'strategies.json'), '--org', ORG], { SUPABASE_URL: 'https://x.supabase.co' } as unknown as NodeJS.ProcessEnv)).rejects.toThrow(/must be local/);
     log.mockRestore();
   });
 });
