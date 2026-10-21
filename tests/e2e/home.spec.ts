@@ -12,7 +12,7 @@ async function signIn(page: Page, email: string) {
 const axe = (page: Page) => new AxeBuilder({ page }).analyze().then((r) => r.violations.filter((v) => v.impact === "serious" || v.impact === "critical"));
 const WEEKDAY = /^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), (January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}$/i;
 
-for (const [email, path, primary, heading] of [["staff@example.test", "/staff", "Upload data", "What do you need to do?"], ["admin@example.test", "/admin", "Open team dashboard", "Where to look"]] as const) {
+for (const [email, path, primary, heading] of [["staff@example.test", "/staff", "Start Application", "What do you need to do?"], ["admin@example.test", "/admin", "Open team dashboard", "Where to look"]] as const) {
   test(`${path}: dated eyebrow, greeting, summary sentence, three KPI cards with explain cards and chips, sources two-up (DS-10a)`, async ({ page }) => {
     await signIn(page, email);
     for (const width of [375, 1024, 1440]) {

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Grid, PageHeader, Stack } from "@/components/layout";
+import { HighlightsCard } from "@/components/staff/HighlightsCard";
 import { HomeTiles } from "@/components/staff/HomeTiles";
 import { TodoList } from "@/components/staff/TodoList";
 import { FreshnessChip } from "@/components/trust";
@@ -10,13 +11,16 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { NOT_AVAILABLE } from "@/lib/dashboard/cards";
 import { latestCompleteQuarter } from "@/lib/dashboard/filters";
 import type { FreshnessPageView } from "@/lib/freshness/query";
+import { Highlights, type Highlight } from "@/lib/home/highlights";
 import { dateEyebrow, firstName, greeting, sourceName, StaffHome, summary, vintageWords, type StaffHomeData } from "@/lib/staff/home";
 import { createClient } from "@/lib/supabase/server";
 import { GLOSSARY } from "@/lib/trust/glossary";
 import { cn } from "@/lib/utils";
 
 export type HomeLinks = readonly (readonly [label: string, href: string])[];
-type Props = { heading: string; links: HomeLinks; actions: readonly [secondary: readonly [string, string], primary: readonly [string, string]]; tag: "staff" | "admin" };
+/** `[label, href, description?]`; a description is shown under its button. */
+export type HomeAction = readonly [label: string, href: string, description?: string];
+type Props = { heading: string; links: HomeLinks; actions: readonly [secondary: HomeAction, primary: HomeAction]; tag: "staff" | "admin" };
 const H2 = "text-xl font-semibold", FOOT = "text-xs font-medium tracking-wide text-muted-foreground";
 
 /** Up to five public sources, worst first, each with its status in words; the whole list sits behind "Open data freshness". */
@@ -48,26 +52,34 @@ function PublicSources({ view }: { view: FreshnessPageView | null }) {
 /** A role's home (DS-10a): dated eyebrow, greeting, one sentence about the quarter, three KPI cards, then public sources beside that role's quick links. */
 export async function HomePage({ heading, links, actions, tag }: Props) {
   const now = new Date();
-  let data: StaffHomeData | null = null, name: string | null = null;
+  let data: StaffHomeData | null = null, name: string | null = null, highlights: Highlight[] | null = null;
   try {
     const client = await createClient();
     if (client) {
       const user = (await client.auth.getUser()).data.user;
       name = firstName(user?.user_metadata);
       const meta = user?.app_metadata ?? {};
-      data = await StaffHome.load(client, now, typeof meta.role === "string" ? meta.role : null, typeof meta.org_id === "string" ? meta.org_id : null);
+      [data, highlights] = await Promise.all([
+        StaffHome.load(client, now, typeof meta.role === "string" ? meta.role : null, typeof meta.org_id === "string" ? meta.org_id : null),
+        Highlights.load(client).catch((e: unknown) => { console.error(`[${tag}] highlights failed`, { message: e instanceof Error ? e.message : "unknown" }); return null; }),
+      ]);
     }
   } catch (e) {
     console.error(`[${tag}] load failed`, { message: e instanceof Error ? e.message : "unknown" });
   }
-  const [[secondaryLabel, secondaryHref], [primaryLabel, primaryHref]] = actions, period = data?.period ?? latestCompleteQuarter(now), id = `${tag}-links`;
+  const period = data?.period ?? latestCompleteQuarter(now), id = `${tag}-links`;
   return (
     <Stack gap={8}>
       <PageHeader eyebrow={dateEyebrow(now)} title={greeting(now, name)} actions={<>
-        <Link href={secondaryHref} className={buttonVariants({ variant: "outline" })}>{secondaryLabel}</Link>
-        <Link href={primaryHref} className={buttonVariants()}>{primaryLabel}</Link>
+        {actions.map(([label, href, about], i) => (
+          <span key={href} className="flex flex-col gap-1">
+            <Link href={href} className={buttonVariants(i === 0 ? { variant: "outline" } : {})}>{label}</Link>
+            {about ? <span data-slot="action-description" className="text-xs text-muted-foreground">{about}</span> : null}
+          </span>
+        ))}
       </>} description={<span data-slot="home-summary" className="block max-w-prose font-serif text-xl leading-snug lg:text-2xl">{summary(data?.metrics ?? null)}</span>} />
       <HomeTiles cards={StaffHome.cards(data?.metrics ?? null, period)} period={period} href={`/${tag}`} />
+      <HighlightsCard items={highlights} />
       <TodoList view={data?.todo ?? null} />
       <Grid cols={2}>
         <PublicSources view={data?.freshness ?? null} />
