@@ -9,7 +9,7 @@ export function NewsCard({ view }: { view: NewsView }) {
     <section aria-labelledby="home-news" data-slot="home-news" data-state={view.state}><Card className="h-full">
       <CardHeader><CardTitle><h2 id="home-news" className="text-xl font-semibold">In the news</h2></CardTitle></CardHeader>
       <CardContent className="flex flex-col gap-2">
-        {view.items.length === 0 ? <p className="text-sm text-muted-foreground">No news to show right now. The feeds could not be reached or returned nothing.</p> : (
+        {view.items.length === 0 ? <p className="text-sm text-muted-foreground">No news to show right now. The daily news update has not loaded any stories yet.</p> : (
           <ul className="divide-y">
             {view.items.map((n) => (
               <li key={n.url} className="py-2 text-sm">
@@ -19,13 +19,13 @@ export function NewsCard({ view }: { view: NewsView }) {
             ))}
           </ul>
         )}
-        <p className="text-xs text-muted-foreground">{view.state === "stale" ? "Showing the last stories we could load. " : ""}News data from the <a href="https://www.gdeltproject.org/" target="_blank" rel="noopener noreferrer" className="underline">GDELT Project</a>, refreshed every few hours.</p>
+        <p className="text-xs text-muted-foreground">News data from the <a href="https://www.gdeltproject.org/" target="_blank" rel="noopener noreferrer" className="underline">GDELT Project</a>, refreshed daily.</p>
       </CardContent>
     </Card></section>
   );
 }
 
-/** Placeholder shown while the paced GDELT queries warm a cold cache (about 25 s); the rest of the home page never waits for it. */
+/** Placeholder shown while the stored stories load; the rest of the home page never waits for it. */
 export function NewsLoading() {
   return (
     <section aria-labelledby="home-news" data-slot="home-news" data-state="loading" aria-busy="true"><Card className="h-full">
