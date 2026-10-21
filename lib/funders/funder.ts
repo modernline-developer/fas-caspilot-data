@@ -5,15 +5,17 @@ export const FUNDER_TYPES = ['individual', 'family', 'business', 'foundation'] a
 export const FUNDER_STATUSES = ['prospect', 'asked', 'pledged', 'given'] as const;
 export type FunderType = (typeof FUNDER_TYPES)[number];
 export type FunderStatus = (typeof FUNDER_STATUSES)[number];
-export type Funder = { id: string; name: string; type: FunderType; contact: string | null; status: FunderStatus; last_gift_amount: number | null; last_gift_date: string | null; notes: string | null; updated_at: string };
-export type FunderInput = Partial<Record<'name' | 'type' | 'contact' | 'status' | 'last_gift_amount' | 'last_gift_date' | 'notes', string>>;
+export type Funder = { id: string; name: string; type: FunderType; contact: string | null; status: FunderStatus; last_gift_amount: number | null; last_gift_date: string | null; notes: string | null; website_url: string | null; rss_url: string | null; updated_at: string };
+export type FunderInput = Partial<Record<'name' | 'type' | 'contact' | 'status' | 'last_gift_amount' | 'last_gift_date' | 'notes' | 'website_url' | 'rss_url', string>>;
 export type FunderRow = Omit<Funder, 'id' | 'updated_at'>;
 export type FieldError = { column: string; message: string };
-export const FUNDER_COLS = 'id,name,type,contact,status,last_gift_amount,last_gift_date,notes,updated_at';
+export const FUNDER_COLS = 'id,name,type,contact,status,last_gift_amount,last_gift_date,notes,website_url,rss_url,updated_at';
 export const STATUS_WORDS: Record<FunderStatus, string> = { prospect: 'Prospect', asked: 'Asked', pledged: 'Pledged', given: 'Given' };
 export const TYPE_WORDS: Record<FunderType, string> = { individual: 'Individual', family: 'Family', business: 'Business', foundation: 'Foundation' };
 
 const oneOf = <T extends string>(list: readonly T[], v: string): v is T => (list as readonly string[]).includes(v);
+/** A public http(s) URL, at most 500 characters; anything else (javascript:, mailto:, relative) is refused. */
+export const isWebUrl = (v: string): boolean => { if (v.length > 500 || !/^https?:\/\//i.test(v)) return false; try { return !!new URL(v).hostname; } catch { return false; } };
 const MONEY = /^\$?(\d{1,3}(,\d{3})+|\d+)(\.\d{1,2})?$/, DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Checks one form row; returns the DB row or field errors. Same limits as the table's check constraints. */
@@ -27,9 +29,10 @@ export function validateFunder(input: FunderInput): { ok?: FunderRow; errors: Fi
   if (v('notes').length > 2000) err('notes', 'Notes must be 2,000 characters or fewer');
   if (amount && !MONEY.test(amount)) err('last_gift_amount', 'Last gift must be an amount like 250 or 1,500.00');
   if (date && (!DATE.test(date) || Number.isNaN(Date.parse(date)))) err('last_gift_date', 'Last gift date must be YYYY-MM-DD');
+  for (const [k, label] of [['website_url', 'Website'], ['rss_url', 'RSS or Atom feed']] as const) if (v(k) && !isWebUrl(v(k))) err(k, `${label} must be a full http(s) address`);
   if (errors.length) return { errors };
   return { ok: { name, type: type as FunderType, status: status as FunderStatus, contact: v('contact') || null, notes: v('notes') || null,
-    last_gift_amount: amount ? Number(amount.replace(/[$,]/g, '')) : null, last_gift_date: date || null }, errors };
+    last_gift_amount: amount ? Number(amount.replace(/[$,]/g, '')) : null, last_gift_date: date || null, website_url: v('website_url') || null, rss_url: v('rss_url') || null }, errors };
 }
 
 export type FundersCard = { saved: Funder[]; inProgress: Funder[]; total: number };

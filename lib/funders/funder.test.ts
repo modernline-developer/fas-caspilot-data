@@ -4,12 +4,16 @@ import { fundersCard, validateFunder, type Funder } from './funder';
 import { postFunder } from './http';
 
 // Synthetic names only; no real donor data.
-const f = (id: string, status: Funder['status'], updated_at: string): Funder => ({ id, name: `Donor ${id}`, type: 'individual', contact: null, status, last_gift_amount: null, last_gift_date: null, notes: null, updated_at });
+const f = (id: string, status: Funder['status'], updated_at: string): Funder => ({ id, name: `Donor ${id}`, type: 'individual', contact: null, status, last_gift_amount: null, last_gift_date: null, notes: null, website_url: null, rss_url: null, updated_at });
 
 describe('validateFunder (issue #503)', () => {
   it('accepts a valid row and normalises money and blanks', () => {
     expect(validateFunder({ name: ' Test Family ', type: 'Family', last_gift_amount: '$1,500.00', last_gift_date: '2026-09-30', contact: '' }).ok)
-      .toEqual({ name: 'Test Family', type: 'family', status: 'prospect', contact: null, notes: null, last_gift_amount: 1500, last_gift_date: '2026-09-30' });
+      .toEqual({ name: 'Test Family', type: 'family', status: 'prospect', contact: null, notes: null, last_gift_amount: 1500, last_gift_date: '2026-09-30', website_url: null, rss_url: null });
+  });
+  it('keeps http(s) website and feed URLs and refuses others', () => {
+    expect(validateFunder({ name: 'A', type: 'business', website_url: 'https://example.test/', rss_url: 'http://example.test/feed' }).ok).toMatchObject({ website_url: 'https://example.test/', rss_url: 'http://example.test/feed' });
+    expect(validateFunder({ name: 'A', type: 'business', website_url: 'javascript:alert(1)', rss_url: 'example.test/feed' }).errors.map((e) => e.column)).toEqual(['website_url', 'rss_url']);
   });
   it('reports every bad field', () => {
     const cols = validateFunder({ name: '', type: 'church', status: 'maybe', last_gift_amount: 'lots', last_gift_date: '30/09/2026' }).errors.map((e) => e.column);
