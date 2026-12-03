@@ -23,7 +23,7 @@ This file lists the repo rules a Copilot agent would not otherwise see.
 ## Do not touch
 - `.github/workflows/` (CI, secret scan, nightly audit, staleness check)
 - The main ruleset or any repo settings
-- Auth and sessions: `middleware.ts`, `lib/supabase/`, login/session code
+- Auth and sessions: `proxy.ts` (was `middleware.ts`), `lib/supabase/`, login/session code
 - `supabase/migrations/` and RLS policies
 - `n8n/`
 - `harness/DECISIONS.md`, statuses in `harness/feature_list.json`
