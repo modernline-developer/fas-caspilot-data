@@ -90,7 +90,7 @@ describe('ci.yml structure (#26)', () => {
   });
 
   it('rejects a duplicate job name', () => {
-    const extra = '\n  ci:\n    runs-on: ubuntu-latest\n    timeout-minutes: 25\n    steps: []\n';
+    const extra = '\n  ci:\n    runs-on: ubuntu-latest\n    timeout-minutes: 45\n    steps: []\n';
     expect(() => parseYaml(yaml + extra)).toThrow(/duplicate key ci/);
   });
 

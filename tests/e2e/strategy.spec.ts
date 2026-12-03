@@ -19,8 +19,10 @@ test("board gets 403 on a strategy draft", async ({ page }) => {
 test("staff generates and views a cited draft; an admin approves it; staff cannot approve", async ({ page, browser }) => {
   await signIn(page, "staff@example.test");
   await page.goto("/staff/grants/matches");
-  const row = page.locator("ol[data-slot=match-list] > li[data-match]").first();
-  await row.getByRole("button", { name: "Draft a response strategy" }).click();
+  // Since 57af5dc the draft button is on the grant's own page, not on the list card.
+  await page.locator("ol[data-slot=match-list] > li[data-match] h3 a").first().click();
+  await page.waitForURL(/\/staff\/grants\/matches\/[0-9a-f-]+$/, { timeout: 30000 });
+  await page.getByRole("button", { name: "Draft a response strategy" }).click();
   await page.waitForURL(/\/staff\/grants\/strategy\/[0-9a-f-]{36}$/, { timeout: 30000 });
   const url = page.url();
   await expect(page.locator("[data-slot=draft-banner]")).toContainText("DRAFT");

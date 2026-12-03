@@ -38,7 +38,9 @@ jobs:
 
   ci:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # 45, not 25: since the move to a private repo (2026-12-03) ubuntu-latest has 2 vCPUs, and the 191-test e2e suite
+    # against `pnpm dev` ran past 25 minutes (cancelled mid-suite on #19).
+    timeout-minutes: 45
     steps:
       - name: Checkout code
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
