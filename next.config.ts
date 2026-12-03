@@ -6,7 +6,12 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: ["127.0.0.1"],
   // Keep the repo AGENTS.md. Next must not rewrite it on `pnpm dev`.
   agentRules: false,
-  experimental: { lightningCssFeatures: { exclude: ["oklab-colors"] } },
+  experimental: {
+    lightningCssFeatures: { exclude: ["oklab-colors"] },
+    // Next 16.5 appends an upgrade-reminder section to AGENTS.md on
+    // `next dev` unless this is false. Same reason as agentRules above.
+    agentUpgrade: false,
+  },
 };
 
 export default nextConfig;

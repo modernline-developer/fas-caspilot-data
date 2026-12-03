@@ -11,7 +11,7 @@ You are working in the repo for FAS Evidence, a free tool built for **Family Adv
 
 ## Stack
 Next.js (App Router, TypeScript) on Vercel · Supabase (Postgres, Auth, RLS, Storage, Edge Functions) · n8n (n8n.casepilot.io) for schedules and alerts · Playwright for e2e · Vitest for unit tests.
-*(Pinned: Next.js 16.4.0 and React 19.3.0 in `package.json`; Supabase CLI 2.120.0 in the Cloud Agent shell.)*
+*(Pinned: Next.js 16.5.0 and React 19.3.0 in `package.json`; Supabase CLI 2.120.0 in the Cloud Agent shell.)*
 
 ## Commands
 > The `pnpm` scripts below are defined in `package.json`.
