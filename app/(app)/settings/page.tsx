@@ -15,7 +15,7 @@ export default async function SettingsPage() {
       <PageHeader eyebrow="ACCOUNT" title="Settings" description={user?.email ?? "Signed in"} />
       <p className="text-sm text-muted-foreground">{roleLabel(role)}</p>
       <ThemeMenu />
-      <form action="/api/auth/signout" method="post"><Button type="submit" variant="outline">Sign out</Button></form>
+      <form action="/api/auth/signout" method="post"><Button type="submit" variant="outline" size="lg">Sign out</Button></form>
     </Stack>
   );
 }

@@ -8,6 +8,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
+  // Private-repo runners have 2 vCPUs, so Playwright's default (half the cores) is 1 worker; 2 keeps the suite inside the CI budget.
+  workers: process.env.CI ? 2 : undefined,
   // reducedMotion: axe must not sample colours mid-transition after a colour-scheme switch (flaky contrast failures in CI).
   use: { baseURL, trace: 'on-first-retry', reducedMotion: 'reduce' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
