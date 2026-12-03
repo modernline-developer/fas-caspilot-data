@@ -13,13 +13,13 @@ export function NewsCard({ view }: { view: NewsView }) {
           <ul className="divide-y">
             {view.items.map((n) => (
               <li key={n.url} className="py-2 text-sm">
-                <a href={n.url} target="_blank" rel="noopener noreferrer" className="font-medium underline-offset-4 hover:underline">{n.title}</a>
+                <a href={n.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline">{n.title}</a>
                 <span data-slot="news-source" className="block text-xs text-muted-foreground">{n.source} · {day(n.date)} · {n.topic}</span>
               </li>
             ))}
           </ul>
         )}
-        <p className="text-xs text-muted-foreground">News data from the <a href="https://www.gdeltproject.org/" target="_blank" rel="noopener noreferrer" className="underline">GDELT Project</a>, refreshed daily.</p>
+        <p className="text-xs text-muted-foreground">News data from the <a href="https://www.gdeltproject.org/" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center underline">GDELT Project</a>, refreshed daily.</p>
       </CardContent>
     </Card></section>
   );
