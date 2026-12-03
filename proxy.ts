@@ -20,7 +20,7 @@ function toLogin(request: NextRequest, from: NextResponse, pathname: string): Ne
   return withCookies(request, from, NextResponse.redirect(loginUrl));
 }
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const rawPath = request.nextUrl.pathname;
   const canonical = canonicalizePath(rawPath);
   const linkRoute = canonical === '/set-password' || canonical === '/api/auth/set-password';

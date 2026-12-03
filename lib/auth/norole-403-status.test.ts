@@ -9,9 +9,9 @@ vi.mock('@/lib/supabase/middleware', () => ({
   }),
 }));
 
-import { middleware } from '@/middleware';
+import { proxy } from '@/proxy';
 
-const get = (path: string) => middleware(new NextRequest(`http://127.0.0.1:3000${path}`));
+const get = (path: string) => proxy(new NextRequest(`http://127.0.0.1:3000${path}`));
 
 describe('no-role "Account not set up" page status (#73)', () => {
   beforeEach(() => { session.role = null; session.signedIn = true; });

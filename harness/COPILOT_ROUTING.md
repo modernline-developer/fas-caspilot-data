@@ -16,7 +16,7 @@ Current state (D-009, decided 2026-10-12): Cursor is on the $60 plan with $0 on-
 ### Stays on Cursor
 - Complex or multi-file packets.
 - New screens, layout or shell changes, and anything touching data display or trust rules (design ruling, 2026-10-12).
-- Auth and sessions (#60, #63, #66), `middleware.ts`.
+- Auth and sessions (#60, #63, #66), `proxy.ts` (was `middleware.ts`).
 - Database: migrations, RLS, `pnpm test:db`.
 - n8n.
 - Infra and health checks (#12).
