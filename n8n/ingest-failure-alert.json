@@ -25,7 +25,10 @@
       }
     },
     {
-      "parameters": {"method": "GET", "url": "https://api.github.com/repos/aimogga/fas-caspilot-data/issues?labels=ingest-alert&state=open&per_page=100", "authentication": "predefinedCredentialType", "nodeCredentialType": "githubApi", "options": {"response": {"response": {"fullResponse": true}}}},
+      "parameters": {
+        "method": "GET", "url": "https://api.github.com/repos/modernline-developer/fas-caspilot-data/issues?labels=ingest-alert&state=open&per_page=100",
+        "authentication": "predefinedCredentialType", "nodeCredentialType": "githubApi", "options": {"response": {"response": {"fullResponse": true}}}
+      },
       "id": "alert-open-issues", "name": "List open alert issues", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [240, 0], "credentials": {"githubApi": {"id": "gn2OlMUtslG8jTGi", "name": "GitHub account"}}, "onError": "continueRegularOutput"
     },
     {
@@ -73,7 +76,7 @@
         "authentication": "accessToken",
         "resource": "issue",
         "operation": "edit",
-        "owner": {"__rl": true, "mode": "name", "value": "aimogga"},
+        "owner": {"__rl": true, "mode": "name", "value": "modernline-developer"},
         "repository": {"__rl": true, "mode": "name", "value": "fas-caspilot-data"},
         "issueNumber": "={{ $json.issueNumber }}",
         "editFields": {"state": "closed"}
@@ -88,7 +91,7 @@
         "owner": {
           "__rl": true,
           "mode": "name",
-          "value": "aimogga"
+          "value": "modernline-developer"
         },
         "repository": {
           "__rl": true,
@@ -217,7 +220,7 @@
         "owner": {
           "__rl": true,
           "mode": "name",
-          "value": "aimogga"
+          "value": "modernline-developer"
         },
         "repository": {
           "__rl": true,
