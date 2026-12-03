@@ -8,7 +8,9 @@ const nextConfig: NextConfig = {
   agentRules: false,
   experimental: {
     lightningCssFeatures: { exclude: ["oklab-colors"] },
-    agentUpgrade: "security",
+    // Next 16.5 appends an upgrade-reminder section to AGENTS.md on
+    // `next dev` unless this is false. Same reason as agentRules above.
+    agentUpgrade: false,
   },
 };
 
