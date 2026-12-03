@@ -18,15 +18,18 @@ describe('cleanup-synthetic against local Supabase (issue 481)', () => {
     const beforeEdits = Number(psql('SELECT count(*) FROM application_draft_edit'));
     const beforeAgg = psql('SELECT count(*) FROM aggregate_submission');
     const beforeKnow = psql('SELECT count(*) FROM org_knowledge');
+    const emails = QA_EMAILS.map((email) => `'${email}'`).join(',');
+    // The keep list also names fas-dev-only logins (norole2), so count the ones this database has instead of the list length.
+    const beforeQa = Number(psql(`SELECT count(*) FROM auth.users WHERE email = ANY (ARRAY[${emails}])`));
     expect(beforeSyn).toBeGreaterThan(0);
     expect(beforeGeo).toBeGreaterThan(0);
     expect(beforeExample).toBe(1);
     expect(beforeEdits).toBeGreaterThan(0);
+    expect(beforeQa).toBeGreaterThan(0);
 
     const dry = JSON.parse(psql(COUNT_SQL));
     expect(dry.opportunity).toBe(beforeSyn);
 
-    const emails = QA_EMAILS.map((email) => `'${email}'`).join(',');
     const body = APPLY_SQL.replace(/^BEGIN;\n/, '').replace(/\nCOMMIT;\n$/, '');
     const out = psql(`
       BEGIN;
@@ -41,7 +44,7 @@ describe('cleanup-synthetic against local Supabase (issue 481)', () => {
       ROLLBACK;
     `);
     expect(out).toContain('syn_after=0');
-    expect(out).toContain(`admin_after=${QA_EMAILS.length}`);
+    expect(out).toContain(`admin_after=${beforeQa}`);
     expect(out).toContain(`geo_after=${beforeGeo}`);
     expect(out).toContain('example_after=0');
     expect(out).toContain('sahie_after=1');

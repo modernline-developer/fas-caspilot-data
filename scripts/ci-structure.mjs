@@ -293,5 +293,5 @@ export function assertCi(yamlText, pkg) {
   if (!jobs || Array.isArray(jobs)) fail('jobs');
   same(Object.keys(jobs), ['secret-scan', 'ci'], 'jobs');
   checkJob(jobs['secret-scan'], 'secret-scan', 5, SECRET_STEPS);
-  checkJob(jobs.ci, 'ci', 25, CI_STEPS);
+  checkJob(jobs.ci, 'ci', 45, CI_STEPS); // 45 since the private-repo move (2-vCPU runner, 2026-12-03)
 }

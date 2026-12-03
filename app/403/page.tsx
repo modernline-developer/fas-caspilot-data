@@ -26,7 +26,7 @@ export default async function ForbiddenPage({ searchParams }: { searchParams: Pr
           icon={<Lock />}
           eyebrow="Error 403 · Account not set up"
           title="Your account isn't set up yet"
-          actions={<form action="/api/auth/signout" method="post"><Button type="submit" variant="outline">Sign out</Button></form>}
+          actions={<form action="/api/auth/signout" method="post"><Button type="submit" variant="outline" size="lg">Sign out</Button></form>}
           focusTitle
         >
           <p>You&apos;re signed in, but your account doesn&apos;t have a role yet.</p>

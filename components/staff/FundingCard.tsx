@@ -18,7 +18,7 @@ export function FundingCard({ card }: { card: Card_ | null }) {
               )}
             </div>
           ))}
-        <Link href="/staff/grants/matches" className="self-start underline underline-offset-4">Open grant matches</Link>
+        <Link href="/staff/grants/matches" className="inline-flex min-h-11 items-center self-start underline underline-offset-4">Open grant matches</Link>
       </CardContent>
     </Card></section>
   );
