@@ -1,5 +1,5 @@
 /** County-panel AHRF view. F-306 `suppressCount` hides 0; this view shows 0, so the 1–10 rule stays local. HPSA: 0 none, 1 whole, 2 part. RUCC labels are ERS 2023. */
-import { AHRF_GROUPS, sourcesFor, type HrsaSource } from '../trust/hrsa-citation';
+import { sourcesFor, type HrsaSource } from '../trust/hrsa-citation';
 
 export const AHRF_HIDDEN = '<11';
 export const AHRF_MISSING = 'Not published';
