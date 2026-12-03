@@ -36,10 +36,8 @@ test("match cards fit their width with one-line flag chips, at 768, 1024 and 144
     expect(await chip.evaluate((e) => e.getBoundingClientRect().height)).toBeLessThanOrEqual(24);
     expect(await chip.locator(".truncate").evaluate((e) => e.scrollWidth > e.clientWidth && getComputedStyle(e).textOverflow === "ellipsis")).toBe(true);
     expect(await overflow(page)).toEqual({ cards: [], page: false });
-    // The strategy button keeps its four-word name whatever its visible label; below 1024 it stays a 44 px target.
-    const draft = rows.first().getByRole("button", { name: "Draft a response strategy" });
-    await expect(draft).toBeVisible();
-    if (width < 1024) expect(await draft.evaluate((e) => e.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+    // Since 57af5dc the card opens the grant's own page (the draft button lives there, covered by strategy.spec.ts).
+    await expect(rows.first().locator("h3 a")).toHaveAttribute("href", /^\/staff\/grants\/matches\/[0-9a-f-]+$/);
     // F-504d: the band badge stays in the score block, beside the score tile.
     await expect(rows.nth(1).locator("[data-slot=fit-band]").locator("xpath=ancestor::div[1]").locator("[data-slot=fit-score]")).toHaveCount(1);
     const axe = await new AxeBuilder({ page }).analyze();
