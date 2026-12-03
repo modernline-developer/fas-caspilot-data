@@ -32,7 +32,7 @@ test("match cards fit their width with one-line flag chips, at 768, 1024 and 144
     // A long stored reason stays one line with an ellipsis; the chip never becomes a tall pill and the card still fits.
     const chip = rows.nth(1).locator("[data-slot=flag]");
     await expect(chip).toHaveText("Only state governments may apply");
-    await chip.locator(".truncate").evaluate((e) => { e.textContent = "Could not check the applicant type because the listing names several groups in a long free-text note"; });
+    await chip.locator(".truncate").evaluate((e) => { e.textContent = "Could not check the applicant type because the listing names several groups in a long free-text note ".repeat(4).trim(); }); // x4: since 57af5dc the card is full width, so one sentence can fit without an ellipsis
     expect(await chip.evaluate((e) => e.getBoundingClientRect().height)).toBeLessThanOrEqual(24);
     expect(await chip.locator(".truncate").evaluate((e) => e.scrollWidth > e.clientWidth && getComputedStyle(e).textOverflow === "ellipsis")).toBe(true);
     expect(await overflow(page)).toEqual({ cards: [], page: false });
