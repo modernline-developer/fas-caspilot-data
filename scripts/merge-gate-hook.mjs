@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 // Claude Code PreToolUse hook (D-013): blocks a PR merge unless QA posted PASS at the PR's current head sha and CI is green there.
-// Matches mcp__github__merge_pull_request and `gh api ... pulls/<n>/merge`. Fails closed: if GitHub can't be read, the merge is blocked.
+// Matches mcp__github__merge_pull_request, `gh api ... pulls/<n>/merge` and `gh pr merge <n>` (this repo by cwd or -R/--repo). Fails closed: if GitHub can't be read, the merge is blocked.
 // Input: hook JSON on stdin ({tool_name, tool_input}). Exit 2 = block (stderr goes back to the model).
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
-export const REPO = 'aimogga/fas-evidence';
-// The repo's pre-rename name; GitHub still redirects it, so merges named that way are gated too.
-export const LEGACY_REPO = 'aimogga/fas-caspilot-data';
+// Moved from aimogga to modernline-developer on 2026-12-03 (the aimogga account was lost).
+export const REPO = 'modernline-developer/fas-caspilot-data';
+// Earlier names: still gated, so a merge named that way is blocked rather than let through.
+export const LEGACY_REPOS = ['aimogga/fas-evidence', 'aimogga/fas-caspilot-data'];
+const GATED = new Set([REPO, ...LEGACY_REPOS]);
 export const REQUIRED_CHECKS = ['ci', 'secret-scan'];
 const OK = new Set(['success', 'neutral', 'skipped']);
 // Accepts `## QA PASS|FAIL @ <sha>` and QA's `QA VERDICT <WORD> @ <sha>` (D-053); any VERDICT word but PASS blocks
@@ -19,11 +21,19 @@ export function mergeTarget(input) {
   const { tool_name: tool, tool_input: args = {} } = input;
   if (tool === 'mcp__github__merge_pull_request') {
     const name = `${args.owner}/${args.repo}`;
-    return name === REPO || name === LEGACY_REPO ? Number(args.pullNumber) : null;
+    return GATED.has(name) ? Number(args.pullNumber) : null;
   }
   if (tool === 'Bash') {
-    const m = /\bgh\s+api\b.*\brepos\/aimogga\/(?:fas-evidence|fas-caspilot-data)\/pulls\/(\d+)\/merge\b/.exec(args.command ?? '');
-    return m ? Number(m[1]) : null;
+    const m = /\bgh\s+api\b.*\brepos\/([\w.-]+\/[\w.-]+)\/pulls\/(\d+)\/merge\b/.exec(args.command ?? '');
+    if (m) return GATED.has(m[1]) ? Number(m[2]) : null;
+    const cmd = args.command ?? '';
+    const pr = /\bgh\s+pr\s+merge\b(.*)/.exec(cmd);
+    if (!pr) return null;
+    const repo = /(?:-R|--repo)[=\s]+(?:https:\/\/github\.com\/)?([\w.-]+\/[\w.-]+)/.exec(pr[1])?.[1];
+    if (repo && !GATED.has(repo)) return null;
+    const n = /(?:^|\s)#?(\d+)(?=\s|$)/.exec(pr[1].replace(/(?:-R|--repo)[=\s]+\S+/, ''));
+    // No number means gh merges the current branch's PR; block it so the gate never sees an unknown PR.
+    return n ? Number(n[1]) : 0;
   }
   return null;
 }
@@ -72,15 +82,15 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     } catch {
       process.exit(0);
     }
-    if (!pr) process.exit(0);
+    if (pr === null) process.exit(0);
     let problems;
     try {
-      problems = check(pr);
+      problems = pr ? check(pr) : ['`gh pr merge` without a PR number: name the PR so the gate can check its QA verdict and CI'];
     } catch (e) {
       problems = [`could not verify the gate (${e.message})`];
     }
     if (!problems.length) process.exit(0);
-    process.stderr.write(`merge-gate blocked the merge of PR #${pr}:\n${problems.map((p) => `- ${p}`).join('\n')}\n`);
+    process.stderr.write(`merge-gate blocked the merge of PR ${pr ? `#${pr}` : "(no number given)"}:\n${problems.map((p) => `- ${p}`).join('\n')}\n`);
     process.exit(2);
   });
 }

@@ -17,6 +17,17 @@ describe('mergeTarget', () => {
     expect(mergeTarget({ tool_name: 'Bash', tool_input: { command: 'git push' } })).toBeNull();
   });
 
+  it('gates the modernline-developer repo, including gh pr merge (repo moved 2026-12-03)', () => {
+    expect(mergeTarget({ tool_name: 'mcp__github__merge_pull_request', tool_input: { owner: 'modernline-developer', repo: 'fas-caspilot-data', pullNumber: 4 } })).toBe(4);
+    expect(mergeTarget({ tool_name: 'Bash', tool_input: { command: 'gh api -X PUT repos/modernline-developer/fas-caspilot-data/pulls/4/merge' } })).toBe(4);
+    expect(mergeTarget({ tool_name: 'Bash', tool_input: { command: 'gh pr merge 4 --squash' } })).toBe(4);
+    expect(mergeTarget({ tool_name: 'Bash', tool_input: { command: 'gh pr merge --squash -R modernline-developer/fas-caspilot-data #5' } })).toBe(5);
+    expect(mergeTarget({ tool_name: 'Bash', tool_input: { command: 'gh pr merge --repo=https://github.com/modernline-developer/fas-caspilot-data 6' } })).toBe(6);
+    expect(mergeTarget({ tool_name: 'Bash', tool_input: { command: 'gh pr merge --squash' } })).toBe(0);
+    expect(mergeTarget({ tool_name: 'Bash', tool_input: { command: 'gh pr merge 4 -R someone/other' } })).toBeNull();
+    expect(mergeTarget({ tool_name: 'Bash', tool_input: { command: 'gh pr view 4' } })).toBeNull();
+  });
+
   it('gates the renamed repo and its old name, and nothing else', () => {
     for (const repo of ['fas-evidence', 'fas-caspilot-data']) {
       expect(mergeTarget({ tool_name: 'mcp__github__merge_pull_request', tool_input: { owner: 'aimogga', repo, pullNumber: 7 } }), repo).toBe(7);

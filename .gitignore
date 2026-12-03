@@ -25,6 +25,10 @@ npm-debug.log*
 
 # env files
 .env*
+# local MCP configs often hold tokens; the repo is public since 2026-12-03
+.cursor/mcp.json
+.mcp.json
+.claude/settings.local.json
 
 # vercel
 .vercel

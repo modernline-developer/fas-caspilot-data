@@ -183,7 +183,7 @@ describe('IngestAlert GitHub fallback', () => {
     const info = vi.spyOn(console, 'info').mockImplementation(() => {});
     const { calls, f } = recorder(new Response(null, { status: 403, headers: { 'cf-mitigated': 'challenge' } }));
     expect(await IngestAlert.notify(p, env, f)).toBe(true);
-    expect(calls[1]?.url).toBe('https://api.github.com/repos/aimogga/fas-caspilot-data/issues');
+    expect(calls[1]?.url).toBe('https://api.github.com/repos/modernline-developer/fas-caspilot-data/issues');
     expect(calls[1]?.body).toMatchObject({ title: 'Ingest failed: synthetic-source', labels: ['ingest-alert'] });
     expect(calls[1]?.body.body).toContain('run-synth-1');
     expect(calls[1]?.body.body).toContain('Error: boom');
@@ -226,7 +226,7 @@ describe('IngestAlert GitHub fallback', () => {
     const info = vi.spyOn(console, 'info').mockImplementation(() => {});
     const { calls, f } = recorder(new Response(null, { status: 502 }), Response.json({ number: 12 }));
     expect(await IngestAlert.notify(IngestAlert.recovered('saipe', 12), env, f)).toBe(true);
-    expect(calls[1]).toMatchObject({ url: 'https://api.github.com/repos/aimogga/fas-caspilot-data/issues/12', body: { state: 'closed' } });
+    expect(calls[1]).toMatchObject({ url: 'https://api.github.com/repos/modernline-developer/fas-caspilot-data/issues/12', body: { state: 'closed' } });
     expect(info).toHaveBeenCalledWith('ingest-alert: closed issue #12 for run null');
     info.mockRestore();
     expect(await IngestAlert.githubIssue({ ...IngestAlert.recovered('saipe', 0) }, env, f)).toBe(false);
@@ -237,7 +237,7 @@ describe('IngestAlert GitHub fallback', () => {
     const open = Response.json([{ number: 41, title: 'Ingest failed: other-source' }, { number: 42, title: 'Ingest failed: synthetic-source' }]);
     const { calls, lists, f } = recorder(new Response(null, { status: 502 }), undefined, open);
     expect(await IngestAlert.notify(p, env, f)).toBe(true);
-    expect(lists).toEqual(['https://api.github.com/repos/aimogga/fas-caspilot-data/issues?labels=ingest-alert&state=open&per_page=100']);
+    expect(lists).toEqual(['https://api.github.com/repos/modernline-developer/fas-caspilot-data/issues?labels=ingest-alert&state=open&per_page=100']);
     expect(calls).toHaveLength(1);
     expect(info).toHaveBeenCalledWith('ingest-alert: issue #42 already open for synthetic-source; not opening another');
     info.mockRestore();

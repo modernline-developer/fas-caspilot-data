@@ -99,7 +99,7 @@ export class IngestAlert {
       console.warn('ingest alert: n8n webhook failed and INGEST_ALERT_GITHUB_TOKEN is unset');
       return false;
     }
-    const repo = env.INGEST_ALERT_GITHUB_REPO || 'aimogga/fas-caspilot-data';
+    const repo = env.INGEST_ALERT_GITHUB_REPO || 'modernline-developer/fas-caspilot-data';
     const recovered = payload.kind === 'recovered';
     if (recovered && !payload.issueNumber) return false;
     const headers = { accept: 'application/vnd.github+json', authorization: `Bearer ${token}`, 'content-type': 'application/json' };
