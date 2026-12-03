@@ -9,6 +9,7 @@ import { ExplainCard, Hint } from "@/components/trust/explain";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { MatchItem } from "@/lib/grants/match-query";
+import { useHydrated } from "@/lib/use-hydrated";
 import { CAP, ELIGIBILITY, FIT_SCORE, FIT_SOURCE, flagWords, SEVERITY, sourceWords, stageTerm } from "@/lib/grants/terms";
 import type { Flag, FlagSeverity } from "@/lib/grants/types";
 
@@ -58,11 +59,11 @@ function Badges({ row }: { row: MatchItem }) {
 
 /** `ol > li[data-match]`, best fit first, full width, ten at a time. The title link covers the card; score and badges stay clickable above it. The grant's own page holds the match detail and the decision. */
 export function MatchList({ rows, asOf }: { rows: MatchItem[]; asOf?: string }) {
-  const [shown, setShown] = useState(PAGE);
+  const [shown, setShown] = useState(PAGE), hydrated = useHydrated();
   const visible = rows.slice(0, shown), left = rows.length - shown;
   return (
     <div className="flex w-full flex-col gap-4">
-      <ol data-slot="match-list" className="@container flex w-full flex-col gap-4">
+      <ol data-slot="match-list" data-hydrated={hydrated || undefined} className="@container flex w-full flex-col gap-4">
         {visible.map((r) => (
           <li key={r.id} data-match={r.id} className="relative grid w-full gap-4 rounded-lg border border-border bg-card p-4 shadow-sm transition-colors hover:border-foreground/30 lg:gap-6 lg:p-6 lg:@xl:grid-cols-[auto_1fr]">
             <div className="relative z-10 flex flex-wrap items-center gap-2 lg:@xl:flex-col lg:@xl:items-start"><FitTile row={r} asOf={asOf} />{r.band ? <FitBandBadge band={r.band} /> : null}</div>
