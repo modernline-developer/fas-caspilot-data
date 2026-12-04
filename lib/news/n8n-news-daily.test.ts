@@ -73,6 +73,9 @@ describe('n8n news-daily', () => {
       expect(wf.connections[`Retry GDELT ${i}?`]!.main[0]![0]!.node).toBe(`Backoff GDELT ${i}`);
       expect(wf.connections[`Backoff GDELT ${i}`]!.main[0]![0]!.node).toBe(`GDELT ${i}`);
       expect(node(`GDELT ${i}`).parameters.options).toMatchObject({ response: { response: { fullResponse: true, neverError: true } } });
+      // A network timeout (ECONNABORTED) is not an HTTP answer, so neverError does not catch it; continueRegularOutput turns it into an item the retry IF sees.
+      expect((node(`GDELT ${i}`) as Node & { onError?: string }).onError).toBe('continueRegularOutput');
+      expect(retry({ error: { message: 'The connection was aborted, perhaps the server is offline', code: 'ECONNABORTED' } }, 0)).toBe(true);
     }
   });
 
