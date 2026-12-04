@@ -69,6 +69,8 @@ describe('n8n news-daily', () => {
       expect(retry({ statusCode: 200, body: '[]' }, 0)).toBe(true); // same rule as Collect: GDELT answers an object with "articles"
       expect(run('Collect GDELT responses', [], { 'GDELT 1': '[]' })[0]!.json.ok).toBe(false);
       expect([retry({ statusCode: 200, body: '{"articles":[]}' }, 0), retry({ statusCode: 200, body: '{}' }, 0)]).toEqual([false, false]);
+      // Live n8n (synced 2026-12-04) puts a text body under `data`; `body` still works.
+      expect([retry({ statusCode: 200, data: '{"articles":[]}' }, 0), retry({ statusCode: 200, data: 'busy' }, 0)]).toEqual([false, true]);
       expect(node(`Backoff GDELT ${i}`).parameters.unit).toBe('seconds');
       expect(wf.connections[`Retry GDELT ${i}?`]!.main[0]![0]!.node).toBe(`Backoff GDELT ${i}`);
       expect(wf.connections[`Backoff GDELT ${i}`]!.main[0]![0]!.node).toBe(`GDELT ${i}`);

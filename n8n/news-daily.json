@@ -132,7 +132,7 @@
         "conditions": {
           "options": {"caseSensitive": true, "typeValidation": "loose", "version": 2},
           "combinator": "and",
-          "conditions": [{"id": "news-retry-1", "leftValue": "={{ !($json.statusCode === 200 && /^\\s*{/.test(String($json.body ?? ''))) && $runIndex < 2 }}", "rightValue": "", "operator": {"type": "boolean", "operation": "true", "singleValue": true}}]
+          "conditions": [{"id": "news-retry-1", "leftValue": "={{ !($json.statusCode === 200 && /^\\s*{/.test(String($json.data ?? $json.body ?? ''))) && $runIndex < 2 }}", "rightValue": "", "operator": {"type": "boolean", "operation": "true", "singleValue": true}}]
         },
         "options": {}
       },
@@ -156,7 +156,7 @@
         "conditions": {
           "options": {"caseSensitive": true, "typeValidation": "loose", "version": 2},
           "combinator": "and",
-          "conditions": [{"id": "news-retry-2", "leftValue": "={{ !($json.statusCode === 200 && /^\\s*{/.test(String($json.body ?? ''))) && $runIndex < 2 }}", "rightValue": "", "operator": {"type": "boolean", "operation": "true", "singleValue": true}}]
+          "conditions": [{"id": "news-retry-2", "leftValue": "={{ !($json.statusCode === 200 && /^\\s*{/.test(String($json.data ?? $json.body ?? ''))) && $runIndex < 2 }}", "rightValue": "", "operator": {"type": "boolean", "operation": "true", "singleValue": true}}]
         },
         "options": {}
       },
@@ -180,7 +180,7 @@
         "conditions": {
           "options": {"caseSensitive": true, "typeValidation": "loose", "version": 2},
           "combinator": "and",
-          "conditions": [{"id": "news-retry-3", "leftValue": "={{ !($json.statusCode === 200 && /^\\s*{/.test(String($json.body ?? ''))) && $runIndex < 2 }}", "rightValue": "", "operator": {"type": "boolean", "operation": "true", "singleValue": true}}]
+          "conditions": [{"id": "news-retry-3", "leftValue": "={{ !($json.statusCode === 200 && /^\\s*{/.test(String($json.data ?? $json.body ?? ''))) && $runIndex < 2 }}", "rightValue": "", "operator": {"type": "boolean", "operation": "true", "singleValue": true}}]
         },
         "options": {}
       },
@@ -204,7 +204,7 @@
         "conditions": {
           "options": {"caseSensitive": true, "typeValidation": "loose", "version": 2},
           "combinator": "and",
-          "conditions": [{"id": "news-retry-4", "leftValue": "={{ !($json.statusCode === 200 && /^\\s*{/.test(String($json.body ?? ''))) && $runIndex < 2 }}", "rightValue": "", "operator": {"type": "boolean", "operation": "true", "singleValue": true}}]
+          "conditions": [{"id": "news-retry-4", "leftValue": "={{ !($json.statusCode === 200 && /^\\s*{/.test(String($json.data ?? $json.body ?? ''))) && $runIndex < 2 }}", "rightValue": "", "operator": {"type": "boolean", "operation": "true", "singleValue": true}}]
         },
         "options": {}
       },
@@ -228,7 +228,7 @@
         "conditions": {
           "options": {"caseSensitive": true, "typeValidation": "loose", "version": 2},
           "combinator": "and",
-          "conditions": [{"id": "news-retry-5", "leftValue": "={{ !($json.statusCode === 200 && /^\\s*{/.test(String($json.body ?? ''))) && $runIndex < 2 }}", "rightValue": "", "operator": {"type": "boolean", "operation": "true", "singleValue": true}}]
+          "conditions": [{"id": "news-retry-5", "leftValue": "={{ !($json.statusCode === 200 && /^\\s*{/.test(String($json.data ?? $json.body ?? ''))) && $runIndex < 2 }}", "rightValue": "", "operator": {"type": "boolean", "operation": "true", "singleValue": true}}]
         },
         "options": {}
       },
@@ -277,7 +277,7 @@
     {"parameters": {"errorMessage": "GDELT: all queries failed after retries; ingest skipped"}, "id": "news-fail", "name": "Fail the run", "type": "n8n-nodes-base.stopAndError", "typeVersion": 1, "position": [2640, 200]},
     {
       "parameters": {
-        "jsCode":"const T=['Family courts','High-conflict custody','Court-referred therapy','Family advocacy','Mental health'];\nreturn T.map((topic,i)=>{const r=$('GDELT '+(i+1)).last().json,b=String(r.body??''),ok=r.statusCode==200&&/^\\s*{/.test(b);return{json:{i,topic,ok,body:b}};});"
+        "jsCode":"const T=['Family courts','High-conflict custody','Court-referred therapy','Family advocacy','Mental health'];\nreturn T.map((topic,i)=>{const r=$('GDELT '+(i+1)).last().json,b=String(r.data??r.body??''),ok=r.statusCode==200&&/^\\s*{/.test(b);return{json:{i,topic,ok,body:b}};});"
       },
       "id": "news-11",
       "name": "Collect GDELT responses",
