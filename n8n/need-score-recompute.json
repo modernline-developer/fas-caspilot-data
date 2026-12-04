@@ -6,7 +6,7 @@
      "id":"need-score-schedule","name":"Schedule need-score recompute","type":"n8n-nodes-base.scheduleTrigger","typeVersion":1.2,"position":[0,0]},
     {"parameters":{"inputSource":"passthrough"},
      "id":"need-score-called","name":"Called after a census ingest","type":"n8n-nodes-base.executeWorkflowTrigger","typeVersion":1.1,"position":[0,200]},
-    {"parameters":{"method":"POST","url":"https://fas-caspilot-data.vercel.app/api/ingest/need-score","authentication":"predefinedCredentialType","nodeCredentialType":"httpHeaderAuth",
+    {"parameters":{"method":"POST","url":"https://fas-evidence.vercel.app/api/ingest/need-score","authentication":"predefinedCredentialType","nodeCredentialType":"httpHeaderAuth",
        "options":{"response":{"response":{"fullResponse":true,"neverError":true}}}},
      "id":"need-score-http","name":"POST need-score recompute","type":"n8n-nodes-base.httpRequest","typeVersion":4.2,"position":[240,100],"onError":"continueRegularOutput",
      "credentials":{"httpHeaderAuth":{"id":"hJd3gjSOX9o2ITvB","name":"FAS ingest token"}}},

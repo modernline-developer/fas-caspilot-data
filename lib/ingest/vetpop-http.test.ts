@@ -90,7 +90,7 @@ it('n8n workflow is inactive, calls the production URL with the n8n credential, 
   const wf = JSON.parse(text) as { active: boolean; nodes: { type: string }[] };
   expect(wf.active).toBe(false);
   expect(wf.nodes.map((n) => n.type).sort()).toEqual(['n8n-nodes-base.httpRequest', 'n8n-nodes-base.scheduleTrigger']);
-  expect(text).toContain('https://fas-caspilot-data.vercel.app/api/ingest/vetpop');
+  expect(text).toContain('https://fas-evidence.vercel.app/api/ingest/vetpop');
   expect(text).toContain('"httpHeaderAuth":{"id":"hJd3gjSOX9o2ITvB","name":"FAS ingest token"}');
   expect(text).not.toMatch(/20\d{2}|\$env\./);
 });
