@@ -48,7 +48,7 @@ test("a clean CSV previews with 0 errors and an enabled Save", async ({ page }) 
   await uploadToPreview(page, "case-good.csv");
   await expect(page.locator("[data-slot=preview-summary]")).toHaveText("3 rows ready · 0 rows with errors");
   await expect(page.locator("td[data-error], button:has-text('Download error report')")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Save" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
   await expect(page.getByText("Save stores all 3 rows as one batch")).toBeVisible();
 });
 
@@ -62,9 +62,11 @@ test("Save commits a batch, the list shows it, Roll back removes the rows", asyn
     await page.setInputFiles("#intake-file", idsCsv(ids));
     for (let i = 0; i < 2; i++) await page.getByRole("button", { name: "Next", exact: true }).click();
     await expect(page.locator("[data-slot=preview-summary]")).toHaveText("2 rows ready · 0 rows with errors");
-    await page.getByRole("button", { name: "Save" }).click();
-    await expect(page.getByRole("status")).toHaveText(/^Saved 2 rows as batch [0-9a-f]{8}$/);
-    return (await page.getByRole("status").textContent())!.slice(-8);
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    // Filter: Next's dev "Rendering…" indicator is also role=status and can be on screen at the same moment.
+    const saved = page.getByRole("status").filter({ hasText: /^Saved / });
+    await expect(saved).toHaveText(/^Saved 2 rows as batch [0-9a-f]{8}$/);
+    return (await saved.textContent())!.slice(-8);
   };
   const first = await commit(), row = page.locator(`tr[data-batch="${first}"]`);
   // DS-18a AC3: status in words with one hint (hover text = focus text), type in words, the row at least 44 px tall at 375.
