@@ -156,7 +156,7 @@ it('n8n grants-recompute-weekly is inactive, weekly, calls the production URL wi
   expect(wf.nodes.some((n) => n.type === 'n8n-nodes-base.httpRequest')).toBe(true);
   const schedule = wf.nodes.find((n) => n.type === 'n8n-nodes-base.scheduleTrigger');
   expect(schedule?.parameters.rule?.interval[0]?.expression).toMatch(/^\d+ \d+ \* \* [0-6]$/);
-  expect(text).toContain('https://fas-caspilot-data.vercel.app/api/grants/recompute');
+  expect(text).toContain('https://fas-evidence.vercel.app/api/grants/recompute');
   expect(text).toContain('"httpHeaderAuth":{"id":"hJd3gjSOX9o2ITvB","name":"FAS ingest token"}');
   expect(text).not.toMatch(/\$env\./);
   expect(text).not.toMatch(/Bearer [A-Za-z0-9]/);

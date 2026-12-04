@@ -61,7 +61,7 @@ describe('n8n need-score-recompute', () => {
 
   it('POSTs the fas-dev need-score path with the ingest-token credential, never an inlined secret', () => {
     const http = node('POST need-score recompute');
-    expect(http?.parameters).toMatchObject({ method: 'POST', url: 'https://fas-caspilot-data.vercel.app/api/ingest/need-score', authentication: 'predefinedCredentialType', nodeCredentialType: 'httpHeaderAuth' });
+    expect(http?.parameters).toMatchObject({ method: 'POST', url: 'https://fas-evidence.vercel.app/api/ingest/need-score', authentication: 'predefinedCredentialType', nodeCredentialType: 'httpHeaderAuth' });
     expect(http?.credentials?.httpHeaderAuth).toEqual({ id: 'hJd3gjSOX9o2ITvB', name: 'FAS ingest token' });
     expect(http?.parameters).not.toHaveProperty('headerParameters');
     expect(text).not.toMatch(/\$env\./);

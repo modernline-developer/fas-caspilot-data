@@ -89,6 +89,6 @@ it('route is token-only (public to the session guard) and the n8n workflow is in
   const wf = JSON.parse(text) as { active: boolean; nodes: { type: string }[] };
   expect(wf.active).toBe(false);
   expect(wf.nodes.map((n) => n.type).sort()).toEqual(['n8n-nodes-base.httpRequest', 'n8n-nodes-base.scheduleTrigger']);
-  for (const s of ['https://fas-caspilot-data.vercel.app/api/ingest/sam-registration', '"httpHeaderAuth":{"id":"hJd3gjSOX9o2ITvB","name":"FAS ingest token"}', '"7 15 * * 1"']) expect(text).toContain(s);
+  for (const s of ['https://fas-evidence.vercel.app/api/ingest/sam-registration', '"httpHeaderAuth":{"id":"hJd3gjSOX9o2ITvB","name":"FAS ingest token"}', '"7 15 * * 1"']) expect(text).toContain(s);
   expect(text).not.toMatch(/SAM_API_KEY|api_key|\$env\./);
 });
